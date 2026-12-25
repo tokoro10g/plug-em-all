@@ -189,9 +189,60 @@ let stageScene: StageScene;
 let unsubscribeGame: (() => void) | null = null;
 let countdownTimers: number[] = [];
 const appRootEl = document.getElementById('app');
+const btnTitlePeek = document.getElementById('btn-title-peek') as HTMLButtonElement | null;
+const btnTitleReroll = document.getElementById('btn-title-reroll') as HTMLButtonElement | null;
+let titlePeekActive = false;
+
+const EYE_OPEN_SVG =
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_SVG =
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
+
+function setTitlePeek(active: boolean): void {
+  titlePeekActive = active && screen === 'title';
+  if (btnTitlePeek) {
+    btnTitlePeek.classList.toggle('active', titlePeekActive);
+    btnTitlePeek.setAttribute('aria-pressed', String(titlePeekActive));
+    btnTitlePeek.innerHTML = titlePeekActive ? EYE_OFF_SVG : EYE_OPEN_SVG;
+    btnTitlePeek.title = titlePeekActive
+      ? lang === 'ja'
+        ? 'タイトルに戻る'
+        : 'Show title'
+      : lang === 'ja'
+        ? '背景の盤面を見る'
+        : 'Peek board';
+  }
+  if (btnTitleReroll) {
+    btnTitleReroll.classList.toggle('hidden', !titlePeekActive);
+    btnTitleReroll.title = lang === 'ja' ? 'ランダムに組み直す' : 'Reroll & assemble';
+    btnTitleReroll.setAttribute('aria-label', btnTitleReroll.title);
+  }
+  if (screen === 'title') {
+    titleOverlayEl.classList.toggle('hidden', titlePeekActive);
+    zoomControlsEl.classList.toggle('hidden', !titlePeekActive);
+    if (stageScene) {
+      stageScene.setTitleOrbit(!titlePeekActive);
+      stageScene.setCameraLocked(false);
+    }
+  }
+}
 
 function syncTitlePullToRefreshState(): void {
-  document.body.classList.toggle('title-screen-active', screen === 'title');
+  const onTitle = screen === 'title';
+  document.body.classList.toggle('title-screen-active', onTitle);
+  btnTitlePeek?.classList.toggle('hidden', !onTitle);
+  if (!onTitle && titlePeekActive) {
+    titlePeekActive = false;
+    btnTitlePeek?.classList.remove('active');
+    btnTitlePeek?.setAttribute('aria-pressed', 'false');
+    if (btnTitlePeek) btnTitlePeek.innerHTML = EYE_OPEN_SVG;
+  }
+  if (!onTitle || !titlePeekActive) {
+    btnTitleReroll?.classList.add('hidden');
+  }
+  if (onTitle) {
+    zoomControlsEl.classList.toggle('hidden', !titlePeekActive);
+  }
 }
 
 const opening = new OpeningController({
@@ -212,7 +263,12 @@ const opening = new OpeningController({
   appRootEl,
   renderTitleScreen: () => renderTitleScreen(),
   showTitleScreen: () => showTitleScreen(),
-  onEnterTitleReveal: () => syncTitlePullToRefreshState(),
+  onEnterTitleReveal: (stayInPeek) => {
+    syncTitlePullToRefreshState();
+    if (stayInPeek) {
+      setTitlePeek(true);
+    }
+  },
 });
 let resultAnimTimers: number[] = [];
 let resultRollRafId = 0;
@@ -1581,6 +1637,13 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (screen === 'title') {
+    if (titlePeekActive) {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setTitlePeek(false);
+      }
+      return;
+    }
     const target = e.target as HTMLElement | null;
     if (target?.closest('a, button, input, select, textarea, [role="button"]')) return;
     if (e.key === 'Enter' || e.key === ' ') {
@@ -1648,6 +1711,21 @@ const syncViewportAfterLoad = (): void => {
 
 const initialSharedRandom = parseRandomHash(window.location.hash);
 const initialSharedDaily = parseDailyHash(window.location.hash);
+
+btnTitlePeek?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (screen !== 'title') return;
+  sfx.playUiClick();
+  setTitlePeek(!titlePeekActive);
+});
+
+btnTitleReroll?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (screen !== 'title' || !titlePeekActive) return;
+  sfx.tryResume();
+  btnTitleReroll.classList.add('hidden');
+  opening.playOpeningAnimation(undefined, { stayInPeek: true });
+});
 
 window.addEventListener('keydown', (e) => {
   if (opening.isOpeningGateActive() && (e.key === 'Enter' || e.key === ' ')) {

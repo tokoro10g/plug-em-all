@@ -1155,6 +1155,55 @@ textarea {
   text-decoration: underline;
 }
 
+/* Title Screen Background Peek Controls */
+.title-peek-controls {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-peek-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.title-peek-btn.hidden {
+  display: none;
+}
+
+.title-peek-btn:hover {
+  transform: scale(1.06);
+  background: #ffffff;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22);
+}
+
+.title-peek-btn:active {
+  transform: scale(0.95);
+}
+
+.title-peek-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
 /* Opening Tap-to-Start Overlay (unlocks Web Audio for the 3D opening sequence) */
 .opening-gate-overlay {
   position: absolute;
