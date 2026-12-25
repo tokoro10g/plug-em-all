@@ -94,8 +94,15 @@ async function main() {
   console.log('----------------------');
 
   if (dryRun) {
-    console.log('Dry run enabled; skipping external requests.');
+    console.log('Dry run enabled; skipping live Pages check and external requests.');
     return;
+  }
+
+  // Verify the daily JSON is actually deployed on GitHub Pages before announcing its link
+  const publishedJsonUrl = `${SITE_URL}daily/${dateKey}.json`;
+  const checkRes = await fetch(publishedJsonUrl);
+  if (!checkRes.ok) {
+    throw new Error(`Daily JSON not yet live on Pages (${checkRes.status}): ${publishedJsonUrl}`);
   }
 
   await postToIfttt({ text, url, difficulty });
