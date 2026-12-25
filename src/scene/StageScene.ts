@@ -245,9 +245,9 @@ export class StageScene {
     this.targetCameraTarget.copy(this.defaultCameraTarget);
   }
 
-  /** Set camera distance target as a ratio of baseDistance (e.g. 0.56 = close-up zoom for opening). */
+  /** Set camera distance target as a ratio of baseDistance (e.g. 0.38 = dramatic close-up zoom for opening). */
   public setOpeningZoom(distanceFactor: number, immediate = false): void {
-    const dist = Math.max(4.6, this.baseDistance * distanceFactor);
+    const dist = Math.max(3.2, this.baseDistance * distanceFactor);
     this.targetDistance = dist;
     if (immediate) {
       this.currentDistance = dist;

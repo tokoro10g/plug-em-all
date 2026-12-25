@@ -275,7 +275,7 @@ function playOpeningAnimation(): void {
   stageScene.setTitleOrbit(false);
   stageScene.resetCamera();
   // Start dramatically zoomed in on the bare strip and pause briefly!
-  const startZoom = 0.54;
+  const startZoom = 0.38;
   stageScene.setOpeningZoom(startZoom, true);
 
   const initialPauseMs = 420;
