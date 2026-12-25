@@ -1,7 +1,16 @@
-import { describe, expect, it } from 'vitest';
-import { filterAvailableDailyEntries, getLocalDateKey, type DailyIndexEntry } from './dailyClient';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  filterAvailableDailyEntries,
+  getLocalDateKey,
+  loadDailyStage,
+  type DailyIndexEntry,
+} from './dailyClient';
 
 describe('dailyClient local date filtering', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('formats local date keys as YYYY-MM-DD', () => {
     expect(getLocalDateKey(new Date(2026, 11, 25, 23, 59))).toBe('2026-12-25');
     expect(getLocalDateKey(new Date(2027, 0, 1, 0, 1))).toBe('2027-01-01');
@@ -18,5 +27,23 @@ describe('dailyClient local date filtering', () => {
       '2026-12-25',
     ]);
     expect(filterAvailableDailyEntries(entries, '2026-12-23')).toEqual([]);
+  });
+
+  it('rejects malformed, traversal, and impossible dateKeys in loadDailyStage without fetching', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ dateKey: '2026-12-25' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await loadDailyStage('not-a-date')).toBeNull();
+    expect(await loadDailyStage('../index')).toBeNull();
+    expect(await loadDailyStage('2026-02-30')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const loaded = await loadDailyStage('2026-12-25');
+    expect(loaded?.dateKey).toBe('2026-12-25');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain('/daily/2026-12-25.json');
   });
 });
