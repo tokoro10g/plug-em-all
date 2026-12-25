@@ -38,7 +38,11 @@ function parseArgs(argv) {
       dryRun = true;
     }
   }
-  return { dateKey: dateKey || getJstDateKey(), dryRun };
+  const resolvedDate = dateKey || getJstDateKey();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(resolvedDate)) {
+    throw new Error(`Invalid --date format (expected YYYY-MM-DD): ${resolvedDate}`);
+  }
+  return { dateKey: resolvedDate, dryRun };
 }
 
 async function postToIfttt({ text, url, difficulty }) {
