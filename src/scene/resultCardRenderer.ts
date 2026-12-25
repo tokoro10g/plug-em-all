@@ -206,10 +206,15 @@ export async function renderResultCardDataUrl(opts: ResultCardOptions): Promise<
   ctx.font = `800 36px ${font}`;
   ctx.fillText(headingText, leftX, cardY + 76, leftMaxW);
 
-  // Stage display title
+  // Stage display title (+ optional Daily/Random difficulty label)
+  const diffLabel =
+    opts.lang === 'ja' ? opts.stage.difficultyLabelJa : opts.stage.difficultyLabelEn;
+  const subtitleText = diffLabel
+    ? `${getStageDisplayTitle(opts.stage, opts.lang)} · ${diffLabel}`
+    : getStageDisplayTitle(opts.stage, opts.lang);
   ctx.fillStyle = '#475569';
   ctx.font = `700 20px ${font}`;
-  ctx.fillText(getStageDisplayTitle(opts.stage, opts.lang), leftX, cardY + 126, leftMaxW);
+  ctx.fillText(subtitleText, leftX, cardY + 126, leftMaxW);
 
   // Divider line
   ctx.fillStyle = '#e2e8f0';

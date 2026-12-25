@@ -173,6 +173,9 @@ export interface StageDefinition {
   /** Optional short flavor-text quip flashed for ~1s before the 3-2-1 countdown. */
   introLineJa?: string;
   introLineEn?: string;
+  /** Optional localized difficulty label shown on Daily/Random clear screens & SNS shares. */
+  difficultyLabelJa?: string;
+  difficultyLabelEn?: string;
   subtitle: string;
   hint: string;
   strip: PowerStripDefinition;

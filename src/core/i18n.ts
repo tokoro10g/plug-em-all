@@ -368,11 +368,13 @@ export function buildShareMessage(payload: SharePayload): string {
   if (payload.lang === 'en') {
     const moveUnit = payload.moveCount === 1 ? 'move' : 'moves';
     const bestTag = payload.isNewBest ? ' 🏆NEW BEST!' : '';
-    return `Plugged in ${title} in ${timeStr}! ⚡\nRank ${payload.rank} · ${payload.moveCount} ${moveUnit}${bestTag}\n#PlugEmAll`;
+    const diffLine = payload.stage.difficultyLabelEn ? `\n${payload.stage.difficultyLabelEn}` : '';
+    return `Plugged in ${title} in ${timeStr}! ⚡\nRank ${payload.rank} · ${payload.moveCount} ${moveUnit}${bestTag}${diffLine}\n#PlugEmAll`;
   }
   const bestTag = payload.isNewBest ? ' 🏆自己ベスト!' : '';
   const shareTitle = payload.stage.id.startsWith('random-') ? `${title} ` : title;
-  return `「${shareTitle}」を ${timeStr} で全部挿した！⚡\nランク${payload.rank}｜${payload.moveCount}手${bestTag}\n#全部挿したい #PlugEmAll`;
+  const diffLine = payload.stage.difficultyLabelJa ? `\n${payload.stage.difficultyLabelJa}` : '';
+  return `「${shareTitle}」を ${timeStr} で全部挿した！⚡\nランク${payload.rank}｜${payload.moveCount}手${bestTag}${diffLine}\n#全部挿したい #PlugEmAll`;
 }
 
 /** Build full clipboard share text including the clickable game URL. */
@@ -387,11 +389,13 @@ export function buildShareIntentUrl(platform: SharePlatform, payload: SharePaylo
 
   switch (platform) {
     case 'x': {
-      const params = new URLSearchParams({ text: msg, url: payload.gameUrl });
+      const params = new URLSearchParams({ text: `${msg} @plug_em_all`, url: payload.gameUrl });
       return `https://twitter.com/intent/tweet?${params.toString()}`;
     }
     case 'bluesky': {
-      const params = new URLSearchParams({ text: fullWithUrl });
+      const params = new URLSearchParams({
+        text: `${msg} @plug-em-all.bsky.social\n${payload.gameUrl}`,
+      });
       return `https://bsky.app/intent/compose?${params.toString()}`;
     }
     case 'threads': {
