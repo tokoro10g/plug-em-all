@@ -375,8 +375,8 @@ function launchDailyStage(dateKey: string): void {
     const pct = (data.solutionRate * 100).toFixed(1);
     const dailyStage = {
       ...data.stage,
-      introLineJa: `📅 ${dateKey}  難易度: ${stars} (${pct}%)`,
-      introLineEn: `📅 ${dateKey}  Difficulty: ${stars} (${pct}%)`,
+      introLineJa: `📅 ${dateKey}\n難易度: ${stars} (${pct}%)`,
+      introLineEn: `📅 ${dateKey}\nDifficulty: ${stars} (${pct}%)`,
     };
     startStageWithCountdown(dailyStage, true);
   });

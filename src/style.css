@@ -1116,6 +1116,7 @@ textarea {
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1.4;
+  white-space: pre-line;
   max-width: 88%;
   text-align: center;
   padding: 12px 22px;

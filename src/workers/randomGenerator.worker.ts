@@ -45,8 +45,8 @@ self.onmessage = (event: MessageEvent<RandomWorkerRequest>) => {
     number: 0,
     title: `ランダム #${seed}`,
     titleEn: `Random #${seed}`,
-    introLineJa: `🎲 #${seed}  難易度: ${stars}`,
-    introLineEn: `🎲 #${seed}  Difficulty: ${stars}`,
+    introLineJa: `🎲 #${seed}\n難易度: ${stars}`,
+    introLineEn: `🎲 #${seed}\nDifficulty: ${stars}`,
   };
   const payload: RandomWorkerResponse = {
     requestId,
