@@ -125,15 +125,15 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
         const ridgeGeo = createGroundPinRidgeGeometry(ridgeRadius, ridgeLen);
         const ridge = new THREE.Mesh(ridgeGeo, mat);
         ridge.position.set(0, 0, 0.16);
-        ridge.castShadow = true;
-        ridge.receiveShadow = true;
+        ridge.castShadow = false;
+        ridge.receiveShadow = false;
         ridge.userData = ownerData;
         root.add(ridge);
 
         const bridgeGeo = new THREE.BoxGeometry(ridgeRadius * 1.98, ridgeLen - ridgeRadius, 0.18);
         const bridge = new THREE.Mesh(bridgeGeo, mat);
         bridge.position.set(0, (ridgeLen - ridgeRadius) / 2, 0.07);
-        bridge.castShadow = true;
+        bridge.castShadow = false;
         bridge.userData = ownerData;
         root.add(bridge);
 

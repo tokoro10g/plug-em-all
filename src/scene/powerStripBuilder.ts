@@ -14,6 +14,7 @@ export interface SocketVisual {
 export interface PowerStripVisual {
   root: THREE.Group;
   sockets: Map<string, SocketVisual>;
+  dispose: () => void;
 }
 
 /**
@@ -458,5 +459,29 @@ export function buildPowerStripVisual(
     root.add(sockGroup);
   }
 
-  return { root, sockets };
+  const dispose = (): void => {
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+    const disposedTex = new Set<THREE.Texture>();
+    root.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+          disposedGeos.add(obj.geometry);
+          obj.geometry.dispose();
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (!m || disposedMats.has(m)) continue;
+          disposedMats.add(m);
+          if ('map' in m && m.map instanceof THREE.Texture && !disposedTex.has(m.map)) {
+            disposedTex.add(m.map);
+            m.map.dispose();
+          }
+          m.dispose();
+        }
+      }
+    });
+  };
+
+  return { root, sockets, dispose };
 }
