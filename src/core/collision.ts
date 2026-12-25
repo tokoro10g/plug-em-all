@@ -348,6 +348,44 @@ export function getRestingXSpan(
 }
 
 /**
+ * Compute an adapter's resting X span including any child devices initially seated on its ports
+ * (e.g. a USB charger with a cable pre-plugged into a side port).
+ */
+export function getCompositeAdapterRestingXSpan(
+  adapter: AdapterDefinition,
+  orientation: Orientation3D,
+  devicesById: Map<string, DeviceDefinition>
+): { minX: number; maxX: number } {
+  const downAxis = getAdapterRestingDownAxis(adapter.ports);
+  const identity: Orientation3D = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const combined: LocalBox[] = [...adapter.boxes];
+
+  for (const port of adapter.ports) {
+    if (!port.initialDeviceId) continue;
+    const childDev = devicesById.get(port.initialDeviceId);
+    if (!childDev) continue;
+    const variant = getActiveVariant(childDev, port.type);
+    const portAnchor = getAdapterPortSeatedAnchor(port, { x: 0, y: 0, z: 0 }, identity, variant.pinType);
+    const portOri = getAdapterPortExpectedOrientation(port, identity);
+    for (const box of variant.boxes) {
+      if (box.collidable === false) continue;
+      const wb = localBoxToWorldBox3D(box, portAnchor, portOri);
+      combined.push({
+        cx: (wb.minX + wb.maxX) / 2,
+        cy: (wb.minY + wb.maxY) / 2,
+        cz: (wb.minZ + wb.maxZ) / 2,
+        w: wb.maxX - wb.minX,
+        h: wb.maxY - wb.minY,
+        d: wb.maxZ - wb.minZ,
+        part: box.part,
+      });
+    }
+  }
+
+  return getRestingXSpan(combined, orientation, downAxis);
+}
+
+/**
  * Return the vertical offset needed so a sideways-resting part's lowest body face sits flush on the desk.
  * - `downAxis = 'z'` (`RESTING_SIDEWAYS_QUAT`, rotateX(-90°)): maps (x, y, z) -> (x, z, -y), so world minY = minZ.
  * - `downAxis = 'x'` (`RESTING_BLANK_SIDE_QUAT`, rotateZ(+90°)): maps (x, y, z) -> (-y, x, z), so world minY = minX.

@@ -1,4 +1,4 @@
-import { getAdapterRestingDownAxis, getRestingXSpan } from './collision';
+import { getCompositeAdapterRestingXSpan, getRestingXSpan } from './collision';
 import { orientationFromYStep } from './orientation';
 import {
   create2Pto3PAdapter,
@@ -598,16 +598,12 @@ function buildCandidate(
     }
   }
 
-  // Shuffle resting left-to-right order with exact body widths so items never overlap
+  // Shuffle resting left-to-right order with exact body widths (including any pre-attached USB cables)
+  const devicesById = new Map(devices.map((d) => [d.id, d]));
   layoutShuffledHomeRow(
     rng,
     adapters,
-    (ad) =>
-      getRestingXSpan(
-        ad.boxes,
-        orientationFromYStep(ad.initialRotation ?? 0),
-        getAdapterRestingDownAxis(ad.ports)
-      ),
+    (ad) => getCompositeAdapterRestingXSpan(ad, orientationFromYStep(ad.initialRotation ?? 0), devicesById),
     0.28
   );
   layoutShuffledHomeRow(
@@ -838,15 +834,11 @@ function attachOptionalDecoyAdapters(rng: () => number, stage: StageDefinition):
   if (candidates.length === 0) return;
 
   stage.adapters.push(pick(rng, candidates)());
+  const devicesById = new Map(stage.devices.map((d) => [d.id, d]));
   layoutShuffledHomeRow(
     rng,
     stage.adapters,
-    (ad) =>
-      getRestingXSpan(
-        ad.boxes,
-        orientationFromYStep(ad.initialRotation ?? 0),
-        getAdapterRestingDownAxis(ad.ports)
-      ),
+    (ad) => getCompositeAdapterRestingXSpan(ad, orientationFromYStep(ad.initialRotation ?? 0), devicesById),
     0.28
   );
 }
