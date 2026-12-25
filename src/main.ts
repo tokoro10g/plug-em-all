@@ -783,7 +783,7 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
   stageScene.resetCamera();
 
   const introLine = lang === 'ja' ? stage.introLineJa : stage.introLineEn;
-  const introOffsetMs = introLine ? 1200 : 0;
+  const introOffsetMs = introLine ? 2000 : 0;
   if (introLine) {
     triggerCountdownVisual(introLine, 'intro');
     stageScene.focusIntroCamera(stage.id);
