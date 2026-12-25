@@ -32,6 +32,10 @@ body {
   color: var(--text-main);
 }
 
+body.title-screen-active {
+  overscroll-behavior-y: auto;
+}
+
 button,
 input,
 select,
