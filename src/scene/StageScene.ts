@@ -1325,6 +1325,11 @@ export class StageScene {
     }
   };
 
+  private onContextRestored = (): void => {
+    this.shadowDirty = true;
+    this.renderDirty = true;
+  };
+
   private bindEvents(): void {
     const dom = this.renderer.domElement;
     dom.style.touchAction = 'none';
@@ -1332,6 +1337,7 @@ export class StageScene {
     dom.addEventListener('pointerdown', this.onPointerDown);
     dom.addEventListener('contextmenu', this.onContextMenu);
     dom.addEventListener('touchend', this.onTouchEndBlockZoom, { passive: false });
+    dom.addEventListener('webglcontextrestored', this.onContextRestored);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
@@ -1800,6 +1806,7 @@ export class StageScene {
     dom.removeEventListener('pointerdown', this.onPointerDown);
     dom.removeEventListener('contextmenu', this.onContextMenu);
     dom.removeEventListener('touchend', this.onTouchEndBlockZoom);
+    dom.removeEventListener('webglcontextrestored', this.onContextRestored);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
