@@ -55,7 +55,7 @@ import { TUTORIAL_STEP_COUNT, TutorialController } from './scene/TutorialControl
 import { IssuePinOverlay } from './ui/issuePins';
 import { renderStatsModalContent } from './ui/statsRenderer';
 
-type AppScreen = 'title' | 'tutorial' | 'countdown' | 'playing' | 'cleared';
+type AppScreen = 'opening' | 'title' | 'tutorial' | 'countdown' | 'playing' | 'cleared';
 
 const viewportEl = document.getElementById('viewport')!;
 const playFxCanvasEl = document.getElementById('play-fx-canvas') as HTMLCanvasElement;
@@ -187,6 +187,72 @@ let game: GameStateManager;
 let stageScene: StageScene;
 let unsubscribeGame: (() => void) | null = null;
 let countdownTimers: number[] = [];
+let openingTimers: number[] = [];
+
+function clearOpeningTimers(): void {
+  for (const id of openingTimers) window.clearTimeout(id);
+  openingTimers = [];
+}
+
+function finishOpeningToTitle(keepPluggedScene = false): void {
+  clearOpeningTimers();
+  if (keepPluggedScene) {
+    screen = 'title';
+    stageScene.setInteractionLocked(true);
+    stageScene.setTitleOrbit(true);
+    renderTitleScreen();
+    titleOverlayEl.classList.add('opening-reveal');
+    titleOverlayEl.classList.remove('hidden');
+    window.setTimeout(() => titleOverlayEl.classList.remove('opening-reveal'), 500);
+    return;
+  }
+  showTitleScreen();
+}
+
+function playOpeningAnimation(): void {
+  clearOpeningTimers();
+  screen = 'opening';
+  hudTopEl.classList.add('hidden');
+  zoomControlsEl.classList.add('hidden');
+  statusBannerEl.classList.add('hidden');
+  titleOverlayEl.classList.add('hidden');
+  game.restartFresh();
+  stageScene.setInteractionLocked(true);
+  stageScene.setTitleOrbit(false);
+  stageScene.resetCamera();
+
+  const steps: Array<{ delay: number; combo: number; run: () => void }> = [
+    { delay: 140, combo: 1, run: () => game.placeAdapter('charger-white', 'ac-4', false) },
+    { delay: 300, combo: 2, run: () => game.placeDevice('monitor', 'ac-1', false) },
+    {
+      delay: 460,
+      combo: 3,
+      run: () => {
+        game.placeDevice('laptop', 'ac-2', false);
+        game.rotateDevice('laptop', false);
+        game.rotateDevice('laptop', false);
+      },
+    },
+    { delay: 620, combo: 4, run: () => game.placeDevice('lamp', 'ac-3', false) },
+    { delay: 780, combo: 5, run: () => game.placeDevice('phone', 'usb-a-1', false) },
+    { delay: 940, combo: 6, run: () => game.placeDeviceOnAdapter('earbuds', 'charger-white', 'usb-1', false) },
+  ];
+
+  for (const step of steps) {
+    const id = window.setTimeout(() => {
+      if (screen !== 'opening') return;
+      step.run();
+      sfx.playSnap(step.combo);
+    }, step.delay);
+    openingTimers.push(id);
+  }
+
+  const endId = window.setTimeout(() => {
+    if (screen !== 'opening') return;
+    finishOpeningToTitle(true);
+  }, 1260);
+  openingTimers.push(endId);
+}
 let resultAnimTimers: number[] = [];
 let resultRollRafId = 0;
 let resultSafetyTimer = 0;
@@ -712,6 +778,7 @@ function syncIssuePins(): void {
 }
 
 function showTitleScreen(): void {
+  clearOpeningTimers();
   activeShareHash = null;
   if (window.location.hash.startsWith('#r=') || window.location.hash.startsWith('#d=')) {
     window.history.replaceState(null, '', window.location.href.split('#')[0]);
@@ -868,7 +935,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
   }
   syncIssuePins();
 
-  if (event) {
+  if (event && screen !== 'opening') {
     const isPlaying = screen === 'playing';
     switch (event.type) {
       case 'placed':
@@ -1513,6 +1580,10 @@ btnDownloadShot.addEventListener('click', async () => {
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (screen === 'opening') {
+    finishOpeningToTitle(false);
+    return;
+  }
   if (screen === 'title') {
     const target = e.target as HTMLElement | null;
     if (target?.closest('a, button, input, select, textarea, [role="button"]')) return;
@@ -1586,11 +1657,27 @@ const syncViewportAfterLoad = (): void => {
 const initialSharedRandom = parseRandomHash(window.location.hash);
 const initialSharedDaily = parseDailyHash(window.location.hash);
 
+window.addEventListener('pointerdown', () => {
+  if (screen === 'opening') {
+    finishOpeningToTitle(false);
+  }
+}, { capture: true });
+
 mountStage(STAGES[0]);
 applyLanguageUI();
-showTitleScreen();
 
 const forcePreviewGate = isDev && new URLSearchParams(window.location.search).has('preview-gate');
+const prefersReducedMotion =
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+if (initialSharedRandom || (initialSharedDaily && (isDev || initialSharedDaily <= getLocalDateKey()))) {
+  showTitleScreen();
+} else if (prefersReducedMotion) {
+  showTitleScreen();
+} else {
+  playOpeningAnimation();
+}
 
 if (initialSharedRandom) {
   const launch = () =>
