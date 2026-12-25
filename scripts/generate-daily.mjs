@@ -45,7 +45,7 @@ async function main() {
 
   try {
     const { ARCHETYPE_LIST, generateDailyStage, getTodayDateKey, shiftDateKey } = await server.ssrLoadModule(
-      '/src/core/dailyGenerator.ts'
+      '/src/core/stageGenerator.ts'
     );
     const startKey = start ?? getTodayDateKey();
     console.log(`Generating ${days} daily stage(s) starting from ${startKey} -> public/daily/`);

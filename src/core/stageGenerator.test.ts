@@ -5,7 +5,7 @@ import {
   generateDailyStage,
   generateRandomStageFast,
   shiftDateKey,
-} from './dailyGenerator';
+} from './stageGenerator';
 import { getAdapterRestingDownAxis, getRestingXSpan } from './collision';
 import { orientationFromYStep } from './orientation';
 import { FAST_RANDOM_ARCHETYPES } from './randomLink';
