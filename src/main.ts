@@ -423,6 +423,7 @@ function buildOpeningStepsFromSolution(stage: StageDefinition, solution: StageSo
 function cloneStageWithoutInitialHosts(stage: StageDefinition): StageDefinition {
   return {
     ...stage,
+    id: `opening-${stage.id}`,
     adapters: stage.adapters.map((ad) => ({
       ...ad,
       ports: ad.ports.map((p) => ({
@@ -1991,6 +1992,7 @@ btnDownloadShot.addEventListener('click', async () => {
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (!stageScene || !game) return;
   if (screen === 'opening_gate') {
     return;
   }
