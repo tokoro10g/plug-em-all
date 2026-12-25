@@ -216,7 +216,9 @@ function finishOpeningToTitle(keepPluggedScene = false): void {
     stageScene.setOpeningZoom(1.0);
     stageScene.setTitleOrbit(true);
     renderTitleScreen();
-    sfx.playClear();
+    if (sfx.isRunning()) {
+      sfx.playClear();
+    }
     titleOverlayEl.classList.add('opening-reveal');
     titleOverlayEl.classList.remove('hidden');
     return;
@@ -410,64 +412,26 @@ function buildOpeningStepsFromSolution(stage: StageDefinition, solution: StageSo
 }
 
 function buildFallbackOpeningPreset(): { stage: StageDefinition; steps: OpeningStep[] } {
-  const presets: Array<{ stageIdx: number; steps: OpeningStep[] }> = [
-    {
-      stageIdx: 0, // STAGE 1: classic single-row
-      steps: [
-        { kind: 'place', run: () => game.placeAdapter('charger-white', 'ac-4', false) },
-        { kind: 'place', run: () => game.placeDevice('monitor', 'ac-1', false) },
-        { kind: 'place', run: () => game.placeDevice('laptop', 'ac-3', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('laptop', false) },
-        { kind: 'place', run: () => game.placeDevice('laptop', 'ac-2', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('laptop', false) },
-        { kind: 'place', run: () => game.placeDevice('lamp', 'ac-3', false) },
-        { kind: 'place', run: () => game.placeDevice('phone', 'usb-a-1', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('phone', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('phone', false) },
-        { kind: 'place', run: () => game.placeDeviceOnAdapter('earbuds', 'charger-white', 'usb-1', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('earbuds', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('earbuds', false) },
-      ],
-    },
-    {
-      stageIdx: 1, // STAGE 2: top + side sockets
-      steps: [
-        { kind: 'place', run: () => game.placeAdapter('dual-usb', 'ac-side-1', false) },
-        { kind: 'place', run: () => game.placeDevice('laptop', 'ac-top-1', false) },
-        { kind: 'place', run: () => game.placeDevice('lamp-white', 'ac-top-2', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('lamp-white', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('lamp-white', false) },
-        { kind: 'place', run: () => game.placeDevice('monitor', 'ac-top-3', false) },
-        { kind: 'place', run: () => game.placeDevice('lamp-black', 'ac-side-2', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('lamp-black', false) },
-        { kind: 'place', run: () => game.placeDevice('phone', 'usb-a-1', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('phone', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('phone', false) },
-        { kind: 'place', run: () => game.placeDeviceOnAdapter('earbuds', 'dual-usb', 'usb-1', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('earbuds', false) },
-      ],
-    },
-    {
-      stageIdx: 3, // STAGE 4: 2-row strip + 3P converter + dual USB
-      steps: [
-        { kind: 'place', run: () => game.placeAdapter('conv-3p', 'r1-1', false) },
-        { kind: 'place', run: () => game.placeAdapter('dual-usb', 'r1-2', false) },
-        { kind: 'place', run: () => game.placeDevice('laptop-1', 'r2-1', false) },
-        { kind: 'place', run: () => game.placeDevice('laptop-2', 'r2-2', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('laptop-2', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('laptop-2', false) },
-        { kind: 'place', run: () => game.placeDeviceOnAdapter('monitor', 'conv-3p', 'ac-3p', false) },
-        { kind: 'place', run: () => game.placeDevice('lamp-w', 'r1-3', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('lamp-w', false) },
-        { kind: 'place', run: () => game.placeDevice('lamp-b', 'r2-3', false) },
-        { kind: 'place', run: () => game.placeDeviceOnAdapter('usb-1', 'dual-usb', 'usb-1', false) },
-        { kind: 'rotate', run: () => game.rotateDevice('usb-1', false) },
-        { kind: 'place', run: () => game.placeDeviceOnAdapter('usb-2', 'dual-usb', 'usb-2', false) },
-      ],
-    },
-  ];
-  const chosen = presets[Math.floor(Math.random() * presets.length)];
-  return { stage: STAGES[chosen.stageIdx] ?? STAGES[0], steps: chosen.steps };
+  const candidates = [STAGES[0], STAGES[1], STAGES[3]].filter((s): s is StageDefinition => Boolean(s));
+  const stage = candidates[Math.floor(Math.random() * candidates.length)] ?? STAGES[0];
+  try {
+    const analysis = analyzeStageSolutions(stage, {
+      sampleCount: 1,
+      maxSolutionsToStore: 1,
+      collectUniqueSets: false,
+      stopAfterSolutions: 1,
+    });
+    const sol = analysis.solutions[0] ?? analysis.sampleUniqueSolutions[0];
+    if (sol) {
+      const steps = buildOpeningStepsFromSolution(stage, sol);
+      if (steps.length > 0) {
+        return { stage, steps };
+      }
+    }
+  } catch (err) {
+    console.warn('Fallback opening solver failed:', err);
+  }
+  return { stage, steps: [] };
 }
 
 function generateOpeningSetup(): { stage: StageDefinition; steps: OpeningStep[] } {
@@ -518,12 +482,13 @@ function playOpeningAnimation(): void {
   const totalSteps = chosen.steps.length;
   const startTime = performance.now();
   let nextStepIdx = 0;
+  let holdStartTime: number | null = totalSteps === 0 ? startTime + initialPauseMs : null;
 
   // Frame-locked rAF loop so each bubble-pop sound triggers on the exact same frame as the 3D snap
+  // and every step finishes before transitioning to the title screen (even on low-FPS devices or tab resume).
   const tickOpening = (now: number): void => {
     if (screen !== 'opening') return;
     const elapsed = now - startTime;
-    const assemblyEnd = initialPauseMs + totalSteps * stepIntervalMs;
 
     if (elapsed >= initialPauseMs && nextStepIdx < totalSteps) {
       const targetIdx = Math.min(
@@ -533,25 +498,30 @@ function playOpeningAnimation(): void {
       if (targetIdx >= nextStepIdx) {
         const step = chosen.steps[nextStepIdx];
         step.run();
-        if (step.kind === 'place') {
-          sfx.playOpeningPop(nextStepIdx);
-        } else {
-          sfx.playUiClick();
+        if (sfx.isRunning()) {
+          if (step.kind === 'place') {
+            sfx.playOpeningPop(nextStepIdx);
+          } else {
+            sfx.playUiClick();
+          }
         }
         nextStepIdx += 1;
+        if (nextStepIdx >= totalSteps) {
+          holdStartTime = now;
+        }
       }
-      const p = Math.min(1, (elapsed - initialPauseMs) / Math.max(1, totalSteps * stepIntervalMs));
+      const p = Math.min(1, nextStepIdx / Math.max(1, totalSteps));
       const eased = 1 - Math.pow(1 - p, 2);
       stageScene.setOpeningZoom(
         openingStartZoom + (1.0 - openingStartZoom) * eased,
         false,
         openingStartAzimuth * (1 - eased)
       );
-    } else if (elapsed >= assemblyEnd) {
+    } else if (nextStepIdx >= totalSteps) {
       stageScene.setOpeningZoom(1.0, false, 0);
     }
 
-    if (elapsed >= assemblyEnd + holdMs) {
+    if (holdStartTime !== null && now - holdStartTime >= holdMs) {
       finishOpeningToTitle(true);
       return;
     }
