@@ -261,6 +261,7 @@ function startTutorialMode(): void {
     mountStage(STAGES[0]);
   }
   stageScene.setInteractionLocked(true);
+  stageScene.setCameraLocked(true);
   stageScene.setTitleOrbit(false);
   stageScene.resetCamera();
   tutorial.start(0);
@@ -729,6 +730,7 @@ function showTitleScreen(): void {
   statusBannerEl.classList.add('hidden');
   game.restartFresh();
   stageScene.setInteractionLocked(true);
+  stageScene.setCameraLocked(false);
   stageScene.resetCamera();
   stageScene.setTitleOrbit(true);
   renderTitleScreen();
@@ -783,17 +785,19 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
     game.resetStage(true);
   }
 
+  const introLine = lang === 'ja' ? stage.introLineJa : stage.introLineEn;
+  const introOffsetMs = introLine ? 2000 : 0;
   stageScene.setInteractionLocked(true);
+  stageScene.setCameraLocked(Boolean(introLine));
   stageScene.setTitleOrbit(false);
   stageScene.resetCamera();
 
-  const introLine = lang === 'ja' ? stage.introLineJa : stage.introLineEn;
-  const introOffsetMs = introLine ? 2000 : 0;
   if (introLine) {
     triggerCountdownVisual(introLine, 'intro');
     stageScene.focusIntroCamera(stage.id);
     const resetCamId = window.setTimeout(() => {
       if (screen !== 'countdown') return;
+      stageScene.setCameraLocked(false);
       stageScene.resetCamera();
     }, introOffsetMs);
     countdownTimers.push(resetCamId);
@@ -817,6 +821,7 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
     triggerCountdownVisual('GO!', 'go');
     sfx.playCountdownGo();
     stageScene.setInteractionLocked(false);
+    stageScene.setCameraLocked(false);
     zoomControlsEl.classList.remove('hidden');
     game.startRun();
 

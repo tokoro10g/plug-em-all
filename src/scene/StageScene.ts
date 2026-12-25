@@ -117,6 +117,7 @@ export class StageScene {
   private demoHighlight: { kind: 'device' | 'adapter'; id: string } | null = null;
   private demoDrag: { kind: 'device' | 'adapter'; id: string } | null = null;
   private interactionLocked = false;
+  private cameraLocked = false;
   private titleOrbitEnabled = false;
 
   private rafId = 0;
@@ -355,6 +356,13 @@ export class StageScene {
         this.hideGhost();
         this.syncFromSnapshot(this.latestSnapshot, false);
       }
+    }
+  }
+
+  public setCameraLocked(locked: boolean): void {
+    this.cameraLocked = locked;
+    if (locked) {
+      this.orbitState = null;
     }
   }
 
@@ -1391,6 +1399,8 @@ export class StageScene {
       }
     }
 
+    if (this.cameraLocked) return;
+
     this.orbitState = {
       pointerId: e.pointerId,
       lastX: e.clientX,
@@ -1420,7 +1430,7 @@ export class StageScene {
     }
 
     if (this.orbitState && e.pointerId === this.orbitState.pointerId) {
-      if (this.cameraTransition) {
+      if (this.cameraTransition || this.cameraLocked) {
         this.orbitState = null;
         return;
       }
@@ -1465,6 +1475,7 @@ export class StageScene {
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
+    if (this.cameraLocked) return;
     this.zoomBy(e.deltaY * 0.007);
   };
 
