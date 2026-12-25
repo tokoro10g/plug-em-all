@@ -129,6 +129,18 @@ export class StageScene {
   private resizeObserver: ResizeObserver | null = null;
   private latestSnapshot: GameSnapshot;
   private onFrameTick?: (elapsedMs: number) => void;
+  private readonly minShadowIntervalMs: number;
+  private shadowDirty = true;
+  private lastShadowUpdateMs = -Infinity;
+  private renderDirty = true;
+  private buriedHostEntities = new Set<string>();
+  private lastHighlightKey = new Map<string, string>();
+  private lastCamX = Number.NaN;
+  private lastCamY = Number.NaN;
+  private lastCamZ = Number.NaN;
+  private lastTargetX = Number.NaN;
+  private lastTargetY = Number.NaN;
+  private lastTargetZ = Number.NaN;
 
   constructor(
     container: HTMLElement,
@@ -142,6 +154,7 @@ export class StageScene {
 
     const isTouchDevice =
       typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+    this.minShadowIntervalMs = isTouchDevice ? 120 : 45;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -151,7 +164,7 @@ export class StageScene {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouchDevice ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = isTouchDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -223,7 +236,8 @@ export class StageScene {
         }
       }
       this.syncFromSnapshot(snap, event?.type === 'reset');
-      this.renderer.shadowMap.needsUpdate = true;
+      this.shadowDirty = true;
+      this.renderDirty = true;
     });
 
     this.resize();
@@ -685,6 +699,8 @@ export class StageScene {
   }
 
   private syncFromSnapshot(snap: GameSnapshot, immediate = false): void {
+    this.buriedHostEntities.clear();
+    this.renderDirty = true;
     // 1. Update all reusable AC adapters in topological parent-before-child order!
     const syncedAdapters = new Set<string>();
     const syncAdapter = (adapterId: string): void => {
@@ -733,6 +749,9 @@ export class StageScene {
       } else if (adState.hostAdapterId && adState.hostPortId) {
         const portPose = this.getAdapterPortWorldPose(adState.hostAdapterId, adState.hostPortId);
         if (portPose) {
+          if (portPose.isSidewaysOnDesk && portPose.outwardNormal.y < -0.5) {
+            this.buriedHostEntities.add(`adapter:${adapterId}`);
+          }
           const hostState = snap.adapters[adState.hostAdapterId];
           const hostPort = this.game.getAdapterPort(adState.hostAdapterId, adState.hostPortId);
           const isMisaligned =
@@ -836,6 +855,9 @@ export class StageScene {
       } else if (placement.hostAdapterId && placement.hostPortId) {
         const portPose = this.getAdapterPortWorldPose(placement.hostAdapterId, placement.hostPortId);
         if (portPose) {
+          if (portPose.isSidewaysOnDesk && portPose.outwardNormal.y < -0.5) {
+            this.buriedHostEntities.add(`device:${dev.id}`);
+          }
           const hostState = snap.adapters[placement.hostAdapterId];
           const hostPort = this.game.getAdapterPort(placement.hostAdapterId, placement.hostPortId);
           const devVariant = dev.variants[placement.mode];
@@ -1103,6 +1125,7 @@ export class StageScene {
     this.ghostVisual.root.visible = true;
     this.ghostVisual.root.position.copy(pos);
     this.ghostVisual.root.quaternion.copy(quat);
+    this.renderDirty = true;
   }
 
   private hideGhost(): void {
@@ -1110,6 +1133,7 @@ export class StageScene {
     this.scene.remove(this.ghostVisual.root);
     this.ghostVisual.dispose();
     this.ghostVisual = null;
+    this.renderDirty = true;
   }
 
   private updateDraggingVisual(clientX: number, clientY: number): void {
@@ -1327,6 +1351,11 @@ export class StageScene {
     }
   };
 
+  private onContextRestored = (): void => {
+    this.shadowDirty = true;
+    this.renderDirty = true;
+  };
+
   private bindEvents(): void {
     const dom = this.renderer.domElement;
     dom.style.touchAction = 'none';
@@ -1334,6 +1363,7 @@ export class StageScene {
     dom.addEventListener('pointerdown', this.onPointerDown);
     dom.addEventListener('contextmenu', this.onContextMenu);
     dom.addEventListener('touchend', this.onTouchEndBlockZoom, { passive: false });
+    dom.addEventListener('webglcontextrestored', this.onContextRestored);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
@@ -1527,6 +1557,7 @@ export class StageScene {
     }
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    this.renderDirty = true;
   };
 
   private updateCameraTransform(immediate = false, nowMs = performance.now()): void {
@@ -1581,6 +1612,7 @@ export class StageScene {
       const ch = Math.round(this.container.clientHeight);
       if (cw > 0 && ch > 0 && (cw !== this.lastViewportW || ch !== this.lastViewportH)) {
         this.resize();
+        this.renderDirty = true;
       }
       const dtMs = Math.min(now - this.lastFrameTime, 100);
       this.lastFrameTime = now;
@@ -1592,6 +1624,22 @@ export class StageScene {
       }
 
       this.updateCameraTransform(false, now);
+      const camMoved =
+        Number.isNaN(this.lastCamX) ||
+        Math.abs(this.camera.position.x - this.lastCamX) > 1e-4 ||
+        Math.abs(this.camera.position.y - this.lastCamY) > 1e-4 ||
+        Math.abs(this.camera.position.z - this.lastCamZ) > 1e-4 ||
+        Math.abs(this.cameraTarget.x - this.lastTargetX) > 1e-4 ||
+        Math.abs(this.cameraTarget.y - this.lastTargetY) > 1e-4 ||
+        Math.abs(this.cameraTarget.z - this.lastTargetZ) > 1e-4;
+      if (camMoved) {
+        this.lastCamX = this.camera.position.x;
+        this.lastCamY = this.camera.position.y;
+        this.lastCamZ = this.camera.position.z;
+        this.lastTargetX = this.cameraTarget.x;
+        this.lastTargetY = this.cameraTarget.y;
+        this.lastTargetZ = this.cameraTarget.z;
+      }
 
       if (this.onFrameTick) {
         this.onFrameTick(this.game.getElapsedMs());
@@ -1600,7 +1648,10 @@ export class StageScene {
       const smooth = 1 - Math.exp(-dtMs * 0.02);
       const dragSmooth = 1 - Math.exp(-dtMs * 0.036);
       const snap = this.latestSnapshot;
+      const deskY = snap.stage.strip.deskY ?? -snap.stage.strip.height;
       let anyTransformMoved = Boolean(this.dragState?.isDragging || this.demoDrag || this.popAnim.size > 0);
+      let anyShadowMoved = Boolean(this.dragState?.isDragging || this.demoDrag);
+      let anyHighlightAnimated = false;
 
       for (const [adapterId, visual] of this.adapterVisuals.entries()) {
         const isDragged = this.isEntityInActiveDragSubtree('adapter', adapterId);
@@ -1608,13 +1659,21 @@ export class StageScene {
         const tPos = this.adapterTargetPos.get(adapterId);
         const tQuat = this.adapterTargetQuat.get(adapterId);
 
-        if (tPos && visual.root.position.distanceToSquared(tPos) > 1e-6) {
-          visual.root.position.lerp(tPos, alpha);
-          anyTransformMoved = true;
+        if (tPos) {
+          const distSq = visual.root.position.distanceToSquared(tPos);
+          if (distSq > 1e-6) {
+            visual.root.position.lerp(tPos, alpha);
+            anyTransformMoved = true;
+            if (distSq > 4e-4) anyShadowMoved = true;
+          }
         }
-        if (tQuat && visual.root.quaternion.angleTo(tQuat) > 1e-4) {
-          visual.root.quaternion.slerp(tQuat, alpha);
-          anyTransformMoved = true;
+        if (tQuat) {
+          const ang = visual.root.quaternion.angleTo(tQuat);
+          if (ang > 1e-4) {
+            visual.root.quaternion.slerp(tQuat, alpha);
+            anyTransformMoved = true;
+            if (ang > 0.015) anyShadowMoved = true;
+          }
         }
 
         const ev = snap.evaluation.adapters[adapterId];
@@ -1626,31 +1685,42 @@ export class StageScene {
           !isDragged &&
           this.hoveredTarget?.kind === 'adapter' &&
           this.hoveredTarget.id === adapterId;
-        const deskY = this.latestSnapshot.stage.strip.deskY ?? -this.latestSnapshot.stage.strip.height;
-        const adSt = this.latestSnapshot.adapters[adapterId];
-        const hostPortPose =
-          adSt?.hostAdapterId && adSt?.hostPortId
-            ? this.getAdapterPortWorldPose(adSt.hostAdapterId, adSt.hostPortId)
-            : null;
         const isBuried =
           visual.root.position.y < deskY - 0.02 ||
-          Boolean(hostPortPose?.isSidewaysOnDesk && hostPortPose.outwardNormal.y < -0.5) ||
+          this.buriedHostEntities.has(`adapter:${adapterId}`) ||
           Boolean(ev?.collidingWith.includes(DESK_SURFACE_OBSTACLE_ID));
-        if (isConflict || isBuried) visual.setHighlight('conflict', this.elapsedClock, isBuried);
-        else if (isDragged || isDemoHi) visual.setHighlight('selected', this.elapsedClock, false);
-        else if (isHovered) visual.setHighlight('hover', this.elapsedClock, false);
-        else visual.setHighlight('none', 0, false);
-
         const popKey = `adapter:${adapterId}`;
+        const nextHiKey =
+          isConflict || isBuried
+            ? `conflict:${isBuried ? 1 : 0}`
+            : isDragged || isDemoHi
+              ? 'selected'
+              : isHovered
+                ? 'hover'
+                : 'none';
+        if (isConflict || isBuried) {
+          visual.setHighlight('conflict', this.elapsedClock, isBuried);
+          anyHighlightAnimated = true;
+          this.lastHighlightKey.set(popKey, nextHiKey);
+        } else if (this.lastHighlightKey.get(popKey) !== nextHiKey) {
+          if (isDragged || isDemoHi) visual.setHighlight('selected', this.elapsedClock, false);
+          else if (isHovered) visual.setHighlight('hover', this.elapsedClock, false);
+          else visual.setHighlight('none', 0, false);
+          this.lastHighlightKey.set(popKey, nextHiKey);
+          this.renderDirty = true;
+        }
+
         const pop = this.popAnim.get(popKey);
         if (pop !== undefined && pop > 0) {
           const nextPop = Math.max(0, pop - dtMs * 0.0055);
           this.popAnim.set(popKey, nextPop);
           const bounce = 1 + Math.sin(nextPop * Math.PI) * 0.09;
           visual.root.scale.set(bounce, (1 / bounce) * 0.5 + 0.5, bounce);
+          anyTransformMoved = true;
           if (nextPop === 0) {
             visual.root.scale.setScalar(1);
             this.popAnim.delete(popKey);
+            this.shadowDirty = true;
           }
         }
       }
@@ -1662,13 +1732,21 @@ export class StageScene {
         const tPos = this.plugTargetPos.get(deviceId);
         const tQuat = this.plugTargetQuat.get(deviceId);
 
-        if (tPos && visual.root.position.distanceToSquared(tPos) > 1e-6) {
-          visual.root.position.lerp(tPos, alpha);
-          anyTransformMoved = true;
+        if (tPos) {
+          const distSq = visual.root.position.distanceToSquared(tPos);
+          if (distSq > 1e-6) {
+            visual.root.position.lerp(tPos, alpha);
+            anyTransformMoved = true;
+            if (distSq > 4e-4) anyShadowMoved = true;
+          }
         }
-        if (tQuat && visual.root.quaternion.angleTo(tQuat) > 1e-4) {
-          visual.root.quaternion.slerp(tQuat, alpha);
-          anyTransformMoved = true;
+        if (tQuat) {
+          const ang = visual.root.quaternion.angleTo(tQuat);
+          if (ang > 1e-4) {
+            visual.root.quaternion.slerp(tQuat, alpha);
+            anyTransformMoved = true;
+            if (ang > 0.015) anyShadowMoved = true;
+          }
         }
 
         const evalItem = snap.evaluation.devices[deviceId];
@@ -1683,39 +1761,66 @@ export class StageScene {
           !isDragged &&
           this.hoveredTarget?.kind === 'device' &&
           this.hoveredTarget.id === deviceId;
-        const deskY = this.latestSnapshot.stage.strip.deskY ?? -this.latestSnapshot.stage.strip.height;
-        const plSt = this.latestSnapshot.placements[deviceId];
-        const hostPortPose =
-          plSt?.hostAdapterId && plSt?.hostPortId
-            ? this.getAdapterPortWorldPose(plSt.hostAdapterId, plSt.hostPortId)
-            : null;
         const isBuried =
           visual.root.position.y < deskY - 0.02 ||
-          Boolean(hostPortPose?.isSidewaysOnDesk && hostPortPose.outwardNormal.y < -0.5) ||
+          this.buriedHostEntities.has(`device:${deviceId}`) ||
           Boolean(evalItem?.collidingWith.includes(DESK_SURFACE_OBSTACLE_ID));
-        if (isConflict || isBuried) visual.setHighlight('conflict', this.elapsedClock, isBuried);
-        else if (isDragged || isDemoHi) visual.setHighlight('selected', this.elapsedClock, false);
-        else if (isHovered) visual.setHighlight('hover', this.elapsedClock, false);
-        else visual.setHighlight('none', 0, false);
-
         const popKey = `device:${deviceId}`;
+        const nextHiKey =
+          isConflict || isBuried
+            ? `conflict:${isBuried ? 1 : 0}`
+            : isDragged || isDemoHi
+              ? 'selected'
+              : isHovered
+                ? 'hover'
+                : 'none';
+        if (isConflict || isBuried) {
+          visual.setHighlight('conflict', this.elapsedClock, isBuried);
+          anyHighlightAnimated = true;
+          this.lastHighlightKey.set(popKey, nextHiKey);
+        } else if (this.lastHighlightKey.get(popKey) !== nextHiKey) {
+          if (isDragged || isDemoHi) visual.setHighlight('selected', this.elapsedClock, false);
+          else if (isHovered) visual.setHighlight('hover', this.elapsedClock, false);
+          else visual.setHighlight('none', 0, false);
+          this.lastHighlightKey.set(popKey, nextHiKey);
+          this.renderDirty = true;
+        }
+
         const pop = this.popAnim.get(popKey);
         if (pop !== undefined && pop > 0) {
           const nextPop = Math.max(0, pop - dtMs * 0.0055);
           this.popAnim.set(popKey, nextPop);
           const bounce = 1 + Math.sin(nextPop * Math.PI) * 0.09;
           visual.root.scale.set(bounce, (1 / bounce) * 0.5 + 0.5, bounce);
+          anyTransformMoved = true;
           if (nextPop === 0) {
             visual.root.scale.setScalar(1);
             this.popAnim.delete(popKey);
+            this.shadowDirty = true;
           }
         }
       }
 
-      if (anyTransformMoved) {
-        this.renderer.shadowMap.needsUpdate = true;
+      if (anyShadowMoved) {
+        this.shadowDirty = true;
       }
-      this.renderer.render(this.scene, this.camera);
+      const needsShadowFlush =
+        this.shadowDirty &&
+        (!anyTransformMoved ||
+          (anyShadowMoved && now - this.lastShadowUpdateMs >= this.minShadowIntervalMs));
+      if (needsShadowFlush) {
+        this.renderer.shadowMap.needsUpdate = true;
+        this.shadowDirty = anyTransformMoved;
+        this.lastShadowUpdateMs = now;
+        this.renderDirty = true;
+      }
+
+      const needsRender =
+        this.renderDirty || camMoved || anyTransformMoved || anyHighlightAnimated;
+      if (needsRender) {
+        this.renderer.render(this.scene, this.camera);
+        this.renderDirty = false;
+      }
     };
 
     this.rafId = requestAnimationFrame(tick);
@@ -1727,6 +1832,7 @@ export class StageScene {
     dom.removeEventListener('pointerdown', this.onPointerDown);
     dom.removeEventListener('contextmenu', this.onContextMenu);
     dom.removeEventListener('touchend', this.onTouchEndBlockZoom);
+    dom.removeEventListener('webglcontextrestored', this.onContextRestored);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
@@ -1738,6 +1844,7 @@ export class StageScene {
     this.resizeObserver = null;
 
     this.hideGhost();
+    this.stripVisual.dispose();
     for (const v of this.plugVisuals.values()) v.dispose();
     for (const a of this.adapterVisuals.values()) a.dispose();
     this.renderer.dispose();
