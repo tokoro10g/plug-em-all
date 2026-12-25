@@ -1525,6 +1525,7 @@ export class StageScene {
     }
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    this.renderDirty = true;
   };
 
   private updateCameraTransform(immediate = false, nowMs = performance.now()): void {
@@ -1773,10 +1774,11 @@ export class StageScene {
       }
       const needsShadowFlush =
         this.shadowDirty &&
-        (!anyShadowMoved || now - this.lastShadowUpdateMs >= this.minShadowIntervalMs);
+        (!anyTransformMoved ||
+          (anyShadowMoved && now - this.lastShadowUpdateMs >= this.minShadowIntervalMs));
       if (needsShadowFlush) {
         this.renderer.shadowMap.needsUpdate = true;
-        this.shadowDirty = false;
+        this.shadowDirty = anyTransformMoved;
         this.lastShadowUpdateMs = now;
         this.renderDirty = true;
       }

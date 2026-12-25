@@ -477,6 +477,10 @@ export function buildPowerStripVisual(
             disposedTex.add(m.map);
             m.map.dispose();
           }
+          if ('alphaMap' in m && m.alphaMap instanceof THREE.Texture && !disposedTex.has(m.alphaMap)) {
+            disposedTex.add(m.alphaMap);
+            m.alphaMap.dispose();
+          }
           m.dispose();
         }
       }
