@@ -553,11 +553,18 @@ interface VirtualPortSlot {
  */
 function analyzeMultiPortOrChainStage(
   stage: StageDefinition,
-  options?: { maxSolutionsToStore?: number; sampleCount?: number; collectUniqueSets?: boolean }
+  options?: {
+    maxSolutionsToStore?: number;
+    sampleCount?: number;
+    collectUniqueSets?: boolean;
+    stopAfterSolutions?: number;
+  }
 ): StageAnalysisResult {
   const t0 = performance.now();
   const maxStore = options?.maxSolutionsToStore ?? 2000;
   const sampleCount = options?.sampleCount ?? 10;
+  const collectUniqueSets = options?.collectUniqueSets !== false;
+  const stopAfterSolutions = options?.stopAfterSolutions ?? Infinity;
   const checker = new GameStateManager(stage);
   const allObstacles = getAllStripObstacles(stage.strip);
 
@@ -684,6 +691,7 @@ function analyzeMultiPortOrChainStage(
     const chosen: (typeof perDevCands)[number][number][] = [];
 
     function dfsDev(idx: number): void {
+      if (validSolutionCount >= stopAfterSolutions) return;
       if (idx === stage.devices.length) {
         // Require every placed adapter in this layout to actually host at least one device/descendant
         // so unused decorative adapters don't inflate solution counts.
@@ -697,6 +705,10 @@ function analyzeMultiPortOrChainStage(
 
         totalPinAlignedCombinations += 1;
         validSolutionCount += 1;
+
+        if (!collectUniqueSets && maxStore === 0 && sampleCount === 0) {
+          return;
+        }
 
         let ac = 0;
         let usbA = 0;
@@ -740,6 +752,7 @@ function analyzeMultiPortOrChainStage(
       }
 
       for (const cand of perDevCands[idx]) {
+        if (validSolutionCount >= stopAfterSolutions) return;
         if (usedSlots.has(cand.slotKey)) continue;
         if (cand.hitsObstacle) {
           totalPinAlignedCombinations += 1;
@@ -780,17 +793,21 @@ function analyzeMultiPortOrChainStage(
   }
 
   function dfsAdapters(currentSlots: VirtualPortSlot[]): void {
+    if (validSolutionCount >= stopAfterSolutions) return;
     const sig = layoutSignature();
     if (visitedLayouts.has(sig)) return;
     visitedLayouts.add(sig);
 
     const openSlots = currentSlots.filter((s) => !occupiedSlots.has(s.key));
     solveDevicesOnAdapterLayout(openSlots);
+    if (validSolutionCount >= stopAfterSolutions) return;
 
     for (const ad of stage.adapters) {
+      if (validSolutionCount >= stopAfterSolutions) return;
       if (usedAdapters.has(ad.id)) continue;
 
       for (const slot of openSlots) {
+        if (validSolutionCount >= stopAfterSolutions) return;
         if (slot.type !== 'ac') continue;
         for (const step of [0, 1, 2, 3] as RotationStep[]) {
           const adOri = multiplyOrientation(slot.expectedBaseOri, orientationFromYStep(step));
@@ -893,7 +910,12 @@ function analyzeMultiPortOrChainStage(
 
 export function analyzeStageSolutions(
   stage: StageDefinition,
-  options?: { maxSolutionsToStore?: number; sampleCount?: number; collectUniqueSets?: boolean }
+  options?: {
+    maxSolutionsToStore?: number;
+    sampleCount?: number;
+    collectUniqueSets?: boolean;
+    stopAfterSolutions?: number;
+  }
 ): StageAnalysisResult {
   if (stageNeedsMultiPortOrChainSolver(stage)) {
     return analyzeMultiPortOrChainStage(stage, options);

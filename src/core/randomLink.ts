@@ -25,7 +25,7 @@ const CODE_TO_ARCH: Record<string, DailyArchetype> = {
 };
 
 export interface ParsedRandomLink {
-  version: 'v1';
+  version: 'v1' | 'v2';
   archetype: DailyArchetype;
   code: string;
   seed: string;
@@ -45,22 +45,26 @@ export function pickRandomArchetype(randomFn: () => number = Math.random): Daily
   return FAST_RANDOM_ARCHETYPES[Math.floor(randomFn() * FAST_RANDOM_ARCHETYPES.length)];
 }
 
-/** Encode a shareable URL hash like `#r=v1-cube-k9x2m4`. */
-export function encodeRandomHash(archetype: DailyArchetype, seed: string): string {
+/** Encode a shareable URL hash like `#r=v2-cube-k9x2m4`. */
+export function encodeRandomHash(
+  archetype: DailyArchetype,
+  seed: string,
+  version: 'v1' | 'v2' = 'v2'
+): string {
   const code = ARCH_TO_CODE[archetype] ?? 'cube';
-  return `#r=v1-${code}-${seed.toLowerCase()}`;
+  return `#r=${version}-${code}-${seed.toLowerCase()}`;
 }
 
-/** Parse a shareable `#r=v1-<code>-<seed>` hash (returns null if invalid or absent). */
+/** Parse a shareable `#r=v1|v2-<code>-<seed>` hash (returns null if invalid or absent). */
 export function parseRandomHash(hash: string): ParsedRandomLink | null {
   const clean = hash.replace(/^#/, '');
-  const match = /^r=(v1)-([a-z0-9]+)-([a-z0-9]{4,12})$/i.exec(clean);
+  const match = /^r=(v1|v2)-([a-z0-9]+)-([a-z0-9]{4,12})$/i.exec(clean);
   if (!match) return null;
   const code = match[2].toLowerCase();
   const archetype = CODE_TO_ARCH[code];
   if (!archetype) return null;
   return {
-    version: 'v1',
+    version: match[1].toLowerCase() as 'v1' | 'v2',
     archetype,
     code,
     seed: match[3].toLowerCase(),

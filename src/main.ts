@@ -329,7 +329,11 @@ function hideSharedLinkGate(clearHash: boolean): void {
 let randomWorker: Worker | null = null;
 let randomRequestSeq = 0;
 
-function launchRandomStage(archetype: DailyArchetype, seed: string): void {
+function launchRandomStage(
+  archetype: DailyArchetype,
+  seed: string,
+  version: 'v1' | 'v2' = 'v2'
+): void {
   if (!randomWorker) {
     randomWorker = new Worker(
       new URL('./workers/randomGenerator.worker.ts', import.meta.url),
@@ -355,7 +359,7 @@ function launchRandomStage(archetype: DailyArchetype, seed: string): void {
     loadingOverlayEl.classList.add('hidden');
   };
 
-  const req: RandomWorkerRequest = { requestId, archetype, seed };
+  const req: RandomWorkerRequest = { requestId, archetype, seed, version };
   randomWorker.postMessage(req);
 }
 
@@ -1566,7 +1570,12 @@ showTitleScreen();
 const forcePreviewGate = isDev && new URLSearchParams(window.location.search).has('preview-gate');
 
 if (initialSharedRandom) {
-  const launch = () => launchRandomStage(initialSharedRandom.archetype, initialSharedRandom.seed);
+  const launch = () =>
+    launchRandomStage(
+      initialSharedRandom.archetype,
+      initialSharedRandom.seed,
+      initialSharedRandom.version
+    );
   if (!forcePreviewGate && isDailyUnlocked()) {
     launch();
   } else {

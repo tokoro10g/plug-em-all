@@ -752,6 +752,57 @@ export function generateDailyStage(
 }
 
 /**
+ * Fast browser-friendly random stage generator (`#r=v2-...`).
+ * Uses early-exit solvability checking (`stopAfterSolutions: 1`) so weak PCs & phones
+ * generate guaranteed-solvable stages in tens of milliseconds instead of several seconds.
+ */
+export function generateRandomStageFast(
+  seedKey: string,
+  forcedArch?: DailyArchetype
+): GeneratedDailyResult {
+  const cacheKey = `fast:${forcedArch ?? 'auto'}:${seedKey}`;
+  const cached = dailyCache.get(cacheKey);
+  if (cached) return cached;
+
+  const rng = createRng(`plug-em-all-fast-v2:${seedKey}`);
+  const initialArch = forcedArch ?? pick(rng, ARCHETYPE_LIST);
+
+  for (let tries = 1; tries <= 12; tries++) {
+    const arch = forcedArch
+      ? forcedArch
+      : tries <= 4
+        ? initialArch
+        : pick(rng, ARCHETYPE_LIST);
+    const { archetype, stage } = buildCandidate(rng, seedKey, arch);
+    const res = analyzeStageSolutions(stage, {
+      sampleCount: 0,
+      maxSolutionsToStore: 0,
+      collectUniqueSets: false,
+      stopAfterSolutions: 1,
+    });
+    if (res.validSolutionCount > 0) {
+      attachOptionalDecoyAdapters(rng, stage);
+      const result: GeneratedDailyResult = {
+        dateKey: seedKey,
+        archetype,
+        stage,
+        validCount: res.validSolutionCount,
+        patterns: 0,
+        solutionRate: 0,
+        tries,
+      };
+      dailyCache.set(cacheKey, result);
+      return result;
+    }
+  }
+
+  // Fallback to guaranteed-solvable path
+  const fallback = generateDailyStage(seedKey, forcedArch);
+  dailyCache.set(cacheKey, fallback);
+  return fallback;
+}
+
+/**
  * Optionally attach 0–1 spare/decoy adapter AFTER solver verification.
  * Leaving a spare adapter unused on the desk never invalidates any existing solution
  * while avoiding exponential solver overhead or OOM.
