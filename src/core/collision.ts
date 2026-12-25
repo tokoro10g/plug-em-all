@@ -309,6 +309,83 @@ export function getAdapterPortSeatedAnchor(
 }
 
 /**
+ * Decide which local axis points straight down (-Y) when an adapter rests flat on the desk:
+ * - `'x'` (rotate Z +90°): ±Z-only side-port adapters (e.g. triple taps, ext-l, y-split) keep side ports visible.
+ * - `'z'` (rotate X -90°): all other adapters/devices rest sideways on their -Z face.
+ */
+export function getAdapterRestingDownAxis(
+  ports: { normal?: { x: number; y: number; z: number } }[]
+): 'x' | 'z' {
+  const hasZPort = ports.some((p) => Math.abs(p.normal?.z ?? 0) > 0.5);
+  const hasXPort = ports.some((p) => Math.abs(p.normal?.x ?? 0) > 0.5);
+  return hasZPort && !hasXPort ? 'x' : 'z';
+}
+
+/**
+ * Compute an item's local X span `[minX, maxX]` when resting flat on the desk
+ * matching `getAdapterRestingQuat()` / `getRestingGroundOffset()`.
+ */
+export function getRestingXSpan(
+  boxes: LocalBox[],
+  orientation: Orientation3D,
+  downAxis: 'x' | 'z' = 'z'
+): { minX: number; maxX: number } {
+  const useAll = downAxis === 'x';
+  const src = useAll ? boxes : boxes.filter((b) => b.part === 'body');
+  const effective = src.length > 0 ? src : boxes;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (const b of effective) {
+    const wb = localBoxToWorldBox3D(b, { x: 0, y: 0, z: 0 }, orientation);
+    const bMinX = useAll ? -wb.maxY : wb.minX;
+    const bMaxX = useAll ? -wb.minY : wb.maxX;
+    if (bMinX < minX) minX = bMinX;
+    if (bMaxX > maxX) maxX = bMaxX;
+  }
+  // When lying on a blank side (rotate Z +90°), metallic prongs (local y = -0.34..0) protrude along +X.
+  if (useAll && 0.34 > maxX) maxX = 0.34;
+  return minX <= maxX ? { minX, maxX } : { minX: -0.35, maxX: 0.35 };
+}
+
+/**
+ * Compute an adapter's resting X span including any child devices initially seated on its ports
+ * (e.g. a USB charger with a cable pre-plugged into a side port).
+ */
+export function getCompositeAdapterRestingXSpan(
+  adapter: AdapterDefinition,
+  orientation: Orientation3D,
+  devicesById: Map<string, DeviceDefinition>
+): { minX: number; maxX: number } {
+  const downAxis = getAdapterRestingDownAxis(adapter.ports);
+  const identity: Orientation3D = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const combined: LocalBox[] = [...adapter.boxes];
+
+  for (const port of adapter.ports) {
+    if (!port.initialDeviceId) continue;
+    const childDev = devicesById.get(port.initialDeviceId);
+    if (!childDev) continue;
+    const variant = getActiveVariant(childDev, port.type);
+    const portAnchor = getAdapterPortSeatedAnchor(port, { x: 0, y: 0, z: 0 }, identity, variant.pinType);
+    const portOri = getAdapterPortExpectedOrientation(port, identity);
+    for (const box of variant.boxes) {
+      if (box.collidable === false) continue;
+      const wb = localBoxToWorldBox3D(box, portAnchor, portOri);
+      combined.push({
+        cx: (wb.minX + wb.maxX) / 2,
+        cy: (wb.minY + wb.maxY) / 2,
+        cz: (wb.minZ + wb.maxZ) / 2,
+        w: wb.maxX - wb.minX,
+        h: wb.maxY - wb.minY,
+        d: wb.maxZ - wb.minZ,
+        part: box.part,
+      });
+    }
+  }
+
+  return getRestingXSpan(combined, orientation, downAxis);
+}
+
+/**
  * Return the vertical offset needed so a sideways-resting part's lowest body face sits flush on the desk.
  * - `downAxis = 'z'` (`RESTING_SIDEWAYS_QUAT`, rotateX(-90°)): maps (x, y, z) -> (x, z, -y), so world minY = minZ.
  * - `downAxis = 'x'` (`RESTING_BLANK_SIDE_QUAT`, rotateZ(+90°)): maps (x, y, z) -> (-y, x, z), so world minY = minX.

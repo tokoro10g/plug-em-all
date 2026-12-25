@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getAdapterRestingDownAxis } from '../core/collision';
 import { orientationToQuaternion, type Orientation3D } from '../core/orientation';
 import type { AdapterDefinition, AdapterPlacementState } from '../core/types';
 
@@ -15,9 +16,9 @@ export const RESTING_BLANK_SIDE_QUAT = new THREE.Quaternion().setFromEuler(
 export function getAdapterRestingQuat(
   ports: { normal?: { x: number; y: number; z: number } }[]
 ): THREE.Quaternion {
-  const hasZPort = ports.some((p) => Math.abs(p.normal?.z ?? 0) > 0.5);
-  const hasXPort = ports.some((p) => Math.abs(p.normal?.x ?? 0) > 0.5);
-  return hasZPort && !hasXPort ? RESTING_BLANK_SIDE_QUAT : RESTING_SIDEWAYS_QUAT;
+  return getAdapterRestingDownAxis(ports) === 'x'
+    ? RESTING_BLANK_SIDE_QUAT
+    : RESTING_SIDEWAYS_QUAT;
 }
 
 /** Single source of truth for combining an optional desk-resting prefix quaternion with a logical 3D orientation. */

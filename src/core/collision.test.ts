@@ -4,7 +4,10 @@ import {
   boxListsIntersect,
   COLLISION_EPSILON,
   getAdapterPortSeatedAnchor,
+  getAdapterRestingDownAxis,
+  getCompositeAdapterRestingXSpan,
   getRestingGroundOffset,
+  getRestingXSpan,
   getSeatedAnchorOffset,
   getSocketSeatedAnchor,
   getStripEnvironmentObstacles,
@@ -160,5 +163,63 @@ describe('collision helpers & grounded 3-pin blade slot offsets', () => {
     // Deeper YZ overlap: oy = 0.08, oz = 0.08 -> real solid collision
     const yzSolid = { minX: 0, maxX: 1, minY: 0.92, maxY: 1.92, minZ: 0.92, maxZ: 1.92 };
     expect(boxListsIntersect([base], [yzSolid])).toBe(true);
+  });
+
+  it('expands resting X span for adapters with pre-attached side-port devices', () => {
+    const baseAd = {
+      id: 'ad-side',
+      name: 'Side Charger',
+      color: '#111111',
+      accentColor: '#333333',
+      pinType: 'ac-2pin' as const,
+      homePosition: { x: 0, y: 0, z: 0 },
+      boxes: [{ cx: 0, cy: 0.36, cz: 0, w: 0.62, h: 0.72, d: 0.68, part: 'body' as const }],
+      ports: [
+        {
+          id: 'usb-1',
+          type: 'usb-a' as const,
+          localOffset: { x: 0.31, y: 0.36, z: 0 },
+          normal: { x: 1, y: 0, z: 0 },
+          initialDeviceId: 'dev-1',
+        },
+      ],
+    };
+    const dev = {
+      id: 'dev-1',
+      name: 'USB Cable',
+      shortName: 'USB',
+      icon: '🔌',
+      color: '#ffffff',
+      accentColor: '#cccccc',
+      defaultMode: 'usb-a' as const,
+      homePosition: { x: 0, y: 0, z: 0 },
+      variants: {
+        'usb-a': {
+          mode: 'usb-a' as const,
+          pinType: 'usb-a' as const,
+          label: 'USB-A',
+          allowedRotations: [0, 2] as (0 | 1 | 2 | 3)[],
+          boxes: [{ cx: 0, cy: 0.3, cz: 0, w: 0.3, h: 0.6, d: 0.2, part: 'body' as const }],
+          cableExit: { x: 0, y: 0.6, z: 0, dirX: 0, dirY: 1, dirZ: 0 },
+        },
+      },
+    };
+    expect(getAdapterRestingDownAxis(baseAd.ports)).toBe('z');
+    const bare = getRestingXSpan(baseAd.boxes, ORIENTATION_IDENTITY, 'z');
+    const composite = getCompositeAdapterRestingXSpan(
+      baseAd,
+      ORIENTATION_IDENTITY,
+      new Map([[dev.id, dev]])
+    );
+    expect(composite.maxX).toBeGreaterThan(bare.maxX + 0.5);
+
+    // Rotated 180° flips the protruding side port to -X (verifies no double-rotation!)
+    const flipped = getCompositeAdapterRestingXSpan(
+      baseAd,
+      orientationFromYStep(2),
+      new Map([[dev.id, dev]])
+    );
+    expect(flipped.minX).toBeCloseTo(-composite.maxX, 5);
+    expect(flipped.maxX).toBeCloseTo(-composite.minX, 5);
   });
 });

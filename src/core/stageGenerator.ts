@@ -1,4 +1,5 @@
-import { localBoxToWorldBox3D, orientationFromYStep } from './orientation';
+import { getCompositeAdapterRestingXSpan, getRestingXSpan } from './collision';
+import { orientationFromYStep } from './orientation';
 import {
   create2Pto3PAdapter,
   createComboUsbCharger,
@@ -99,27 +100,6 @@ function shuffle<T>(rng: () => number, items: T[]): T[] {
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
-}
-
-/**
- * Compute an item's local X span [minX, maxX] when resting sideways at its initial Y-rotation.
- * `RESTING_SIDEWAYS_QUAT` rotates around X, leaving X coordinates unchanged!
- */
-function getRestingXSpan(
-  boxes: { cx: number; cy: number; cz: number; w: number; h: number; d: number; part: 'body' | 'cable' | 'accent' }[],
-  initialRotation: 0 | 1 | 2 | 3 = 0
-): { minX: number; maxX: number } {
-  const body = boxes.filter((b) => b.part === 'body');
-  const src = body.length > 0 ? body : boxes;
-  const ori = orientationFromYStep(initialRotation);
-  let minX = Infinity;
-  let maxX = -Infinity;
-  for (const b of src) {
-    const wb = localBoxToWorldBox3D(b, { x: 0, y: 0, z: 0 }, ori);
-    if (wb.minX < minX) minX = wb.minX;
-    if (wb.maxX > maxX) maxX = wb.maxX;
-  }
-  return minX <= maxX ? { minX, maxX } : { minX: -0.35, maxX: 0.35 };
 }
 
 /** Shuffle resting items along X and pack them edge-to-edge using exact body widths so zero overlap occurs. */
@@ -618,11 +598,12 @@ function buildCandidate(
     }
   }
 
-  // Shuffle resting left-to-right order with exact body widths so items never overlap
+  // Shuffle resting left-to-right order with exact body widths (including any pre-attached USB cables)
+  const devicesById = new Map(devices.map((d) => [d.id, d]));
   layoutShuffledHomeRow(
     rng,
     adapters,
-    (ad) => getRestingXSpan(ad.boxes, ad.initialRotation ?? 0),
+    (ad) => getCompositeAdapterRestingXSpan(ad, orientationFromYStep(ad.initialRotation ?? 0), devicesById),
     0.28
   );
   layoutShuffledHomeRow(
@@ -630,7 +611,7 @@ function buildCandidate(
     devices,
     (dev) => {
       const v = dev.variants[dev.defaultMode];
-      return getRestingXSpan(v?.boxes ?? [], v?.initialRotation ?? 0);
+      return getRestingXSpan(v?.boxes ?? [], orientationFromYStep(v?.initialRotation ?? 0));
     },
     0.24
   );
@@ -853,10 +834,11 @@ function attachOptionalDecoyAdapters(rng: () => number, stage: StageDefinition):
   if (candidates.length === 0) return;
 
   stage.adapters.push(pick(rng, candidates)());
+  const devicesById = new Map(stage.devices.map((d) => [d.id, d]));
   layoutShuffledHomeRow(
     rng,
     stage.adapters,
-    (ad) => getRestingXSpan(ad.boxes, ad.initialRotation ?? 0),
+    (ad) => getCompositeAdapterRestingXSpan(ad, orientationFromYStep(ad.initialRotation ?? 0), devicesById),
     0.28
   );
 }

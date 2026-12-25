@@ -1,4 +1,4 @@
-import { generateDailyStage, generateRandomStageFast } from '../core/dailyGenerator';
+import { generateDailyStage, generateRandomStageFast } from '../core/stageGenerator';
 import type { DailyArchetype } from '../core/dailyClient';
 import {
   estimatedRateToStars,
