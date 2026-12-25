@@ -11,7 +11,7 @@ on:
         required: false
         default: ''
       dry_run:
-        description: 'Preview post without sending to IFTTT / Bluesky'
+        description: 'Preview post without sending to IFTTT'
         type: boolean
         required: false
         default: false
@@ -35,8 +35,6 @@ jobs:
         env:
           IFTTT_WEBHOOK_KEY: ${{ secrets.IFTTT_WEBHOOK_KEY }}
           IFTTT_EVENT_NAME: ${{ secrets.IFTTT_EVENT_NAME }}
-          BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
-          BSKY_APP_PASSWORD: ${{ secrets.BSKY_APP_PASSWORD }}
         run: |
           ARGS=""
           if [ -n "${{ github.event.inputs.date }}" ]; then

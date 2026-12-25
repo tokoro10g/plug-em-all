@@ -64,75 +64,6 @@ async function postToIfttt({ text, url, difficulty }) {
   console.log(`IFTTT webhook triggered (${eventName}): ${res.status}`);
 }
 
-async function postToBluesky({ text, url }) {
-  const identifier = process.env.BSKY_HANDLE;
-  const password = process.env.BSKY_APP_PASSWORD;
-  if (!identifier || !password) {
-    console.log('Skipping Bluesky: BSKY_HANDLE / BSKY_APP_PASSWORD not set.');
-    return;
-  }
-  const sessionRes = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ identifier, password }),
-  });
-  if (!sessionRes.ok) {
-    throw new Error(`Bluesky createSession failed: ${sessionRes.status} ${await sessionRes.text()}`);
-  }
-  const session = await sessionRes.json();
-
-  // Compute UTF-8 byte offsets for clickable link + hashtag facets
-  const encoder = new TextEncoder();
-  const fullBytes = encoder.encode(text);
-  const urlBytes = encoder.encode(url);
-  const urlStart = text.indexOf(url);
-  const facets = [];
-  if (urlStart >= 0) {
-    const byteStart = encoder.encode(text.slice(0, urlStart)).byteLength;
-    facets.push({
-      index: { byteStart, byteEnd: byteStart + urlBytes.byteLength },
-      features: [{ $type: 'app.bsky.richtext.facet#link', uri: url }],
-    });
-  }
-  for (const tag of ['PlugEmAll', '全部挿したい']) {
-    const needle = `#${tag}`;
-    const idx = text.indexOf(needle);
-    if (idx >= 0) {
-      const byteStart = encoder.encode(text.slice(0, idx)).byteLength;
-      const byteEnd = byteStart + encoder.encode(needle).byteLength;
-      if (byteEnd <= fullBytes.byteLength) {
-        facets.push({
-          index: { byteStart, byteEnd },
-          features: [{ $type: 'app.bsky.richtext.facet#tag', tag }],
-        });
-      }
-    }
-  }
-
-  const recordRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.createRecord', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${session.accessJwt}`,
-    },
-    body: JSON.stringify({
-      repo: session.did,
-      collection: 'app.bsky.feed.post',
-      record: {
-        $type: 'app.bsky.feed.post',
-        text,
-        createdAt: new Date().toISOString(),
-        langs: ['ja', 'en'],
-        facets,
-      },
-    }),
-  });
-  if (!recordRes.ok) {
-    throw new Error(`Bluesky createRecord failed: ${recordRes.status} ${await recordRes.text()}`);
-  }
-  console.log('Bluesky post published successfully.');
-}
-
 async function main() {
   const { dateKey, dryRun } = parseArgs(process.argv);
   const indexPath = path.resolve('public/daily/index.json');
@@ -164,7 +95,6 @@ async function main() {
   }
 
   await postToIfttt({ text, url, difficulty });
-  await postToBluesky({ text, url });
 }
 
 main().catch((err) => {
