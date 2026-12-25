@@ -384,9 +384,9 @@ function applyLanguageUI(): void {
   btnLangEn.classList.toggle('active', lang === 'en');
 
   titleKickerEl.textContent = t.titleKicker;
-  titleJpSubtitleEl.textContent = t.titleSubtitle || '\u00A0';
+  titleJpSubtitleEl.textContent = t.titleSubtitle;
   titleJpSubtitleEl.style.visibility = t.titleSubtitle ? 'visible' : 'hidden';
-  titleJpSubtitleEl.classList.remove('hidden');
+  titleJpSubtitleEl.classList.toggle('hidden', !t.titleSubtitle);
   titleStageHintEl.textContent = lang === 'ja' ? 'ステージをタップしてスタート' : 'Tap a stage to start';
   btnTitleRandom.textContent = lang === 'ja' ? '🎲 ランダム生成' : '🎲 Random Stage';
   if (pendingSharedGate) {
