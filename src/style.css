@@ -478,17 +478,43 @@ textarea {
 }
 
 .title-overlay.opening-reveal {
-  animation: opening-title-reveal 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: opening-title-juicy 0.48s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
 }
 
-@keyframes opening-title-reveal {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
+.title-overlay.opening-reveal .title-card {
+  animation: opening-card-wobble 0.52s cubic-bezier(0.2, 1.45, 0.38, 1) forwards;
+}
+
+@keyframes opening-title-juicy {
+  0% {
+    transform: scale(0.72);
   }
-  to {
-    opacity: 1;
+  58% {
+    transform: scale(1.045);
+  }
+  80% {
+    transform: scale(0.985);
+  }
+  100% {
     transform: scale(1);
+  }
+}
+
+@keyframes opening-card-wobble {
+  0% {
+    transform: scale(0.68) rotate(-2.2deg);
+  }
+  42% {
+    transform: scale(1.055) rotate(1.1deg);
+  }
+  68% {
+    transform: scale(0.982) rotate(-0.45deg);
+  }
+  86% {
+    transform: scale(1.012) rotate(0.18deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
   }
 }
 

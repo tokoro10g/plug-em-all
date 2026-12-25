@@ -102,6 +102,31 @@ export class SoundEffects {
     }
   }
 
+  /** Playful ascending bubble-pop sound ("プクプク") for the fast opening assembly sequence. */
+  public playOpeningPop(index = 0): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const pentatonic = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+    const semi = pentatonic[Math.min(index, pentatonic.length - 1)];
+    const baseFreq = 290 * Math.pow(2, semi / 12);
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq * 0.72, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.075);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
   /** Soft ratchet clack on 90° rotation. */
   public playRotate(): void {
     const ctx = this.ensureContext();

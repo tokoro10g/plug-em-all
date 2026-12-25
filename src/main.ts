@@ -199,11 +199,13 @@ function finishOpeningToTitle(keepPluggedScene = false): void {
   if (keepPluggedScene) {
     screen = 'title';
     stageScene.setInteractionLocked(true);
+    stageScene.setOpeningZoom(1.0);
     stageScene.setTitleOrbit(true);
     renderTitleScreen();
+    sfx.playClear();
     titleOverlayEl.classList.add('opening-reveal');
     titleOverlayEl.classList.remove('hidden');
-    window.setTimeout(() => titleOverlayEl.classList.remove('opening-reveal'), 500);
+    window.setTimeout(() => titleOverlayEl.classList.remove('opening-reveal'), 600);
     return;
   }
   showTitleScreen();
@@ -216,41 +218,88 @@ function playOpeningAnimation(): void {
   zoomControlsEl.classList.add('hidden');
   statusBannerEl.classList.add('hidden');
   titleOverlayEl.classList.add('hidden');
+
+  // Randomly pick one of 3 distinct iconic setups each load (0ms overhead!)
+  const presets: Array<{ stageIdx: number; steps: Array<() => void> }> = [
+    {
+      stageIdx: 0, // STAGE 1: classic single-row
+      steps: [
+        () => game.placeAdapter('charger-white', 'ac-4', false),
+        () => game.placeDevice('monitor', 'ac-1', false),
+        () => {
+          game.placeDevice('laptop', 'ac-2', false);
+          game.rotateDevice('laptop', false);
+          game.rotateDevice('laptop', false);
+        },
+        () => game.placeDevice('lamp', 'ac-3', false),
+        () => game.placeDevice('phone', 'usb-a-1', false),
+        () => game.placeDeviceOnAdapter('earbuds', 'charger-white', 'usb-1', false),
+      ],
+    },
+    {
+      stageIdx: 1, // STAGE 2: top + side sockets
+      steps: [
+        () => game.placeAdapter('dual-usb', 'ac-side-1', false),
+        () => game.placeDevice('laptop', 'ac-top-1', false),
+        () => game.placeDevice('lamp-white', 'ac-top-2', false),
+        () => game.placeDevice('monitor', 'ac-top-3', false),
+        () => game.placeDevice('lamp-black', 'ac-side-2', false),
+        () => game.placeDevice('phone', 'usb-a-1', false),
+        () => game.placeDeviceOnAdapter('earbuds', 'dual-usb', 'usb-1', false),
+      ],
+    },
+    {
+      stageIdx: 3, // STAGE 4: 2-row strip + 3P converter + dual USB
+      steps: [
+        () => game.placeAdapter('conv-3p', 'r1-1', false),
+        () => game.placeAdapter('dual-usb', 'r1-2', false),
+        () => game.placeDevice('laptop-1', 'r2-1', false),
+        () => {
+          game.placeDevice('laptop-2', 'r2-2', false);
+          game.rotateDevice('laptop-2', false);
+          game.rotateDevice('laptop-2', false);
+        },
+        () => game.placeDeviceOnAdapter('monitor', 'conv-3p', 'ac-3p', false),
+        () => game.placeDevice('lamp-w', 'r1-3', false),
+        () => game.placeDevice('lamp-b', 'r2-3', false),
+        () => game.placeDeviceOnAdapter('usb-1', 'dual-usb', 'usb-1', false),
+        () => game.placeDeviceOnAdapter('usb-2', 'dual-usb', 'usb-2', false),
+      ],
+    },
+  ];
+  const chosen = presets[Math.floor(Math.random() * presets.length)];
+  const openingStage = STAGES[chosen.stageIdx] ?? STAGES[0];
+  mountStage(openingStage);
   game.restartFresh();
   stageScene.setInteractionLocked(true);
   stageScene.setTitleOrbit(false);
   stageScene.resetCamera();
+  // Start dramatically zoomed in on the bare strip and pause briefly!
+  const startZoom = 0.54;
+  stageScene.setOpeningZoom(startZoom, true);
 
-  const steps: Array<{ delay: number; combo: number; run: () => void }> = [
-    { delay: 140, combo: 1, run: () => game.placeAdapter('charger-white', 'ac-4', false) },
-    { delay: 300, combo: 2, run: () => game.placeDevice('monitor', 'ac-1', false) },
-    {
-      delay: 460,
-      combo: 3,
-      run: () => {
-        game.placeDevice('laptop', 'ac-2', false);
-        game.rotateDevice('laptop', false);
-        game.rotateDevice('laptop', false);
-      },
-    },
-    { delay: 620, combo: 4, run: () => game.placeDevice('lamp', 'ac-3', false) },
-    { delay: 780, combo: 5, run: () => game.placeDevice('phone', 'usb-a-1', false) },
-    { delay: 940, combo: 6, run: () => game.placeDeviceOnAdapter('earbuds', 'charger-white', 'usb-1', false) },
-  ];
+  const initialPauseMs = 420;
+  const stepIntervalMs = 125;
+  const totalSteps = chosen.steps.length;
 
-  for (const step of steps) {
+  chosen.steps.forEach((runStep, idx) => {
     const id = window.setTimeout(() => {
       if (screen !== 'opening') return;
-      step.run();
-      sfx.playSnap(step.combo);
-    }, step.delay);
+      runStep();
+      sfx.playOpeningPop(idx);
+      const t = (idx + 1) / totalSteps;
+      stageScene.setOpeningZoom(startZoom + (1.0 - startZoom) * t);
+    }, initialPauseMs + idx * stepIntervalMs);
     openingTimers.push(id);
-  }
+  });
 
+  // Hold the completed assembled strip briefly before the juicy title pop!
+  const assembledAt = initialPauseMs + totalSteps * stepIntervalMs;
+  const holdMs = 420;
   const endId = window.setTimeout(() => {
     if (screen !== 'opening') return;
     finishOpeningToTitle(true);
-  }, 1260);
+  }, assembledAt + holdMs);
   openingTimers.push(endId);
 }
 let resultAnimTimers: number[] = [];

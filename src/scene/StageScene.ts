@@ -245,6 +245,16 @@ export class StageScene {
     this.targetCameraTarget.copy(this.defaultCameraTarget);
   }
 
+  /** Set camera distance target as a ratio of baseDistance (e.g. 0.56 = close-up zoom for opening). */
+  public setOpeningZoom(distanceFactor: number, immediate = false): void {
+    const dist = Math.max(4.6, this.baseDistance * distanceFactor);
+    this.targetDistance = dist;
+    if (immediate) {
+      this.currentDistance = dist;
+      this.applyCameraPosition();
+    }
+  }
+
   /** Smoothly zoom/orbit toward each stage's signature gimmick during the ~1s pre-countdown intro. */
   public focusIntroCamera(stageId: string): void {
     this.cameraTransition = null;
