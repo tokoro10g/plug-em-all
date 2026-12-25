@@ -1509,6 +1509,8 @@ btnDownloadShot.addEventListener('click', async () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (screen === 'title') {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('a, button, input, select, textarea, [role="button"]')) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       const stage = STAGES.find((s) => s.id === selectedStageId) ?? STAGES[0];
