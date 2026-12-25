@@ -210,6 +210,7 @@ function clearOpeningTimers(): void {
 
 function finishOpeningToTitle(keepPluggedScene = false): void {
   clearOpeningTimers();
+  game?.setClearSuppressed(false);
   if (keepPluggedScene) {
     screen = 'title';
     stageScene.setInteractionLocked(true);
@@ -419,9 +420,24 @@ function buildOpeningStepsFromSolution(stage: StageDefinition, solution: StageSo
   return steps;
 }
 
+function cloneStageWithoutInitialHosts(stage: StageDefinition): StageDefinition {
+  return {
+    ...stage,
+    adapters: stage.adapters.map((ad) => ({
+      ...ad,
+      ports: ad.ports.map((p) => ({
+        ...p,
+        initialDeviceId: undefined,
+        initialAdapterId: undefined,
+      })),
+    })),
+  };
+}
+
 function buildFallbackOpeningPreset(): { stage: StageDefinition; steps: OpeningStep[] } {
   const candidates = [STAGES[0], STAGES[1], STAGES[3]].filter((s): s is StageDefinition => Boolean(s));
-  const stage = candidates[Math.floor(Math.random() * candidates.length)] ?? STAGES[0];
+  const rawStage = candidates[Math.floor(Math.random() * candidates.length)] ?? STAGES[0];
+  const stage = cloneStageWithoutInitialHosts(rawStage);
   try {
     const analysis = analyzeStageSolutions(stage, {
       sampleCount: 1,
@@ -446,7 +462,8 @@ function generateOpeningSetup(): { stage: StageDefinition; steps: OpeningStep[] 
   try {
     const seed = `opening-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
     const generated = generateRandomStageFast(seed);
-    const analysis = analyzeStageSolutions(generated.stage, {
+    const stage = cloneStageWithoutInitialHosts(generated.stage);
+    const analysis = analyzeStageSolutions(stage, {
       sampleCount: 1,
       maxSolutionsToStore: 1,
       collectUniqueSets: false,
@@ -454,9 +471,9 @@ function generateOpeningSetup(): { stage: StageDefinition; steps: OpeningStep[] 
     });
     const sol = analysis.solutions[0] ?? analysis.sampleUniqueSolutions[0];
     if (sol) {
-      const steps = buildOpeningStepsFromSolution(generated.stage, sol);
+      const steps = buildOpeningStepsFromSolution(stage, sol);
       if (steps.length > 0) {
-        return { stage: generated.stage, steps };
+        return { stage, steps };
       }
     }
   } catch (err) {
@@ -565,6 +582,8 @@ function playOpeningAnimation(precomputed?: { stage: StageDefinition; steps: Ope
   const holdMs = 320;
   // Unlock/resume AudioContext synchronously from the start gesture so SFX always play on time.
   sfx.tryResume();
+  // Suppress auto-clear during demo replay so all planned rotation steps execute
+  game.setClearSuppressed(true);
   const totalSteps = chosen.steps.length;
   const startTime = performance.now();
   openingStartedAtMs = startTime;
@@ -797,6 +816,11 @@ function launchRandomStage(
   randomWorker.onerror = () => {
     btnTitleRandom.disabled = false;
     loadingOverlayEl.classList.add('hidden');
+    if (requireTapToStart || !stageScene) {
+      if (!stageScene) mountStage(STAGES[0]);
+      showTitleScreen();
+      appRootEl?.classList.add('ready');
+    }
   };
 
   const req: RandomWorkerRequest = { requestId, archetype, seed, version };
@@ -806,7 +830,14 @@ function launchRandomStage(
 function launchDailyStage(dateKey: string, requireTapToStart = false): void {
   if (!isDev && dateKey > getLocalDateKey()) return;
   void loadDailyStage(dateKey).then((data) => {
-    if (!data) return;
+    if (!data) {
+      if (requireTapToStart || !stageScene) {
+        if (!stageScene) mountStage(STAGES[0]);
+        showTitleScreen();
+        appRootEl?.classList.add('ready');
+      }
+      return;
+    }
     const hash = encodeDailyHash(dateKey);
     activeShareHash = hash;
     window.history.replaceState(null, '', `${window.location.href.split('#')[0]}${hash}`);
@@ -1960,6 +1991,9 @@ btnDownloadShot.addEventListener('click', async () => {
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (screen === 'opening_gate') {
+    return;
+  }
   if (screen === 'opening') {
     finishOpeningToTitle(false);
     return;
@@ -2029,9 +2063,9 @@ const syncViewportAfterLoad = (): void => {
   window.dispatchEvent(new Event('resize'));
   if (stageScene) {
     stageScene.resize();
-    if (screen === 'opening' || (screen === 'opening_gate' && !pendingLandingAction)) {
+    if (screen === 'opening_gate' && !pendingLandingAction) {
       stageScene.setOpeningZoom(openingStartZoom, true, openingStartAzimuth);
-    } else {
+    } else if (screen !== 'opening') {
       stageScene.resetCamera();
     }
   }
@@ -2107,6 +2141,7 @@ if (initialSharedRandom) {
     launch(true);
   } else {
     mountStage(STAGES[0]);
+    showTitleScreen();
     showSharedLinkGate('random', initialSharedRandom.seed, () => launch(false));
   }
 } else if (initialSharedDaily && (isDev || initialSharedDaily <= getLocalDateKey())) {
@@ -2115,6 +2150,7 @@ if (initialSharedRandom) {
     launch(true);
   } else {
     mountStage(STAGES[0]);
+    showTitleScreen();
     showSharedLinkGate('daily', initialSharedDaily, () => launch(false));
   }
 }

@@ -111,6 +111,7 @@ export class GameStateManager {
   private tapCount = 0;
   private dragCount = 0;
   private isCleared = false;
+  private clearSuppressed = false;
   private clearTimeMs: number | null = null;
   private resetCount = 0;
   private interferenceEvents = 0;
@@ -1527,7 +1528,12 @@ export class GameStateManager {
     return 'C';
   }
 
+  public setClearSuppressed(suppressed: boolean): void {
+    this.clearSuppressed = suppressed;
+  }
+
   private checkClear(evaluation: ExtendedBoardEvaluation): void {
+    if (this.clearSuppressed) return;
     if (!this.isCleared && evaluation.isCleared) {
       this.isCleared = true;
       this.timerRunning = false;
