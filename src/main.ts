@@ -1,6 +1,7 @@
 import './style.css';
 import { SoundEffects } from './audio/sfx';
 import { evaluateClearAchievements, SPECIAL_ACHIEVEMENTS } from './core/achievements';
+import { formatDifficultyStars, solutionRateToStars } from './core/difficulty';
 import {
   encodeDailyHash,
   filterAvailableDailyEntries,
@@ -370,7 +371,14 @@ function launchDailyStage(dateKey: string): void {
     const hash = encodeDailyHash(dateKey);
     activeShareHash = hash;
     window.history.replaceState(null, '', `${window.location.href.split('#')[0]}${hash}`);
-    startStageWithCountdown(data.stage, true);
+    const stars = formatDifficultyStars(solutionRateToStars(data.solutionRate));
+    const pct = (data.solutionRate * 100).toFixed(1);
+    const dailyStage = {
+      ...data.stage,
+      introLineJa: `📅 ${dateKey}  ${stars} (${pct}%)`,
+      introLineEn: `📅 ${dateKey}  ${stars} (${pct}%)`,
+    };
+    startStageWithCountdown(dailyStage, true);
   });
 }
 
