@@ -149,6 +149,7 @@ const resultFxCanvasEl = document.getElementById('result-fx-canvas') as HTMLCanv
 const resultCardEl = document.getElementById('result-card')!;
 const resultKickerEl = document.getElementById('result-kicker')!;
 const resultHeadingEl = document.getElementById('result-heading')!;
+const resultDifficultyEl = document.getElementById('result-difficulty')!;
 const resultRankEl = document.getElementById('result-rank')!;
 const resultTimeLabelEl = document.getElementById('result-time-label')!;
 const resultNewBestEl = document.getElementById('result-new-best')!;
@@ -373,10 +374,14 @@ function launchDailyStage(dateKey: string): void {
     window.history.replaceState(null, '', `${window.location.href.split('#')[0]}${hash}`);
     const stars = formatDifficultyStars(solutionRateToStars(data.solutionRate));
     const pct = (data.solutionRate * 100).toFixed(1);
+    const difficultyLabelJa = `難易度: ${stars} (${pct}%)`;
+    const difficultyLabelEn = `Difficulty: ${stars} (${pct}%)`;
     const dailyStage = {
       ...data.stage,
-      introLineJa: `📅 ${dateKey}\n難易度: ${stars} (${pct}%)`,
-      introLineEn: `📅 ${dateKey}\nDifficulty: ${stars} (${pct}%)`,
+      introLineJa: `📅 ${dateKey}\n${difficultyLabelJa}`,
+      introLineEn: `📅 ${dateKey}\n${difficultyLabelEn}`,
+      difficultyLabelJa,
+      difficultyLabelEn,
     };
     startStageWithCountdown(dailyStage, true);
   });
@@ -1005,6 +1010,9 @@ function populateResultTexts(snap: GameSnapshot, saved: ClearRecordResult): void
     snap.stage.number > 0
       ? t.stageClearHeading(snap.stage.number)
       : `${getStageDisplayTitle(snap.stage, lang)} CLEAR!`;
+  const diffLabel = lang === 'ja' ? snap.stage.difficultyLabelJa : snap.stage.difficultyLabelEn;
+  resultDifficultyEl.textContent = diffLabel ?? '';
+  resultDifficultyEl.classList.toggle('hidden', !diffLabel);
   resultRankEl.textContent = rank;
   resultRankEl.className = `rank-badge rank-${rank}`;
   resultTimeEl.textContent = formatTimeMs(clearMs);

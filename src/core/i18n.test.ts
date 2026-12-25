@@ -80,9 +80,18 @@ describe('JP/EN localization and SNS share intent builders', () => {
 
     const randomJaMsg = buildShareMessage({
       ...jaPayload,
-      stage: { ...STAGE_1, id: 'random-bvt3rd', number: 0, title: 'ランダム #bvt3rd', titleEn: 'Random #bvt3rd' },
+      stage: {
+        ...STAGE_1,
+        id: 'random-bvt3rd',
+        number: 0,
+        title: 'ランダム #bvt3rd',
+        titleEn: 'Random #bvt3rd',
+        difficultyLabelJa: '難易度: ★★★★☆',
+        difficultyLabelEn: 'Difficulty: ★★★★☆',
+      },
     });
     expect(randomJaMsg).toContain('「ランダム #bvt3rd 」を');
+    expect(randomJaMsg).toContain('\n難易度: ★★★★☆\n');
   });
 
   it('translates Japanese warning reasons cleanly in EN mode', () => {

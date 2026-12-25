@@ -39,14 +39,19 @@ self.onmessage = (event: MessageEvent<RandomWorkerRequest>) => {
   const stars = formatDifficultyStars(
     hasExactRate ? solutionRateToStars(rate) : estimatedRateToStars(rate)
   );
+  const diffSuffix = hasExactRate ? ` (${(rate * 100).toFixed(1)}%)` : '';
+  const difficultyLabelJa = `難易度: ${stars}${diffSuffix}`;
+  const difficultyLabelEn = `Difficulty: ${stars}${diffSuffix}`;
   const stage = {
     ...result.stage,
     id: version === 'v1' ? `random-${seed}` : `random-v2-${archetype}-${seed}`,
     number: 0,
     title: `ランダム #${seed}`,
     titleEn: `Random #${seed}`,
-    introLineJa: `🎲 #${seed}\n難易度: ${stars}`,
-    introLineEn: `🎲 #${seed}\nDifficulty: ${stars}`,
+    introLineJa: `🎲 #${seed}\n${difficultyLabelJa}`,
+    introLineEn: `🎲 #${seed}\n${difficultyLabelEn}`,
+    difficultyLabelJa,
+    difficultyLabelEn,
   };
   const payload: RandomWorkerResponse = {
     requestId,
