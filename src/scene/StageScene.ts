@@ -1478,9 +1478,9 @@ export class StageScene {
     this.camera.aspect = aspect;
 
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const fitByHeight = 3.55 / tanHalfFov;
-    const fitByWidth = 2.52 / (tanHalfFov * aspect);
-    const nextBase = THREE.MathUtils.clamp(Math.max(fitByHeight, fitByWidth), 9.6, 17.5);
+    const fitByHeight = 4.0 / tanHalfFov;
+    const fitByWidth = 2.85 / (tanHalfFov * aspect);
+    const nextBase = THREE.MathUtils.clamp(Math.max(fitByHeight, fitByWidth), 10.8, 19.5);
 
     const wasAtBase = Math.abs(this.targetDistance - this.baseDistance) < 0.05;
     this.baseDistance = nextBase;
