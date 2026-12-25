@@ -309,6 +309,43 @@ export function getAdapterPortSeatedAnchor(
 }
 
 /**
+ * Decide which local axis points straight down (-Y) when an adapter rests flat on the desk:
+ * - `'x'` (rotate Z +90°): ±Z-only side-port adapters (e.g. triple taps, ext-l, y-split) keep side ports visible.
+ * - `'z'` (rotate X -90°): all other adapters/devices rest sideways on their -Z face.
+ */
+export function getAdapterRestingDownAxis(
+  ports: { normal?: { x: number; y: number; z: number } }[]
+): 'x' | 'z' {
+  const hasZPort = ports.some((p) => Math.abs(p.normal?.z ?? 0) > 0.5);
+  const hasXPort = ports.some((p) => Math.abs(p.normal?.x ?? 0) > 0.5);
+  return hasZPort && !hasXPort ? 'x' : 'z';
+}
+
+/**
+ * Compute an item's local X span `[minX, maxX]` when resting flat on the desk
+ * matching `getAdapterRestingQuat()` / `getRestingGroundOffset()`.
+ */
+export function getRestingXSpan(
+  boxes: LocalBox[],
+  orientation: Orientation3D,
+  downAxis: 'x' | 'z' = 'z'
+): { minX: number; maxX: number } {
+  const useAll = downAxis === 'x';
+  const src = useAll ? boxes : boxes.filter((b) => b.part === 'body');
+  const effective = src.length > 0 ? src : boxes;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (const b of effective) {
+    const wb = localBoxToWorldBox3D(b, { x: 0, y: 0, z: 0 }, orientation);
+    const bMinX = useAll ? -wb.maxY : wb.minX;
+    const bMaxX = useAll ? -wb.minY : wb.maxX;
+    if (bMinX < minX) minX = bMinX;
+    if (bMaxX > maxX) maxX = bMaxX;
+  }
+  return minX <= maxX ? { minX, maxX } : { minX: -0.35, maxX: 0.35 };
+}
+
+/**
  * Return the vertical offset needed so a sideways-resting part's lowest body face sits flush on the desk.
  * - `downAxis = 'z'` (`RESTING_SIDEWAYS_QUAT`, rotateX(-90°)): maps (x, y, z) -> (x, z, -y), so world minY = minZ.
  * - `downAxis = 'x'` (`RESTING_BLANK_SIDE_QUAT`, rotateZ(+90°)): maps (x, y, z) -> (-y, x, z), so world minY = minX.

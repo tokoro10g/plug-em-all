@@ -6,7 +6,8 @@ import {
   generateRandomStageFast,
   shiftDateKey,
 } from './dailyGenerator';
-import { localBoxToWorldBox3D, orientationFromYStep } from './orientation';
+import { getAdapterRestingDownAxis, getRestingXSpan } from './collision';
+import { orientationFromYStep } from './orientation';
 import { FAST_RANDOM_ARCHETYPES } from './randomLink';
 import { analyzeStageSolutions, formatStageAnalysis } from './solver';
 
@@ -51,18 +52,13 @@ describe('daily challenge generator', () => {
           boxes: { cx: number; cy: number; cz: number; w: number; h: number; d: number; part: 'body' | 'cable' | 'accent' }[];
           x: number;
           rot: 0 | 1 | 2 | 3;
-          blankSideRest?: boolean;
+          downAxis?: 'x' | 'z';
         }[]
       ) => {
         const spans = items
           .map((it) => {
-            const src = it.blankSideRest ? it.boxes : it.boxes.filter((b) => b.part === 'body');
-            const ori = orientationFromYStep(it.rot);
-            const wbs = src.map((b) => localBoxToWorldBox3D(b, { x: it.x, y: 0, z: 0 }, ori));
-            return {
-              minX: Math.min(...wbs.map((w) => (it.blankSideRest ? it.x - w.maxY : w.minX))),
-              maxX: Math.max(...wbs.map((w) => (it.blankSideRest ? it.x - w.minY : w.maxX))),
-            };
+            const span = getRestingXSpan(it.boxes, orientationFromYStep(it.rot), it.downAxis ?? 'z');
+            return { minX: it.x + span.minX, maxX: it.x + span.maxX };
           })
           .sort((a, b) => a.minX - b.minX);
         for (let i = 1; i < spans.length; i++) {
@@ -71,16 +67,12 @@ describe('daily challenge generator', () => {
       };
 
       checkNoOverlap(
-        res.stage.adapters.map((a) => {
-          const hasZ = a.ports.some((p) => Math.abs(p.normal?.z ?? 0) > 0.5);
-          const hasX = a.ports.some((p) => Math.abs(p.normal?.x ?? 0) > 0.5);
-          return {
-            boxes: a.boxes,
-            x: a.homePosition.x,
-            rot: a.initialRotation ?? 0,
-            blankSideRest: hasZ && !hasX,
-          };
-        })
+        res.stage.adapters.map((a) => ({
+          boxes: a.boxes,
+          x: a.homePosition.x,
+          rot: a.initialRotation ?? 0,
+          downAxis: getAdapterRestingDownAxis(a.ports),
+        }))
       );
       checkNoOverlap(
         res.stage.devices.map((d) => {
