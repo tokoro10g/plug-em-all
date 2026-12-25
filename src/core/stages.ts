@@ -503,137 +503,6 @@ export const STAGE_4: StageDefinition = {
   ],
 };
 
-const S5_DESK_Y = -0.74;
-const S5_STRIP_Z = 0.0;
-const S5_PITCH = 1.1;
-const S5_CHARGERS_Z = 2.25;
-const S5_DEVICES_Z = -2.45;
-
-export const STAGE_5: StageDefinition = {
-  id: 'stage-5',
-  number: 5,
-  title: 'STAGE 5: 倍プッシュだ',
-  titleEn: 'STAGE 5: This Is Fine',
-  introLineJa: 'どう考えても足りないよな？',
-  introLineEn: 'There is no way all of these fit.',
-  subtitle: 'AC3口に機器8台！トリプルタップ2個を駆使して全部挿そう',
-  hint: 'トリプルタップ2つを両方使わないと絶対に足りないぞ！向きと段積みを工夫しよう',
-  parMoves: 10,
-  rankThresholds: { S: 30_000, A: 45_000, B: 60_000 },
-  strip: {
-    centerX: 0,
-    centerZ: S5_STRIP_Z,
-    width: S5_PITCH * 2 + 2.0,
-    height: 0.74,
-    depth: 1.48,
-    bodyColor: '#e7e5e4',
-    seamColor: '#a8a29e',
-    plateColor: '#fafaf9',
-    cordColor: '#44403c',
-    surfaceTheme: 'warehouse',
-    deskY: S5_DESK_Y,
-    sockets: [
-      { id: 'ac-1', label: 'AC 1', type: 'ac', x: -S5_PITCH, y: 0, z: S5_STRIP_Z, baseRotation: 0, supports3Pin: false },
-      { id: 'ac-2', label: 'AC 2', type: 'ac', x: 0, y: 0, z: S5_STRIP_Z, baseRotation: 0, supports3Pin: false },
-      { id: 'ac-3', label: 'AC 3', type: 'ac', x: S5_PITCH, y: 0, z: S5_STRIP_Z, baseRotation: 0, supports3Pin: true },
-    ],
-    obstacles: [
-      {
-        id: 'power-switch',
-        label: '主電源スイッチ',
-        box: {
-          minX: -(S5_PITCH + 0.85),
-          maxX: -(S5_PITCH + 0.42),
-          minY: 0,
-          maxY: 0.28,
-          minZ: S5_STRIP_Z - 0.34,
-          maxZ: S5_STRIP_Z + 0.34,
-        },
-      },
-    ],
-  },
-  adapters: [
-    createCorner3WayTap({
-      id: 'triple-tap-w',
-      homePosition: { x: -1.45, y: S5_DESK_Y, z: S5_CHARGERS_Z },
-      variant: 'white',
-    }),
-    createCorner3WayTap({
-      id: 'triple-tap-b',
-      homePosition: { x: 0.0, y: S5_DESK_Y, z: S5_CHARGERS_Z },
-      variant: 'black',
-    }),
-    createDualUsbACharger({
-      id: 'dual-usb',
-      homePosition: { x: 1.5, y: S5_DESK_Y, z: S5_CHARGERS_Z },
-      variant: 'white',
-    }),
-  ],
-  devices: [
-    createLargeWallWart({
-      id: 'laptop',
-      name: '大型ACアダプター1',
-      shortName: '大型1',
-      homePosition: { x: -2.95, y: S5_DESK_Y, z: S5_DEVICES_Z },
-      width: 1.48,
-      depth: 0.86,
-    }),
-    createGrounded3PinPlug({
-      id: 'monitor',
-      name: 'モニター電源',
-      shortName: '3P',
-      homePosition: { x: -1.55, y: S5_DESK_Y, z: S5_DEVICES_Z },
-    }),
-    createPlain2PinPlug({
-      id: 'lamp-w1',
-      name: '白2ピンプラグ1',
-      shortName: '白2P1',
-      homePosition: { x: -0.68, y: S5_DESK_Y, z: S5_DEVICES_Z },
-      color: '#f4f4f5',
-    }),
-    createLargeWallWart({
-      id: 'laptop-2',
-      name: '大型ACアダプター2',
-      shortName: '大型2',
-      color: '#9ca3af',
-      accentColor: '#6b7280',
-      homePosition: { x: 0.3, y: S5_DESK_Y, z: S5_DEVICES_Z },
-      width: 1.24,
-      depth: 0.86,
-    }),
-    createPlain2PinPlug({
-      id: 'lamp-b1',
-      name: '黒2ピンプラグ1',
-      shortName: '黒2P1',
-      homePosition: { x: 1.32, y: S5_DESK_Y, z: S5_DEVICES_Z },
-      color: '#27272a',
-    }),
-    createPlain2PinPlug({
-      id: 'lamp-w2',
-      name: '白2ピンプラグ2',
-      shortName: '白2P2',
-      homePosition: { x: 2.08, y: S5_DESK_Y, z: S5_DEVICES_Z },
-      color: '#f4f4f5',
-    }),
-    createUsbACable({
-      id: 'usb-1',
-      name: '白USBケーブル',
-      shortName: '白USB',
-      homePosition: { x: 2.82, y: S5_DESK_Y, z: S5_DEVICES_Z },
-      variant: 'white',
-      initialRotation: 0,
-    }),
-    createUsbACable({
-      id: 'usb-2',
-      name: '黒USBケーブル',
-      shortName: '黒USB',
-      homePosition: { x: 3.48, y: S5_DESK_Y, z: S5_DEVICES_Z },
-      variant: 'black',
-      initialRotation: 2,
-    }),
-  ],
-};
-
 const S6_DESK_Y = -0.88;
 const S6_STRIP_Z = 0.0;
 const S6_SIDE_Z = S6_STRIP_Z - 0.74;
@@ -642,10 +511,11 @@ const S6_CHARGERS_Z = 2.35;
 const S6_DEVICES_Z = -2.65;
 
 export const STAGE_6: StageDefinition = {
+  // The original stage-6 now appears fifth. Keep its ID for saves and camera presets.
   id: 'stage-6',
-  number: 6,
-  title: 'STAGE 6: どうしてこうなった',
-  titleEn: "STAGE 6: It's Still Fine",
+  number: 5,
+  title: 'STAGE 5: どうしてこうなった',
+  titleEn: "STAGE 5: It's fine",
   introLineJa: 'こんなタップ買ったやつ誰だよ…私か…',
   introLineEn: 'Who even bought this strip... oh, right.',
   subtitle: '上と横に1口ずつ！全アダプター総動員で7台すべてを挿しきれ！',
@@ -772,4 +642,4 @@ export const STAGE_6: StageDefinition = {
   ],
 };
 
-export const STAGES: StageDefinition[] = [STAGE_1, STAGE_2, STAGE_3, STAGE_4, STAGE_5, STAGE_6];
+export const STAGES: StageDefinition[] = [STAGE_1, STAGE_2, STAGE_3, STAGE_4, STAGE_6];

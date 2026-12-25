@@ -296,8 +296,8 @@ function renderSharedLinkGate(): void {
           ? `🎲 ランダム #${pendingSharedGate.label}`
           : `🎲 Random #${pendingSharedGate.label}`;
     sharedGateDescEl.textContent = isJa
-      ? 'デイリー／ランダムは応用パズルです！まずはチュートリアルと全6ステージのクリアをおすすめします。'
-      : 'Daily & Random challenges are advanced puzzles! We recommend watching the tutorial and clearing all 6 stages first.';
+      ? `デイリー／ランダムは応用パズルです！まずはチュートリアルと全${STAGES.length}ステージのクリアをおすすめします。`
+      : `Daily & Random challenges are advanced puzzles! We recommend watching the tutorial and clearing all ${STAGES.length} stages first.`;
     sharedGateProgressEl.textContent = isJa
       ? `クリア状況: ${clearedCount} / ${STAGES.length}`
       : `Cleared: ${clearedCount} / ${STAGES.length}`;
@@ -305,7 +305,7 @@ function renderSharedLinkGate(): void {
   sharedGateProgressEl.classList.toggle('hidden', isStage1);
   btnSharedGateStages.classList.toggle('hidden', isStage1);
   btnSharedGateTutorial.textContent = isJa ? '📖 チュートリアルを見る' : '📖 Watch Tutorial';
-  btnSharedGateStages.textContent = isJa ? '⚡ 全6ステージを遊ぶ' : '⚡ Play the 6 Stages';
+  btnSharedGateStages.textContent = isJa ? `⚡ 全${STAGES.length}ステージを遊ぶ` : `⚡ Play the ${STAGES.length} Stages`;
   btnSharedGatePlay.textContent = isJa ? 'それでもすぐプレイする' : 'Play Anyway';
 }
 
@@ -516,8 +516,8 @@ function renderDailyBar(): void {
   if (!isDailyUnlocked()) {
     dailyPlayTitleEl.textContent = isJa ? '🔒 デイリーチャレンジ' : '🔒 Daily Challenge';
     dailyPlayMetaEl.textContent = isJa
-      ? '全6ステージクリアで解放'
-      : 'Clear all 6 stages to unlock';
+      ? `全${STAGES.length}ステージクリアで解放`
+      : `Clear all ${STAGES.length} stages to unlock`;
     btnDailyPlay.disabled = true;
     btnDailyPrev.disabled = true;
     btnDailyNext.disabled = true;
@@ -724,8 +724,8 @@ function showTitleScreen(): void {
       ? '🎉 デイリーが解放されました！'
       : '🎉 Daily Challenge Unlocked!';
     dailyUnlockDescEl.textContent = isJa
-      ? '全6ステージクリアおめでとうございます！毎日新しい応用パズルに挑戦できます。'
-      : 'Congrats on clearing all 6 stages! Try a brand-new challenge every day.';
+      ? `全${STAGES.length}ステージクリアおめでとうございます！毎日新しい応用パズルに挑戦できます。`
+      : `Congrats on clearing all ${STAGES.length} stages! Try a brand-new challenge every day.`;
     btnDailyUnlockPlay.textContent = isJa ? '📅 本日のデイリーを遊ぶ' : "📅 Play Today's Daily";
     btnDailyUnlockClose.textContent = isJa ? 'とじる' : 'Close';
     btnDailyUnlockPlay.disabled = dailyEntries.length === 0;

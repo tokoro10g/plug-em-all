@@ -51,14 +51,6 @@ export function getIntroCameraPreset(
       },
     };
   }
-  if (stageId === 'stage-5') {
-    return {
-      azimuth: 0.14,
-      polar: 0.96,
-      distance: 6.2,
-      target: { x: 0.0, y: -0.25, z: -0.8 },
-    };
-  }
   if (stageId === 'stage-6') {
     return {
       azimuth: Math.PI - 0.42,
