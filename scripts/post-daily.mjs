@@ -147,8 +147,9 @@ async function main() {
   const difficulty = `${stars} (${pct}%)`;
   const url = `${SITE_URL}#d=${dateKey}`;
   const text = [
-    `📅 本日のデイリーチャレンジ（${dateKey}）`,
-    `難易度: ${difficulty}`,
+    `📅 Daily Challenge (${dateKey})`,
+    '本日のデイリーチャレンジ',
+    `Difficulty: ${difficulty}`,
     url,
     '#PlugEmAll #全部挿したい',
   ].join('\n');
