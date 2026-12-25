@@ -101,23 +101,34 @@ function shuffle<T>(rng: () => number, items: T[]): T[] {
   return out;
 }
 
+/** Match `getAdapterRestingQuat()` in restingPose.ts: ±Z-only side-port adapters lay flat around Z (+90°). */
+function usesBlankSideRest(ports: { normal?: { x: number; y: number; z: number } }[]): boolean {
+  const hasZPort = ports.some((p) => Math.abs(p.normal?.z ?? 0) > 0.5);
+  const hasXPort = ports.some((p) => Math.abs(p.normal?.x ?? 0) > 0.5);
+  return hasZPort && !hasXPort;
+}
+
 /**
- * Compute an item's local X span [minX, maxX] when resting sideways at its initial Y-rotation.
- * `RESTING_SIDEWAYS_QUAT` rotates around X, leaving X coordinates unchanged!
+ * Compute an item's local X span [minX, maxX] when resting on the desk at its initial Y-rotation.
+ * - `RESTING_SIDEWAYS_QUAT` rotates around X (X unchanged).
+ * - `RESTING_BLANK_SIDE_QUAT` rotates around Z by +90° (`x' = -y`).
  */
 function getRestingXSpan(
   boxes: { cx: number; cy: number; cz: number; w: number; h: number; d: number; part: 'body' | 'cable' | 'accent' }[],
-  initialRotation: 0 | 1 | 2 | 3 = 0
+  initialRotation: 0 | 1 | 2 | 3 = 0,
+  restOnBlankSide = false
 ): { minX: number; maxX: number } {
-  const body = boxes.filter((b) => b.part === 'body');
-  const src = body.length > 0 ? body : boxes;
+  const src = restOnBlankSide ? boxes : boxes.filter((b) => b.part === 'body');
+  const effective = src.length > 0 ? src : boxes;
   const ori = orientationFromYStep(initialRotation);
   let minX = Infinity;
   let maxX = -Infinity;
-  for (const b of src) {
+  for (const b of effective) {
     const wb = localBoxToWorldBox3D(b, { x: 0, y: 0, z: 0 }, ori);
-    if (wb.minX < minX) minX = wb.minX;
-    if (wb.maxX > maxX) maxX = wb.maxX;
+    const bMinX = restOnBlankSide ? -wb.maxY : wb.minX;
+    const bMaxX = restOnBlankSide ? -wb.minY : wb.maxX;
+    if (bMinX < minX) minX = bMinX;
+    if (bMaxX > maxX) maxX = bMaxX;
   }
   return minX <= maxX ? { minX, maxX } : { minX: -0.35, maxX: 0.35 };
 }
@@ -622,7 +633,7 @@ function buildCandidate(
   layoutShuffledHomeRow(
     rng,
     adapters,
-    (ad) => getRestingXSpan(ad.boxes, ad.initialRotation ?? 0),
+    (ad) => getRestingXSpan(ad.boxes, ad.initialRotation ?? 0, usesBlankSideRest(ad.ports)),
     0.28
   );
   layoutShuffledHomeRow(
@@ -856,7 +867,7 @@ function attachOptionalDecoyAdapters(rng: () => number, stage: StageDefinition):
   layoutShuffledHomeRow(
     rng,
     stage.adapters,
-    (ad) => getRestingXSpan(ad.boxes, ad.initialRotation ?? 0),
+    (ad) => getRestingXSpan(ad.boxes, ad.initialRotation ?? 0, usesBlankSideRest(ad.ports)),
     0.28
   );
 }

@@ -47,16 +47,21 @@ describe('daily challenge generator', () => {
 
       // Verify zero horizontal overlap between resting adapters and between resting devices
       const checkNoOverlap = (
-        items: { boxes: { cx: number; cy: number; cz: number; w: number; h: number; d: number; part: 'body' | 'cable' | 'accent' }[]; x: number; rot: 0 | 1 | 2 | 3 }[]
+        items: {
+          boxes: { cx: number; cy: number; cz: number; w: number; h: number; d: number; part: 'body' | 'cable' | 'accent' }[];
+          x: number;
+          rot: 0 | 1 | 2 | 3;
+          blankSideRest?: boolean;
+        }[]
       ) => {
         const spans = items
           .map((it) => {
-            const body = it.boxes.filter((b) => b.part === 'body');
+            const src = it.blankSideRest ? it.boxes : it.boxes.filter((b) => b.part === 'body');
             const ori = orientationFromYStep(it.rot);
-            const wbs = body.map((b) => localBoxToWorldBox3D(b, { x: it.x, y: 0, z: 0 }, ori));
+            const wbs = src.map((b) => localBoxToWorldBox3D(b, { x: it.x, y: 0, z: 0 }, ori));
             return {
-              minX: Math.min(...wbs.map((w) => w.minX)),
-              maxX: Math.max(...wbs.map((w) => w.maxX)),
+              minX: Math.min(...wbs.map((w) => (it.blankSideRest ? it.x - w.maxY : w.minX))),
+              maxX: Math.max(...wbs.map((w) => (it.blankSideRest ? it.x - w.minY : w.maxX))),
             };
           })
           .sort((a, b) => a.minX - b.minX);
@@ -66,11 +71,16 @@ describe('daily challenge generator', () => {
       };
 
       checkNoOverlap(
-        res.stage.adapters.map((a) => ({
-          boxes: a.boxes,
-          x: a.homePosition.x,
-          rot: a.initialRotation ?? 0,
-        }))
+        res.stage.adapters.map((a) => {
+          const hasZ = a.ports.some((p) => Math.abs(p.normal?.z ?? 0) > 0.5);
+          const hasX = a.ports.some((p) => Math.abs(p.normal?.x ?? 0) > 0.5);
+          return {
+            boxes: a.boxes,
+            x: a.homePosition.x,
+            rot: a.initialRotation ?? 0,
+            blankSideRest: hasZ && !hasX,
+          };
+        })
       );
       checkNoOverlap(
         res.stage.devices.map((d) => {
