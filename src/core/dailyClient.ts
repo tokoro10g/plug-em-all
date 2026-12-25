@@ -100,6 +100,7 @@ export function parseDailyHash(hash: string): string | null {
 
 /** Fetch a pre-generated daily challenge JSON by dateKey (YYYY-MM-DD). */
 export async function loadDailyStage(dateKey: string): Promise<PreGeneratedDailyStage | null> {
+  if (!parseDailyHash(`#d=${dateKey}`)) return null;
   const cached = cachedStages.get(dateKey);
   if (cached) return cached;
   try {
