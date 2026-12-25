@@ -197,4 +197,16 @@ describe('Stage solution verifier (with reusable AC-to-USB adapters & parallel s
       expect(gm.getSnapshot().isCleared).toBe(true);
     }
   });
+
+  it('honors stopAfterSolutions and preserves route totals in count-only mode', () => {
+    const limited = analyzeStageSolutions(STAGE_1, {
+      maxSolutionsToStore: 0,
+      sampleCount: 0,
+      collectUniqueSets: false,
+      stopAfterSolutions: 1,
+    });
+    expect(limited.validSolutionCount).toBe(1);
+    expect(Object.keys(limited.solutionsByRoute).length).toBeGreaterThan(0);
+    expect(formatStageAnalysis(limited)).not.toContain('解法なし');
+  });
 });

@@ -40,6 +40,7 @@ export interface ShardSolveOptions {
   maxSolutionsToStore?: number;
   sampleCount?: number;
   collectUniqueSets?: boolean;
+  stopAfterSolutions?: number;
 }
 
 export function countMultiplicityDP(

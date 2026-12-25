@@ -1,6 +1,7 @@
 import './style.css';
 import { SoundEffects } from './audio/sfx';
 import { evaluateClearAchievements, SPECIAL_ACHIEVEMENTS } from './core/achievements';
+import { formatDifficultyStars, solutionRateToStars } from './core/difficulty';
 import {
   encodeDailyHash,
   filterAvailableDailyEntries,
@@ -329,7 +330,11 @@ function hideSharedLinkGate(clearHash: boolean): void {
 let randomWorker: Worker | null = null;
 let randomRequestSeq = 0;
 
-function launchRandomStage(archetype: DailyArchetype, seed: string): void {
+function launchRandomStage(
+  archetype: DailyArchetype,
+  seed: string,
+  version: 'v1' | 'v2' = 'v2'
+): void {
   if (!randomWorker) {
     randomWorker = new Worker(
       new URL('./workers/randomGenerator.worker.ts', import.meta.url),
@@ -355,7 +360,7 @@ function launchRandomStage(archetype: DailyArchetype, seed: string): void {
     loadingOverlayEl.classList.add('hidden');
   };
 
-  const req: RandomWorkerRequest = { requestId, archetype, seed };
+  const req: RandomWorkerRequest = { requestId, archetype, seed, version };
   randomWorker.postMessage(req);
 }
 
@@ -366,7 +371,14 @@ function launchDailyStage(dateKey: string): void {
     const hash = encodeDailyHash(dateKey);
     activeShareHash = hash;
     window.history.replaceState(null, '', `${window.location.href.split('#')[0]}${hash}`);
-    startStageWithCountdown(data.stage, true);
+    const stars = formatDifficultyStars(solutionRateToStars(data.solutionRate));
+    const pct = (data.solutionRate * 100).toFixed(1);
+    const dailyStage = {
+      ...data.stage,
+      introLineJa: `📅 ${dateKey}\n難易度: ${stars} (${pct}%)`,
+      introLineEn: `📅 ${dateKey}\nDifficulty: ${stars} (${pct}%)`,
+    };
+    startStageWithCountdown(dailyStage, true);
   });
 }
 
@@ -771,7 +783,7 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
   stageScene.resetCamera();
 
   const introLine = lang === 'ja' ? stage.introLineJa : stage.introLineEn;
-  const introOffsetMs = introLine ? 1200 : 0;
+  const introOffsetMs = introLine ? 2000 : 0;
   if (introLine) {
     triggerCountdownVisual(introLine, 'intro');
     stageScene.focusIntroCamera(stage.id);
@@ -1566,7 +1578,12 @@ showTitleScreen();
 const forcePreviewGate = isDev && new URLSearchParams(window.location.search).has('preview-gate');
 
 if (initialSharedRandom) {
-  const launch = () => launchRandomStage(initialSharedRandom.archetype, initialSharedRandom.seed);
+  const launch = () =>
+    launchRandomStage(
+      initialSharedRandom.archetype,
+      initialSharedRandom.seed,
+      initialSharedRandom.version
+    );
   if (!forcePreviewGate && isDailyUnlocked()) {
     launch();
   } else {

@@ -14,7 +14,7 @@ describe('randomLink share hash codec', () => {
       const hash = encodeRandomHash(arch, seed);
       const parsed = parseRandomHash(hash);
       expect(parsed).not.toBeNull();
-      expect(parsed?.version).toBe('v1');
+      expect(parsed?.version).toBe('v2');
       expect(parsed?.archetype).toBe(arch);
       expect(parsed?.seed).toBe(seed);
     }
@@ -22,7 +22,8 @@ describe('randomLink share hash codec', () => {
 
   it('rejects malformed or unknown archetype hashes safely', () => {
     expect(parseRandomHash('')).toBeNull();
-    expect(parseRandomHash('#r=v2-cube-abc123')).toBeNull();
+    expect(parseRandomHash('#r=v3-cube-abc123')).toBeNull();
+    expect(parseRandomHash('#r=v1-cube-abc123')?.version).toBe('v1');
     expect(parseRandomHash('#r=v1-nope-abc123')).toBeNull();
     expect(parseRandomHash('#r=v1-cube-ab')).toBeNull();
     expect(parseRandomHash('#foo=bar')).toBeNull();

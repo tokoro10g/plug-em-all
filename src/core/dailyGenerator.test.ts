@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ARCHETYPE_LABELS, formatDateKey, generateDailyStage, shiftDateKey } from './dailyGenerator';
+import {
+  ARCHETYPE_LABELS,
+  formatDateKey,
+  generateDailyStage,
+  generateRandomStageFast,
+  shiftDateKey,
+} from './dailyGenerator';
 import { localBoxToWorldBox3D, orientationFromYStep } from './orientation';
+import { FAST_RANDOM_ARCHETYPES } from './randomLink';
+import { analyzeStageSolutions, formatStageAnalysis } from './solver';
 
 describe('daily challenge generator', () => {
   it('formats and shifts date keys accurately across month and year boundaries', () => {
@@ -72,4 +80,25 @@ describe('daily challenge generator', () => {
       );
     }
   }, 20_000);
+
+  it('generates deterministic, solver-verified v2 random stages across all fast archetypes', () => {
+    for (const arch of FAST_RANDOM_ARCHETYPES) {
+      const seed = `rand-v2:fixed-${arch}`;
+      const first = generateRandomStageFast(seed, arch);
+      const second = generateRandomStageFast(seed, arch);
+      expect(second).toBe(first);
+      expect(first.archetype).toBe(arch);
+      expect(first.validCount).toBeGreaterThan(0);
+
+      const check = analyzeStageSolutions(first.stage, {
+        maxSolutionsToStore: 0,
+        sampleCount: 0,
+        collectUniqueSets: false,
+        stopAfterSolutions: 1,
+      });
+      expect(check.validSolutionCount).toBeGreaterThan(0);
+      expect(Object.keys(check.solutionsByRoute).length).toBeGreaterThan(0);
+      expect(formatStageAnalysis(check)).not.toContain('解法なし');
+    }
+  });
 });

@@ -1,11 +1,18 @@
-import { generateDailyStage } from '../core/dailyGenerator';
+import { generateDailyStage, generateRandomStageFast } from '../core/dailyGenerator';
 import type { DailyArchetype } from '../core/dailyClient';
+import {
+  estimatedRateToStars,
+  estimateStageDifficultyRate,
+  formatDifficultyStars,
+  solutionRateToStars,
+} from '../core/difficulty';
 import { encodeRandomHash } from '../core/randomLink';
 
 export interface RandomWorkerRequest {
   requestId: number;
   archetype: DailyArchetype;
   seed: string;
+  version?: 'v1' | 'v2';
 }
 
 export interface RandomWorkerResponse {
@@ -19,17 +26,27 @@ export interface RandomWorkerResponse {
 }
 
 self.onmessage = (event: MessageEvent<RandomWorkerRequest>) => {
-  const { requestId, archetype, seed } = event.data;
-  const result = generateDailyStage(`rand-v1:${seed}`, archetype);
-  const hash = encodeRandomHash(archetype, seed);
+  const { requestId, archetype, seed, version = 'v2' } = event.data;
+  const result =
+    version === 'v1'
+      ? generateDailyStage(`rand-v1:${seed}`, archetype)
+      : generateRandomStageFast(`rand-v2:${seed}`, archetype);
+  const hash = encodeRandomHash(archetype, seed, version);
+  const hasExactRate = version === 'v1' && result.solutionRate > 0;
+  const rate = hasExactRate
+    ? result.solutionRate
+    : estimateStageDifficultyRate(result.stage, `${version}:${seed}`, 240);
+  const stars = formatDifficultyStars(
+    hasExactRate ? solutionRateToStars(rate) : estimatedRateToStars(rate)
+  );
   const stage = {
     ...result.stage,
-    id: `random-${seed}`,
+    id: version === 'v1' ? `random-${seed}` : `random-v2-${archetype}-${seed}`,
     number: 0,
     title: `ランダム #${seed}`,
     titleEn: `Random #${seed}`,
-    introLineJa: `🎲 #${seed}`,
-    introLineEn: `🎲 #${seed}`,
+    introLineJa: `🎲 #${seed}\n難易度: ${stars}`,
+    introLineEn: `🎲 #${seed}\nDifficulty: ${stars}`,
   };
   const payload: RandomWorkerResponse = {
     requestId,
@@ -37,7 +54,7 @@ self.onmessage = (event: MessageEvent<RandomWorkerRequest>) => {
     archetype,
     seed,
     hash,
-    solutionRate: result.solutionRate,
+    solutionRate: rate,
     patterns: result.patterns,
   };
   self.postMessage(payload);

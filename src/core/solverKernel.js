@@ -95,6 +95,7 @@ export function solveShardKernel(model, shard, options = {}) {
   const maxStore = options.maxSolutionsToStore ?? 2000;
   const maxSamples = options.sampleCount ?? 10;
   const collectUniqueSets = options.collectUniqueSets !== false;
+  const stopAfterSolutions = options.stopAfterSolutions ?? Infinity;
 
   const {
     numDevices,
@@ -174,6 +175,7 @@ export function solveShardKernel(model, shard, options = {}) {
 
   // Hot recursive DFS loop (zero object allocations on failed branches!)
   function dfs(idx, usedMask) {
+    if (validSolutionCount >= stopAfterSolutions) return;
     if (idx === numDevices) {
       totalPinAlignedCombinations += 1;
       validSolutionCount += 1;
@@ -265,6 +267,7 @@ export function solveShardKernel(model, shard, options = {}) {
 
       chosen[idx] = cid;
       dfs(idx + 1, nextMask);
+      if (validSolutionCount >= stopAfterSolutions) return;
     }
   }
 
