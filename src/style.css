@@ -32,8 +32,18 @@ body {
   color: var(--text-main);
 }
 
+/* Allow native browser pull-to-refresh strictly while on the title screen */
+html:has(body.title-screen-active),
 body.title-screen-active {
+  overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.title-screen-active .title-overlay {
+  overscroll-behavior-y: auto;
+  touch-action: pan-y;
 }
 
 button,

@@ -1649,49 +1649,6 @@ const syncViewportAfterLoad = (): void => {
 const initialSharedRandom = parseRandomHash(window.location.hash);
 const initialSharedDaily = parseDailyHash(window.location.hash);
 
-// Allow pull-to-refresh ONLY on the title screen when scrolled to the very top
-let ptrStartY: number | null = null;
-let ptrShouldReload = false;
-window.addEventListener(
-  'touchstart',
-  (e) => {
-    if (screen !== 'title' || e.touches.length !== 1) {
-      ptrStartY = null;
-      ptrShouldReload = false;
-      return;
-    }
-    const scroller = titleOverlayEl;
-    if (scroller && scroller.scrollTop > 2) {
-      ptrStartY = null;
-      ptrShouldReload = false;
-      return;
-    }
-    ptrStartY = e.touches[0].clientY;
-    ptrShouldReload = false;
-  },
-  { passive: true }
-);
-window.addEventListener(
-  'touchmove',
-  (e) => {
-    if (ptrStartY === null || screen !== 'title' || e.touches.length !== 1) return;
-    const dy = e.touches[0].clientY - ptrStartY;
-    ptrShouldReload = dy > 95;
-  },
-  { passive: true }
-);
-window.addEventListener(
-  'touchend',
-  () => {
-    if (ptrShouldReload && screen === 'title') {
-      window.location.reload();
-    }
-    ptrStartY = null;
-    ptrShouldReload = false;
-  },
-  { passive: true }
-);
-
 window.addEventListener('keydown', (e) => {
   if (opening.isOpeningGateActive() && (e.key === 'Enter' || e.key === ' ')) {
     e.preventDefault();
