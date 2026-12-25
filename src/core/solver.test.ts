@@ -197,4 +197,14 @@ describe('Stage solution verifier (with reusable AC-to-USB adapters & parallel s
       expect(gm.getSnapshot().isCleared).toBe(true);
     }
   });
+
+  it('honors stopAfterSolutions on non-adapter stages via solveShardKernel', () => {
+    const limited = analyzeStageSolutions(STAGE_1, {
+      maxSolutionsToStore: 0,
+      sampleCount: 0,
+      collectUniqueSets: false,
+      stopAfterSolutions: 1,
+    });
+    expect(limited.validSolutionCount).toBe(1);
+  });
 });

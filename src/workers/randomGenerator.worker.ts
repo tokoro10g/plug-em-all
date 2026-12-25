@@ -41,7 +41,7 @@ self.onmessage = (event: MessageEvent<RandomWorkerRequest>) => {
   );
   const stage = {
     ...result.stage,
-    id: `random-${seed}`,
+    id: version === 'v1' ? `random-${seed}` : `random-v2-${archetype}-${seed}`,
     number: 0,
     title: `ランダム #${seed}`,
     titleEn: `Random #${seed}`,
