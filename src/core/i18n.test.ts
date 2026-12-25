@@ -58,10 +58,12 @@ describe('JP/EN localization and SNS share intent builders', () => {
     expect(xUrl.origin).toBe('https://twitter.com');
     expect(xUrl.searchParams.get('url')).toBe(url);
     expect(xUrl.searchParams.get('text')).toContain('00:05.93');
+    expect(xUrl.searchParams.get('text')).toContain('@plug_em_all');
 
     const bskyUrl = new URL(buildShareIntentUrl('bluesky', jaPayload));
     expect(bskyUrl.origin).toBe('https://bsky.app');
     expect(bskyUrl.searchParams.get('text')).toContain(url);
+    expect(bskyUrl.searchParams.get('text')).toContain('@plug-em-all.bsky.social');
 
     const threadsUrl = new URL(buildShareIntentUrl('threads', jaPayload));
     expect(threadsUrl.origin).toBe('https://www.threads.net');
