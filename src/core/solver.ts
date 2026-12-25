@@ -706,10 +706,6 @@ function analyzeMultiPortOrChainStage(
         totalPinAlignedCombinations += 1;
         validSolutionCount += 1;
 
-        if (!collectUniqueSets && maxStore === 0 && sampleCount === 0) {
-          return;
-        }
-
         let ac = 0;
         let usbA = 0;
         let usbC = 0;
@@ -719,6 +715,17 @@ function analyzeMultiPortOrChainStage(
           else usbC++;
         }
         const routeKey = decodeRouteCode(ac | (usbA << 8) | (usbC << 16));
+        let rBucket = routeTotals.get(routeKey);
+        if (!rBucket) {
+          rBucket = { total: 0, geoSet: new Set(), assignSet: new Set() };
+          routeTotals.set(routeKey, rBucket);
+        }
+        rBucket.total += 1;
+
+        if (!collectUniqueSets && maxStore === 0 && sampleCount === 0) {
+          return;
+        }
+
         const adapterGeoSig = placedAdapters
           .map((n) => `${n.adapter.id}@${n.rootSocketId}[${n.boxes.map(roundBoxKey).sort().join('|')}]`)
           .sort()
@@ -728,13 +735,6 @@ function analyzeMultiPortOrChainStage(
 
         uniqueGeoAll.add(geoSig);
         uniqueAssignAll.add(assignSig);
-
-        let rBucket = routeTotals.get(routeKey);
-        if (!rBucket) {
-          rBucket = { total: 0, geoSet: new Set(), assignSet: new Set() };
-          routeTotals.set(routeKey, rBucket);
-        }
-        rBucket.total += 1;
         rBucket.geoSet.add(geoSig);
         rBucket.assignSet.add(assignSig);
 

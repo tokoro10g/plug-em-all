@@ -180,10 +180,6 @@ export function solveShardKernel(model, shard, options = {}) {
       totalPinAlignedCombinations += 1;
       validSolutionCount += 1;
 
-      if (!collectUniqueSets && maxStore === 0 && maxSamples === 0) {
-        return;
-      }
-
       // Encode route key compactly: acCount | usbACount<<8 | usbCCount<<16
       let acC = 0;
       let usbAC = 0;
