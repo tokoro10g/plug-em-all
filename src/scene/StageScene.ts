@@ -117,6 +117,7 @@ export class StageScene {
   private demoHighlight: { kind: 'device' | 'adapter'; id: string } | null = null;
   private demoDrag: { kind: 'device' | 'adapter'; id: string } | null = null;
   private interactionLocked = false;
+  private cameraOpeningSpeed = false;
   private cameraLocked = false;
   private titleOrbitEnabled = false;
 
@@ -243,6 +244,31 @@ export class StageScene {
     this.targetPolar = this.defaultPolar;
     this.targetDistance = this.baseDistance;
     this.targetCameraTarget.copy(this.defaultCameraTarget);
+  }
+
+  /** Set opening camera zoom (ratio of baseDistance) and optional azimuth orbit offset (radians). */
+  public setOpeningZoom(distanceFactor: number, immediate = false, azimuthOffset = 0): void {
+    const active = distanceFactor < 0.999 || Math.abs(azimuthOffset) > 0.001;
+    this.cameraOpeningSpeed = active;
+    const dist = Math.max(1.8, this.baseDistance * distanceFactor);
+    this.targetDistance = dist;
+    this.targetAzimuth = this.defaultAzimuth + azimuthOffset;
+
+    if (active) {
+      const strip = this.game.getStage().strip;
+      const stripCenter = new THREE.Vector3(strip.centerX, -strip.height * 0.35, strip.centerZ);
+      const t = THREE.MathUtils.clamp((distanceFactor - 0.24) / (1 - 0.24), 0, 1);
+      this.targetCameraTarget.lerpVectors(stripCenter, this.defaultCameraTarget, t);
+    } else {
+      this.targetCameraTarget.copy(this.defaultCameraTarget);
+    }
+
+    if (immediate) {
+      this.currentDistance = dist;
+      this.currentAzimuth = this.defaultAzimuth + azimuthOffset;
+      this.cameraTarget.copy(this.targetCameraTarget);
+      this.applyCameraPosition();
+    }
   }
 
   /** Smoothly zoom/orbit toward each stage's signature gimmick during the ~1s pre-countdown intro. */
@@ -1528,7 +1554,7 @@ export class StageScene {
         }
       }
     } else {
-      const k = immediate ? 1 : 0.14;
+      const k = immediate ? 1 : this.cameraOpeningSpeed ? 0.34 : 0.14;
       this.currentAzimuth = THREE.MathUtils.lerp(this.currentAzimuth, this.targetAzimuth, k);
       this.currentPolar = THREE.MathUtils.lerp(this.currentPolar, this.targetPolar, k);
       this.currentDistance = THREE.MathUtils.lerp(this.currentDistance, this.targetDistance, k);

@@ -23,6 +23,16 @@ export class SoundEffects {
     return this.muted;
   }
 
+  /** True only when unmuted and an AudioContext is already actively running (won't queue sounds during autoplay block). */
+  public isRunning(): boolean {
+    return !this.muted && this.ctx !== null && this.ctx.state === 'running';
+  }
+
+  /** Lazily create and attempt to resume the AudioContext without scheduling any sound. */
+  public tryResume(): void {
+    this.ensureContext();
+  }
+
   public setMuted(muted: boolean): void {
     this.muted = muted;
   }
@@ -100,6 +110,31 @@ export class SoundEffects {
       ping.start(now + 0.02);
       ping.stop(now + 0.17);
     }
+  }
+
+  /** Warm high-ish soap-bubble pop ("プチッ/ピチッ") rising gently within a pleasant 1-octave range. */
+  public playOpeningPop(index = 0): void {
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    // Gentle 1-octave climb (keeps even late steps in the sweet spot, never shrill!)
+    const semi = Math.min(index, 12) * 0.9;
+    const baseFreq = 520 * Math.pow(2, semi / 12);
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq * 0.68, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.9, now + 0.038);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.2, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.052);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.056);
   }
 
   /** Soft ratchet clack on 90° rotation. */
