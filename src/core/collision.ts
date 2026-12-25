@@ -342,6 +342,8 @@ export function getRestingXSpan(
     if (bMinX < minX) minX = bMinX;
     if (bMaxX > maxX) maxX = bMaxX;
   }
+  // When lying on a blank side (rotate Z +90°), metallic prongs (local y = -0.34..0) protrude along +X.
+  if (useAll && 0.34 > maxX) maxX = 0.34;
   return minX <= maxX ? { minX, maxX } : { minX: -0.35, maxX: 0.35 };
 }
 
