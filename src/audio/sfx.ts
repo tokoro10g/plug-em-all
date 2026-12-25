@@ -28,6 +28,11 @@ export class SoundEffects {
     return !this.muted && this.ctx !== null && this.ctx.state === 'running';
   }
 
+  /** Lazily create and attempt to resume the AudioContext without scheduling any sound. */
+  public tryResume(): void {
+    this.ensureContext();
+  }
+
   public setMuted(muted: boolean): void {
     this.muted = muted;
   }

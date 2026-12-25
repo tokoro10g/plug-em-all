@@ -64,7 +64,7 @@ import { TUTORIAL_STEP_COUNT, TutorialController } from './scene/TutorialControl
 import { IssuePinOverlay } from './ui/issuePins';
 import { renderStatsModalContent } from './ui/statsRenderer';
 
-type AppScreen = 'opening' | 'title' | 'tutorial' | 'countdown' | 'playing' | 'cleared';
+type AppScreen = 'opening_gate' | 'opening' | 'title' | 'tutorial' | 'countdown' | 'playing' | 'cleared';
 
 const viewportEl = document.getElementById('viewport')!;
 const playFxCanvasEl = document.getElementById('play-fx-canvas') as HTMLCanvasElement;
@@ -230,6 +230,14 @@ type OpeningStep = { kind: 'place' | 'rotate'; run: () => void };
 
 let openingStartZoom = 0.24;
 let openingStartAzimuth = -0.68;
+let openingStartedAtMs = 0;
+let preparedOpeningSetup: { stage: StageDefinition; steps: OpeningStep[] } | null = null;
+let pendingLandingAction: (() => void) | null = null;
+const openingGateOverlayEl = document.getElementById('opening-gate-overlay') as HTMLButtonElement | null;
+const openingGateMetaEl = document.getElementById('opening-gate-meta');
+const openingGateDifficultyEl = document.getElementById('opening-gate-difficulty');
+const openingGateCtaEl = document.getElementById('opening-gate-cta');
+const openingGateSoundEl = document.getElementById('opening-gate-sound');
 
 function orientationsEqual(a: Orientation3D, b: Orientation3D): boolean {
   for (let i = 0; i < 9; i++) {
@@ -457,30 +465,109 @@ function generateOpeningSetup(): { stage: StageDefinition; steps: OpeningStep[] 
   return buildFallbackOpeningPreset();
 }
 
-function playOpeningAnimation(): void {
+function showOpeningGate(): void {
   clearOpeningTimers();
+  screen = 'opening_gate';
+  hudTopEl.classList.add('hidden');
+  zoomControlsEl.classList.add('hidden');
+  statusBannerEl.classList.add('hidden');
+  titleOverlayEl.classList.add('hidden');
+
+  preparedOpeningSetup = generateOpeningSetup();
+  pendingLandingAction = null;
+  mountStage(preparedOpeningSetup.stage);
+  game.restartFresh();
+  stageScene.setInteractionLocked(true);
+  stageScene.setTitleOrbit(false);
+  stageScene.resetCamera();
+  openingStartZoom = 0.22 + Math.random() * 0.05;
+  openingStartAzimuth = (Math.random() < 0.5 ? -1 : 1) * (0.58 + Math.random() * 0.22);
+  stageScene.setOpeningZoom(openingStartZoom, true, openingStartAzimuth);
+
+  openingGateMetaEl?.classList.add('hidden');
+  openingGateDifficultyEl?.classList.add('hidden');
+  if (openingGateCtaEl) {
+    openingGateCtaEl.textContent = lang === 'ja' ? 'タップしてスタート' : 'Tap to Start';
+  }
+  if (openingGateSoundEl) {
+    openingGateSoundEl.textContent = lang === 'ja' ? '🔊 音が鳴ります' : '🔊 Sound On';
+  }
+  openingGateOverlayEl?.classList.remove('hidden');
+}
+
+function showStageLandingGate(
+  stage: StageDefinition,
+  metaLabel: string,
+  onStart: () => void
+): void {
+  clearOpeningTimers();
+  screen = 'opening_gate';
+  hudTopEl.classList.add('hidden');
+  zoomControlsEl.classList.add('hidden');
+  statusBannerEl.classList.add('hidden');
+  titleOverlayEl.classList.add('hidden');
+
+  preparedOpeningSetup = null;
+  pendingLandingAction = onStart;
+  mountStage(stage);
+  game.restartFresh();
+  stageScene.setInteractionLocked(true);
+  stageScene.setTitleOrbit(true);
+  stageScene.setOpeningZoom(1.0, true, 0);
+
+  if (openingGateMetaEl) {
+    openingGateMetaEl.textContent = metaLabel;
+    openingGateMetaEl.classList.remove('hidden');
+  }
+  const diffLabel = lang === 'ja' ? stage.difficultyLabelJa : stage.difficultyLabelEn;
+  if (openingGateDifficultyEl) {
+    if (diffLabel) {
+      openingGateDifficultyEl.textContent = diffLabel;
+      openingGateDifficultyEl.classList.remove('hidden');
+    } else {
+      openingGateDifficultyEl.classList.add('hidden');
+    }
+  }
+  if (openingGateCtaEl) {
+    openingGateCtaEl.textContent = lang === 'ja' ? 'タップしてスタート' : 'Tap to Start';
+  }
+  if (openingGateSoundEl) {
+    openingGateSoundEl.textContent = lang === 'ja' ? '🔊 音が鳴ります' : '🔊 Sound On';
+  }
+  openingGateOverlayEl?.classList.remove('hidden');
+  appRootEl?.classList.add('ready');
+}
+
+function playOpeningAnimation(precomputed?: { stage: StageDefinition; steps: OpeningStep[] }): void {
+  clearOpeningTimers();
+  openingGateOverlayEl?.classList.add('hidden');
   screen = 'opening';
   hudTopEl.classList.add('hidden');
   zoomControlsEl.classList.add('hidden');
   statusBannerEl.classList.add('hidden');
   titleOverlayEl.classList.add('hidden');
 
-  const chosen = generateOpeningSetup();
-  mountStage(chosen.stage);
-  game.restartFresh();
-  stageScene.setInteractionLocked(true);
-  stageScene.setTitleOrbit(false);
-  stageScene.resetCamera();
-  // Start right on a tight close-up with a randomized left/right orbit offset
-  openingStartZoom = 0.22 + Math.random() * 0.05;
-  openingStartAzimuth = (Math.random() < 0.5 ? -1 : 1) * (0.58 + Math.random() * 0.22);
-  stageScene.setOpeningZoom(openingStartZoom, true, openingStartAzimuth);
+  const chosen = precomputed ?? generateOpeningSetup();
+  preparedOpeningSetup = null;
+  if (!precomputed) {
+    mountStage(chosen.stage);
+    game.restartFresh();
+    stageScene.setInteractionLocked(true);
+    stageScene.setTitleOrbit(false);
+    stageScene.resetCamera();
+    openingStartZoom = 0.22 + Math.random() * 0.05;
+    openingStartAzimuth = (Math.random() < 0.5 ? -1 : 1) * (0.58 + Math.random() * 0.22);
+    stageScene.setOpeningZoom(openingStartZoom, true, openingStartAzimuth);
+  }
 
-  const initialPauseMs = 300;
+  const initialPauseMs = 180;
   const stepIntervalMs = 55;
   const holdMs = 320;
+  // Unlock/resume AudioContext synchronously from the start gesture so SFX always play on time.
+  sfx.tryResume();
   const totalSteps = chosen.steps.length;
   const startTime = performance.now();
+  openingStartedAtMs = startTime;
   let nextStepIdx = 0;
   let holdStartTime: number | null = totalSteps === 0 ? startTime + initialPauseMs : null;
 
@@ -677,7 +764,8 @@ let randomRequestSeq = 0;
 function launchRandomStage(
   archetype: DailyArchetype,
   seed: string,
-  version: 'v1' | 'v2' = 'v2'
+  version: 'v1' | 'v2' = 'v2',
+  requireTapToStart = false
 ): void {
   if (!randomWorker) {
     randomWorker = new Worker(
@@ -696,7 +784,14 @@ function launchRandomStage(
     loadingOverlayEl.classList.add('hidden');
     activeShareHash = event.data.hash;
     window.history.replaceState(null, '', `${window.location.href.split('#')[0]}${event.data.hash}`);
-    startStageWithCountdown(event.data.stage, true);
+    if (requireTapToStart) {
+      const stage = event.data.stage;
+      showStageLandingGate(stage, `🎲 #${seed}`, () => {
+        startStageWithCountdown(stage, true);
+      });
+    } else {
+      startStageWithCountdown(event.data.stage, true);
+    }
   };
 
   randomWorker.onerror = () => {
@@ -708,7 +803,7 @@ function launchRandomStage(
   randomWorker.postMessage(req);
 }
 
-function launchDailyStage(dateKey: string): void {
+function launchDailyStage(dateKey: string, requireTapToStart = false): void {
   if (!isDev && dateKey > getLocalDateKey()) return;
   void loadDailyStage(dateKey).then((data) => {
     if (!data) return;
@@ -726,7 +821,13 @@ function launchDailyStage(dateKey: string): void {
       difficultyLabelJa,
       difficultyLabelEn,
     };
-    startStageWithCountdown(dailyStage, true);
+    if (requireTapToStart) {
+      showStageLandingGate(dailyStage, `📅 ${dateKey}`, () => {
+        startStageWithCountdown(dailyStage, true);
+      });
+    } else {
+      startStageWithCountdown(dailyStage, true);
+    }
   });
 }
 
@@ -1055,6 +1156,8 @@ function syncIssuePins(): void {
 
 function showTitleScreen(): void {
   clearOpeningTimers();
+  openingGateOverlayEl?.classList.add('hidden');
+  pendingLandingAction = null;
   titleOverlayEl.classList.remove('opening-reveal');
   activeShareHash = null;
   if (window.location.hash.startsWith('#r=') || window.location.hash.startsWith('#d=')) {
@@ -1926,7 +2029,7 @@ const syncViewportAfterLoad = (): void => {
   window.dispatchEvent(new Event('resize'));
   if (stageScene) {
     stageScene.resize();
-    if (screen === 'opening') {
+    if (screen === 'opening' || (screen === 'opening_gate' && !pendingLandingAction)) {
       stageScene.setOpeningZoom(openingStartZoom, true, openingStartAzimuth);
     } else {
       stageScene.resetCamera();
@@ -1938,46 +2041,81 @@ const syncViewportAfterLoad = (): void => {
 const initialSharedRandom = parseRandomHash(window.location.hash);
 const initialSharedDaily = parseDailyHash(window.location.hash);
 
+const startFromOpeningGate = (): void => {
+  if (screen !== 'opening_gate') return;
+  sfx.tryResume();
+  if (pendingLandingAction) {
+    const action = pendingLandingAction;
+    pendingLandingAction = null;
+    openingGateOverlayEl?.classList.add('hidden');
+    stageScene.setTitleOrbit(false);
+    action();
+    return;
+  }
+  playOpeningAnimation(preparedOpeningSetup ?? undefined);
+};
+
+openingGateOverlayEl?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  startFromOpeningGate();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (screen === 'opening_gate' && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    startFromOpeningGate();
+  }
+});
+
 window.addEventListener('pointerdown', () => {
-  if (screen === 'opening') {
+  if (screen === 'opening' && performance.now() - openingStartedAtMs > 180) {
     finishOpeningToTitle(false);
   }
 }, { capture: true });
-
-mountStage(STAGES[0]);
-applyLanguageUI();
 
 const forcePreviewGate = isDev && new URLSearchParams(window.location.search).has('preview-gate');
 const prefersReducedMotion =
   typeof window !== 'undefined' &&
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-if (initialSharedRandom || (initialSharedDaily && (isDev || initialSharedDaily <= getLocalDateKey()))) {
-  showTitleScreen();
+const isSharedDailyBoot = Boolean(
+  initialSharedDaily && (isDev || initialSharedDaily <= getLocalDateKey())
+);
+if (initialSharedRandom || isSharedDailyBoot) {
+  // Keep URL hash intact and avoid mounting/flashing STAGES[0] while the shared stage loads
+  hudTopEl.classList.add('hidden');
+  zoomControlsEl.classList.add('hidden');
+  statusBannerEl.classList.add('hidden');
+  titleOverlayEl.classList.add('hidden');
 } else if (prefersReducedMotion) {
+  mountStage(STAGES[0]);
   showTitleScreen();
 } else {
-  playOpeningAnimation();
+  showOpeningGate();
 }
+applyLanguageUI();
 
 if (initialSharedRandom) {
-  const launch = () =>
+  const launch = (requireTapToStart = false) =>
     launchRandomStage(
       initialSharedRandom.archetype,
       initialSharedRandom.seed,
-      initialSharedRandom.version
+      initialSharedRandom.version,
+      requireTapToStart
     );
   if (!forcePreviewGate && isDailyUnlocked()) {
-    launch();
+    launch(true);
   } else {
-    showSharedLinkGate('random', initialSharedRandom.seed, launch);
+    mountStage(STAGES[0]);
+    showSharedLinkGate('random', initialSharedRandom.seed, () => launch(false));
   }
 } else if (initialSharedDaily && (isDev || initialSharedDaily <= getLocalDateKey())) {
-  const launch = () => launchDailyStage(initialSharedDaily);
+  const launch = (requireTapToStart = false) => launchDailyStage(initialSharedDaily, requireTapToStart);
   if (!forcePreviewGate && isDailyUnlocked()) {
-    launch();
+    launch(true);
   } else {
-    showSharedLinkGate('daily', initialSharedDaily, launch);
+    mountStage(STAGES[0]);
+    showSharedLinkGate('daily', initialSharedDaily, () => launch(false));
   }
 }
 

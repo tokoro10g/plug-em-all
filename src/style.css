@@ -1141,6 +1141,110 @@ textarea {
   text-decoration: underline;
 }
 
+/* Opening Tap-to-Start Overlay (unlocks Web Audio for the 3D opening sequence) */
+.opening-gate-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 24px;
+  cursor: pointer;
+  touch-action: manipulation;
+  background: radial-gradient(circle at center, rgba(226, 234, 244, 0.22) 0%, rgba(15, 23, 42, 0.36) 100%);
+  animation: fade-in 0.2s ease;
+}
+
+.opening-gate-overlay.hidden {
+  display: none;
+}
+
+.opening-gate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 38px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 20px 50px rgba(15, 23, 42, 0.24),
+    0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.opening-gate-overlay:hover .opening-gate-card {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow:
+    0 24px 56px rgba(15, 23, 42, 0.3),
+    0 0 0 2px rgba(2, 132, 199, 0.35) inset;
+}
+
+.opening-gate-overlay:active .opening-gate-card {
+  transform: scale(0.97);
+}
+
+.opening-gate-icon {
+  display: block;
+  border-radius: 18px;
+  animation: opening-gate-float 2.2s ease-in-out infinite;
+}
+
+.opening-gate-meta {
+  font-family: var(--font-main);
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.02em;
+}
+
+.opening-gate-difficulty {
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 700;
+  color: #334155;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #f1f5f9;
+}
+
+.opening-gate-meta.hidden,
+.opening-gate-difficulty.hidden {
+  display: none;
+}
+
+.opening-gate-cta {
+  font-family: var(--font-main);
+  font-size: clamp(20px, 4.6vw, 24px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #0f172a;
+}
+
+.opening-gate-sound {
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 700;
+  color: #0284c7;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #e0f2fe;
+}
+
+@keyframes opening-gate-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
 /* 3-2-1-GO Countdown Overlay */
 .countdown-overlay {
   position: absolute;

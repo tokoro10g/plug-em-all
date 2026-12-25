@@ -108,6 +108,17 @@
           <button type="button" class="zoom-btn" id="btn-zoom-out" title="ズームアウト">−</button>
         </div>
 
+        <!-- Opening Tap-to-Start Overlay (unlocks Web Audio so opening & countdown SFX always play!) -->
+        <button type="button" class="opening-gate-overlay hidden" id="opening-gate-overlay" aria-label="Tap to start">
+          <span class="opening-gate-card">
+            <img class="opening-gate-icon" src="./favicon.svg" alt="" width="72" height="72" />
+            <span class="opening-gate-meta hidden" id="opening-gate-meta"></span>
+            <span class="opening-gate-difficulty hidden" id="opening-gate-difficulty"></span>
+            <span class="opening-gate-cta" id="opening-gate-cta">タップしてスタート</span>
+            <span class="opening-gate-sound" id="opening-gate-sound">🔊 音が鳴ります</span>
+          </span>
+        </button>
+
         <!-- Title Screen Overlay -->
         <div class="title-overlay" id="title-overlay">
           <div class="title-card">
