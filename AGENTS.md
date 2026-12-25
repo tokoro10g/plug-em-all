@@ -58,7 +58,7 @@ public/
 npm run dev            # Start Vite dev server
 npm test               # Run Vitest unit tests (src/core/*.test.ts)
 npm run build          # Type-check (tsc) and build production bundle
-npm run verify-stages  # Verify all 6 stages (solution counts, rates, special achievements)
+npm run verify-stages  # Verify all 5 stages (solution counts, rates, special achievements)
 npm run sweep-stage -- --stage stage-2 --set top-ac-gap=0.78,0.86 --target-rate 10 --sort
 npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 ```
