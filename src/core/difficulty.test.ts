@@ -16,7 +16,7 @@ describe('difficulty star mapping and fast Monte-Carlo estimator', () => {
     expect(formatDifficultyStars(3)).toBe('★★★☆☆');
   });
 
-  it('estimates Stage 1 as noticeably easier than Stage 6 deterministically', () => {
+  it('estimates Stage 1 as noticeably easier than Stage 5 (stage-6) deterministically', () => {
     const r1a = estimateStageDifficultyRate(STAGE_1, 'test-s1', 200);
     const r1b = estimateStageDifficultyRate(STAGE_1, 'test-s1', 200);
     const r6 = estimateStageDifficultyRate(STAGE_6, 'test-s6', 200);

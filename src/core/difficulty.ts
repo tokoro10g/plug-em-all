@@ -32,7 +32,7 @@ export function solutionRateToStars(rate: number): DifficultyStars {
 /**
  * Map a Monte-Carlo average-placement ratio from `estimateStageDifficultyRate()` to 1–5 stars.
  * Calibrated against campaign stages (Stage 1: ~0.50 -> ★1, Stage 2: ~0.33 -> ★2,
- * Stage 3: ~0.26 -> ★3, Stage 4: ~0.17 -> ★4, Stage 6: ~0.12 -> ★5).
+ * Stage 3: ~0.26 -> ★3, Stage 4: ~0.17 -> ★4, Stage 5 (stage-6): ~0.12 -> ★5).
  */
 export function estimatedRateToStars(placedRatio: number): DifficultyStars {
   if (placedRatio <= 0.13) return 5;
