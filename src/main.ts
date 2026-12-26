@@ -6,6 +6,7 @@ import {
   encodeDailyHash,
   filterAvailableDailyEntries,
   getLocalDateKey,
+  getMaxSharedDailyDateKey,
   loadDailyManifest,
   loadDailyStage,
   parseDailyHash,
@@ -475,7 +476,7 @@ function launchRandomStage(
 }
 
 function launchDailyStage(dateKey: string, requireTapToStart = false): void {
-  if (!isDev && dateKey > getLocalDateKey()) return;
+  if (!isDev && dateKey > getMaxSharedDailyDateKey()) return;
   void loadDailyStage(dateKey).then((data) => {
     if (!data) {
       if (requireTapToStart || !stageScene) {
@@ -1767,7 +1768,7 @@ const prefersReducedMotion =
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const isSharedDailyBoot = Boolean(
-  initialSharedDaily && (isDev || initialSharedDaily <= getLocalDateKey())
+  initialSharedDaily && (isDev || initialSharedDaily <= getMaxSharedDailyDateKey())
 );
 if (initialSharedRandom || isSharedDailyBoot) {
   // Keep URL hash intact and avoid mounting/flashing STAGES[0] while the shared stage loads
@@ -1798,7 +1799,7 @@ if (initialSharedRandom) {
     showTitleScreen();
     showSharedLinkGate('random', initialSharedRandom.seed, () => launch(false));
   }
-} else if (initialSharedDaily && (isDev || initialSharedDaily <= getLocalDateKey())) {
+} else if (initialSharedDaily && (isDev || initialSharedDaily <= getMaxSharedDailyDateKey())) {
   const launch = (requireTapToStart = false) => launchDailyStage(initialSharedDaily, requireTapToStart);
   if (!forcePreviewGate && isDailyUnlocked()) {
     launch(true);

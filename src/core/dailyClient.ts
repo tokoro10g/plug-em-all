@@ -52,6 +52,16 @@ export function getLocalDateKey(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Latest daily dateKey allowed via a direct `#d=YYYY-MM-DD` share link (local today + 1 day).
+ * Lets players in behind-JST timezones open official JST daily posts immediately while keeping
+ * the title menu strictly on local today.
+ */
+export function getMaxSharedDailyDateKey(date: Date = new Date()): string {
+  const tomorrow = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+  return getLocalDateKey(tomorrow);
+}
+
 /** Exclude any pre-generated entries dated after the player's local today key. */
 export function filterAvailableDailyEntries(
   entries: DailyIndexEntry[],
