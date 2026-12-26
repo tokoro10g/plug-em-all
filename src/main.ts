@@ -1469,7 +1469,9 @@ const mountGalleryFilter = (filter: GalleryFilter): void => {
     game.placeAdapter('gal-ext-3p', 'g-3p', false);
     game.placeDevice('gal-side-plug', 'g-side', false);
     game.placeDevice('gal-l-plug', 'g-l', false);
-    stageScene.zoomBy(-0.8);
+    game.placeDevice('gal-l-usba', 'g-lu-a', false);
+    game.placeDevice('gal-l-usbc', 'g-lu-c', false);
+    stageScene.zoomBy(-0.6);
   } else {
     stageScene.setSandboxZoomRange(40);
     stageScene.zoomBy(3.8);

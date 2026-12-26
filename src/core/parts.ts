@@ -169,21 +169,53 @@ export function createGrounded3PinPlug(
 }
 
 /** Tall smooth USB-A cable connector (white or matte-black). */
-export type UsbACableVariant = 'white' | 'black' | 'red' | 'silver-braid';
+interface UsbACableStyleSpec {
+  name: string;
+  color: string;
+  accent: string;
+  cable: string;
+  cableStyle: 'smooth' | 'braided';
+}
+
+export const USB_A_CABLE_STYLES = {
+  white: {
+    name: '白USBケーブル',
+    color: '#f8fafc',
+    accent: '#e2e8f0',
+    cable: '#e5e7eb',
+    cableStyle: 'smooth',
+  },
+  black: {
+    name: '黒USBケーブル',
+    color: '#272a30',
+    accent: '#3f444e',
+    cable: '#1c1f24',
+    cableStyle: 'smooth',
+  },
+  red: {
+    name: 'オレンジUSBケーブル',
+    color: '#d95b1e',
+    accent: '#fb923c',
+    cable: '#c2410c',
+    cableStyle: 'smooth',
+  },
+  'silver-braid': {
+    name: '銀編みUSBケーブル',
+    color: '#7d8590',
+    accent: '#cbd5e1',
+    cable: '#949ca6',
+    cableStyle: 'braided',
+  },
+} as const satisfies Record<string, UsbACableStyleSpec>;
+
+export type UsbACableVariant = keyof typeof USB_A_CABLE_STYLES;
 
 export function createUsbACable(
   opts: PartPlacementOptions & { name?: string; shortName?: string; variant?: UsbACableVariant }
 ): DeviceDefinition {
   const v = opts.variant ?? 'white';
   const isWhite = v === 'white';
-  const style =
-    v === 'white'
-      ? { name: '白USBケーブル', color: '#f8fafc', accent: '#e2e8f0', cable: '#e5e7eb', cableStyle: 'smooth' as const }
-      : v === 'black'
-        ? { name: '黒USBケーブル', color: '#272a30', accent: '#3f444e', cable: '#1c1f24', cableStyle: 'smooth' as const }
-        : v === 'red'
-          ? { name: 'オレンジUSBケーブル', color: '#d95b1e', accent: '#fb923c', cable: '#c2410c', cableStyle: 'smooth' as const }
-          : { name: '銀編みUSBケーブル', color: '#7d8590', accent: '#cbd5e1', cable: '#949ca6', cableStyle: 'braided' as const };
+  const style = USB_A_CABLE_STYLES[v];
   return {
     id: opts.id,
     name: opts.name ?? style.name,
@@ -479,22 +511,28 @@ export function createCorner3WayTap(opts: {
 }
 
 /** Slim reversible USB-C cable connector (no wrong-side flip!). */
-export type UsbCCableVariant = 'teal' | 'silver' | 'dark' | 'red' | 'silver-braid';
+interface UsbCCableStyleSpec {
+  color: string;
+  accent: string;
+  cable: string;
+  cableStyle: 'smooth' | 'braided';
+}
+
+export const USB_C_CABLE_STYLES = {
+  teal: { color: '#0f766e', accent: '#14b8a6', cable: '#115e59', cableStyle: 'smooth' },
+  silver: { color: '#e2e8f0', accent: '#94a3b8', cable: '#cbd5e1', cableStyle: 'smooth' },
+  dark: { color: '#334155', accent: '#64748b', cable: '#1e293b', cableStyle: 'smooth' },
+  red: { color: '#d95b1e', accent: '#fb923c', cable: '#c2410c', cableStyle: 'smooth' },
+  'silver-braid': { color: '#7d8590', accent: '#cbd5e1', cable: '#949ca6', cableStyle: 'braided' },
+} as const satisfies Record<string, UsbCCableStyleSpec>;
+
+export type UsbCCableVariant = keyof typeof USB_C_CABLE_STYLES;
 
 export function createUsbCCable(
   opts: PartPlacementOptions & { name?: string; shortName?: string; variant?: UsbCCableVariant }
 ): DeviceDefinition {
   const v = opts.variant ?? 'teal';
-  const style =
-    v === 'teal'
-      ? { color: '#0f766e', accent: '#14b8a6', cable: '#115e59', cableStyle: 'smooth' as const }
-      : v === 'silver'
-        ? { color: '#e2e8f0', accent: '#94a3b8', cable: '#cbd5e1', cableStyle: 'smooth' as const }
-        : v === 'dark'
-          ? { color: '#334155', accent: '#64748b', cable: '#1e293b', cableStyle: 'smooth' as const }
-          : v === 'red'
-            ? { color: '#d95b1e', accent: '#fb923c', cable: '#c2410c', cableStyle: 'smooth' as const }
-            : { color: '#7d8590', accent: '#cbd5e1', cable: '#949ca6', cableStyle: 'braided' as const };
+  const style = USB_C_CABLE_STYLES[v];
   return {
     id: opts.id,
     name: opts.name ?? 'USB-Cケーブル',
@@ -893,6 +931,166 @@ export function createLShapedPlug(
           solidLength: 1.4,
           fadeLength: 0.75,
           radius: 0.042,
+        },
+      },
+    },
+  };
+}
+
+/**
+ * Right-angle L-shaped USB-A cable connector.
+ * Uses the same 1-body + 2-cable-segment pattern as `createLShapedPlug` so the renderer
+ * generates a smooth C1-continuous curved neck along +Z.
+ */
+export function createLShapedUsbACable(
+  opts: PartPlacementOptions & {
+    name?: string;
+    shortName?: string;
+    variant?: UsbACableVariant;
+    rise?: number;
+    reach?: number;
+  }
+): DeviceDefinition {
+  const v = opts.variant ?? 'white';
+  const isWhite = v === 'white';
+  const style = USB_A_CABLE_STYLES[v];
+  const bodyW = isWhite ? 0.22 : 0.21;
+  const bodyH = isWhite ? 0.72 : 0.68;
+  const bodyD = isWhite ? 0.38 : 0.36;
+  const rise = Math.max(bodyH + 0.16, opts.rise ?? (isWhite ? 1.04 : 1.0));
+  const reach = opts.reach ?? 0.68;
+  const vertLen = rise - bodyH;
+  const horizLen = Math.max(0.24, reach);
+  const cableW = isWhite ? 0.12 : 0.11;
+  return {
+    id: opts.id,
+    name: opts.name ?? `L字${style.name}`,
+    shortName: opts.shortName ?? 'L-USB',
+    color: opts.color ?? style.color,
+    accentColor: opts.accentColor ?? style.accent,
+    cableColor: style.cable,
+    cableStyle: style.cableStyle,
+    defaultMode: 'usb-a',
+    homePosition: opts.homePosition,
+    variants: {
+      'usb-a': {
+        mode: 'usb-a',
+        pinType: 'usb-a',
+        label: `L字${style.name.replace('ケーブル', '-Aケーブル')}`,
+        allowedRotations: [0, 1, 2, 3],
+        initialRotation: opts.initialRotation ?? 0,
+        boxes: [
+          { cx: 0, cy: bodyH / 2, cz: 0, w: bodyW, h: bodyH, d: bodyD, part: 'body' },
+          {
+            cx: 0,
+            cy: bodyH + vertLen / 2,
+            cz: 0,
+            w: cableW,
+            h: vertLen,
+            d: cableW,
+            part: 'cable',
+            color: style.cable,
+            collidable: true,
+          },
+          {
+            cx: 0,
+            cy: rise,
+            cz: horizLen / 2,
+            w: cableW,
+            h: cableW,
+            d: horizLen,
+            part: 'cable',
+            color: style.cable,
+            collidable: true,
+          },
+        ],
+        cableExit: {
+          x: 0,
+          y: rise,
+          z: horizLen,
+          dirX: 0,
+          dirY: 0,
+          dirZ: 1,
+          solidLength: 1.3,
+          fadeLength: 0.7,
+          radius: isWhite ? 0.044 : 0.042,
+        },
+      },
+    },
+  };
+}
+
+/**
+ * Right-angle L-shaped USB-C cable connector (reversible, C1-continuous bend toward +Z).
+ */
+export function createLShapedUsbCCable(
+  opts: PartPlacementOptions & {
+    name?: string;
+    shortName?: string;
+    variant?: UsbCCableVariant;
+    rise?: number;
+    reach?: number;
+  }
+): DeviceDefinition {
+  const v = opts.variant ?? 'teal';
+  const style = USB_C_CABLE_STYLES[v];
+  const bodyH = 0.56;
+  const rise = Math.max(bodyH + 0.16, opts.rise ?? 0.88);
+  const reach = opts.reach ?? 0.62;
+  const vertLen = rise - bodyH;
+  const horizLen = Math.max(0.24, reach);
+  return {
+    id: opts.id,
+    name: opts.name ?? 'L字USB-Cケーブル',
+    shortName: opts.shortName ?? 'L-C',
+    color: opts.color ?? style.color,
+    accentColor: opts.accentColor ?? style.accent,
+    cableColor: style.cable,
+    cableStyle: style.cableStyle,
+    defaultMode: 'usb-c',
+    homePosition: opts.homePosition,
+    variants: {
+      'usb-c': {
+        mode: 'usb-c',
+        pinType: 'usb-c',
+        label: 'L字USB-Cケーブル（裏表なし）',
+        allowedRotations: [0, 1, 2, 3],
+        initialRotation: opts.initialRotation ?? 0,
+        boxes: [
+          { cx: 0, cy: bodyH / 2, cz: 0, w: 0.16, h: bodyH, d: 0.28, part: 'body' },
+          {
+            cx: 0,
+            cy: bodyH + vertLen / 2,
+            cz: 0,
+            w: 0.1,
+            h: vertLen,
+            d: 0.1,
+            part: 'cable',
+            color: style.cable,
+            collidable: true,
+          },
+          {
+            cx: 0,
+            cy: rise,
+            cz: horizLen / 2,
+            w: 0.1,
+            h: 0.1,
+            d: horizLen,
+            part: 'cable',
+            color: style.cable,
+            collidable: true,
+          },
+        ],
+        cableExit: {
+          x: 0,
+          y: rise,
+          z: horizLen,
+          dirX: 0,
+          dirY: 0,
+          dirZ: 1,
+          solidLength: 1.3,
+          fadeLength: 0.7,
+          radius: 0.036,
         },
       },
     },

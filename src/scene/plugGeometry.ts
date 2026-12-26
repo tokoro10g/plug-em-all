@@ -254,8 +254,10 @@ export function createGroundPinRidgeGeometry(ridgeRadius: number, ridgeLength: n
 
 let cachedBraidedCableTex: THREE.CanvasTexture | null = null;
 
+export const BRAID_REPEATS_PER_UNIT = 4;
+
 /** Shared seamless 64x64 neutral grayscale braided-nylon texture tinted by `cordColor`. */
-function getBraidedCableTexture(): THREE.CanvasTexture {
+export function getBraidedCableTexture(): THREE.CanvasTexture {
   if (cachedBraidedCableTex) return cachedBraidedCableTex;
   const size = 64;
   const canvas = document.createElement('canvas');
@@ -293,14 +295,20 @@ function getBraidedCableTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+export interface StraightFadingCableHandle {
+  group: THREE.Group;
+  setScaleY: (scaleY: number) => void;
+}
+
 export function buildStraightFadingCable(
   device: DeviceDefinition,
   mode: PortType,
   isPlain2Pin: boolean,
   exit: CableExit,
   ownerData: Record<string, unknown>,
-  bodyMaterials: THREE.MeshStandardMaterial[]
-): THREE.Group {
+  bodyMaterials: THREE.MeshStandardMaterial[],
+  braidStartOffset = 0
+): StraightFadingCableHandle {
   const { solidLength, fadeLength, radius } = resolveCableMetrics(exit);
   const visRadius = Math.max(radius * 0.86, mode === 'ac' ? 0.044 : 0.032);
   const dir = new THREE.Vector3(exit.dirX, exit.dirY, exit.dirZ).normalize();
@@ -318,7 +326,24 @@ export function buildStraightFadingCable(
       ? 0xe5e7eb
       : 0x1c1f24;
   const braidBase = isBraided ? getBraidedCableTexture() : undefined;
-  const braidRepeatsPerUnit = 4;
+
+  let solidBraidMap: THREE.CanvasTexture | undefined;
+  let fadeBraidMap: THREE.CanvasTexture | undefined;
+
+  const applyBraidScale = (scaleY: number): void => {
+    const solidRepeats = solidLength * BRAID_REPEATS_PER_UNIT * scaleY;
+    if (solidBraidMap) {
+      solidBraidMap.repeat.set(1, solidRepeats);
+      solidBraidMap.offset.set(0, braidStartOffset % 1);
+      solidBraidMap.updateMatrix();
+    }
+    if (fadeBraidMap) {
+      fadeBraidMap.repeat.set(1, fadeLength * BRAID_REPEATS_PER_UNIT * scaleY);
+      // Offset continuously from the end of the solid segment so the weave flows seamlessly across the seam
+      fadeBraidMap.offset.set(0, (braidStartOffset + solidRepeats) % 1);
+      fadeBraidMap.updateMatrix();
+    }
+  };
 
   // 1. Solid opaque collidable cable segment (exact 1:1 visual match for collision zone!)
   if (solidLength > 0.01) {
@@ -326,9 +351,8 @@ export function buildStraightFadingCable(
     if (isPlain2Pin) solidGeo.scale(1.32, 1, 0.56);
     solidGeo.translate(0, solidLength / 2, 0);
 
-    const solidBraidMap = braidBase ? braidBase.clone() : undefined;
+    solidBraidMap = braidBase ? braidBase.clone() : undefined;
     if (solidBraidMap) {
-      solidBraidMap.repeat.set(1, solidLength * braidRepeatsPerUnit);
       solidBraidMap.needsUpdate = true;
     }
 
@@ -354,11 +378,8 @@ export function buildStraightFadingCable(
     if (isPlain2Pin) fadeGeo.scale(1.32, 1, 0.56);
     fadeGeo.translate(0, solidLength + fadeLength / 2, 0);
 
-    const fadeBraidMap = braidBase ? braidBase.clone() : undefined;
+    fadeBraidMap = braidBase ? braidBase.clone() : undefined;
     if (fadeBraidMap) {
-      fadeBraidMap.repeat.set(1, fadeLength * braidRepeatsPerUnit);
-      // Offset continuously from the end of the solid segment so the weave flows seamlessly across the seam
-      fadeBraidMap.offset.set(0, (solidLength * braidRepeatsPerUnit) % 1);
       fadeBraidMap.needsUpdate = true;
     }
 
@@ -378,7 +399,15 @@ export function buildStraightFadingCable(
     group.add(fadeMesh);
   }
 
-  return group;
+  applyBraidScale(1);
+
+  return {
+    group,
+    setScaleY: (scaleY: number) => {
+      group.scale.set(1, scaleY, 1);
+      applyBraidScale(scaleY);
+    },
+  };
 }
 
 export function createPartGeometry(

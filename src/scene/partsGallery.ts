@@ -10,6 +10,8 @@ import {
   createGrounded3PinPlug,
   createLargeWallWart,
   createLShapedPlug,
+  createLShapedUsbACable,
+  createLShapedUsbCCable,
   createPlain2PinPlug,
   createRotatedTopTripleTap,
   createShortBentExtension,
@@ -69,18 +71,22 @@ export function buildPartsGalleryStage(filter: GalleryFilter = 'new'): StageDefi
     // Showcase the 3 new parts plugged straight into a clean demo strip so you can inspect
     // seated orientation, grounded 3-pin blades, curved elbow necks, and cable exit clearance!
     sockets.push(
-      { id: 'g-3p', label: '3P', type: 'ac', x: -1.8, y: 0, z: 0, baseRotation: 0, supports3Pin: true },
-      { id: 'g-side', label: 'SIDE', type: 'ac', x: 0, y: 0, z: 0, baseRotation: 0, supports3Pin: false },
-      { id: 'g-l', label: 'L-PLUG', type: 'ac', x: 1.8, y: 0, z: 0, baseRotation: 0, supports3Pin: false }
+      { id: 'g-3p', label: '3P', type: 'ac', x: -2.4, y: 0, z: 0, baseRotation: 0, supports3Pin: true },
+      { id: 'g-side', label: 'SIDE', type: 'ac', x: -0.9, y: 0, z: 0, baseRotation: 0, supports3Pin: false },
+      { id: 'g-l', label: 'L-PLUG', type: 'ac', x: 0.5, y: 0, z: 0, baseRotation: 0, supports3Pin: false },
+      { id: 'g-lu-a', label: 'L-USB-A', type: 'usb-a', x: 1.6, y: 0, z: 0, baseRotation: 0 },
+      { id: 'g-lu-c', label: 'L-USB-C', type: 'usb-c', x: 2.3, y: 0, z: 0, baseRotation: 0 }
     );
     adapters.push(
-      create3PinExtension({ id: 'gal-ext-3p', homePosition: { x: -1.8, y: deskY, z: 2.2 } })
+      create3PinExtension({ id: 'gal-ext-3p', homePosition: { x: -2.4, y: deskY, z: 2.2 } })
     );
     devices.push(
-      createSideExitPlug({ id: 'gal-side-plug', homePosition: { x: 0, y: deskY, z: 2.2 } }),
-      createLShapedPlug({ id: 'gal-l-plug', homePosition: { x: 1.8, y: deskY, z: 2.2 } }),
+      createSideExitPlug({ id: 'gal-side-plug', homePosition: { x: -0.9, y: deskY, z: 2.2 } }),
+      createLShapedPlug({ id: 'gal-l-plug', homePosition: { x: 0.5, y: deskY, z: 2.2 } }),
+      createLShapedUsbACable({ id: 'gal-l-usba', homePosition: { x: 1.6, y: deskY, z: 2.2 }, variant: 'silver-braid' }),
+      createLShapedUsbCCable({ id: 'gal-l-usbc', homePosition: { x: 2.3, y: deskY, z: 2.2 }, variant: 'teal' }),
       // Extra 3P plug resting beside the strip so you can drag & test seating into the 3P extension!
-      createGrounded3PinPlug({ id: 'gal-test-3p', homePosition: { x: -1.8, y: deskY, z: -2.0 } })
+      createGrounded3PinPlug({ id: 'gal-test-3p', homePosition: { x: -2.4, y: deskY, z: -2.0 } })
     );
   } else {
     const showPlugs = filter === 'all' || filter === 'plugs';
@@ -108,7 +114,9 @@ export function buildPartsGalleryStage(filter: GalleryFilter = 'new'): StageDefi
         createUsbACable({ id: 'gal-usba-b', homePosition: { ...origin }, variant: 'black' }),
         createUsbACable({ id: 'gal-usba-o', homePosition: { ...origin }, variant: 'red' }),
         createUsbACable({ id: 'gal-usba-s', homePosition: { ...origin }, variant: 'silver-braid' }),
+        createLShapedUsbACable({ id: 'gal-l-usba', homePosition: { ...origin }, variant: 'white' }),
         createUsbCCable({ id: 'gal-usbc', homePosition: { ...origin } }),
+        createLShapedUsbCCable({ id: 'gal-l-usbc', homePosition: { ...origin }, variant: 'teal' }),
       ];
       packRowEvenly(
         plugsRow,
@@ -161,7 +169,7 @@ export function buildPartsGalleryStage(filter: GalleryFilter = 'new'): StageDefi
     strip: {
       centerX: 0,
       centerZ: 0,
-      width: filter === 'new' ? 5.4 : 6.2,
+      width: filter === 'new' ? 6.4 : 6.2,
       height: Math.abs(deskY),
       depth: 1.5,
       bodyColor: '#e2e8f0',
