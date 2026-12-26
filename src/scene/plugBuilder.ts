@@ -504,7 +504,8 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
         if (isExtension3Pin) {
           geo = createGrounded3PinBaseGeometry(box.w, box.d, box.h);
           geo.rotateX(-Math.PI / 2);
-          meshY = box.cy + AC_3PIN_BLADE_SLOT_Z;
+          geo.rotateZ(Math.PI);
+          meshY = box.cy - AC_3PIN_BLADE_SLOT_Z;
         } else {
           geo = createTapered2PinBodyGeometry(box.w, box.d, box.h);
           geo.rotateX(-Math.PI / 2);
@@ -549,13 +550,14 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       outlineGroup.add(outRidge);
       outlineEntries.push({ mesh: outRidge });
     } else if (isExtension3Pin && box.part === 'body' && box.cz > 0.6) {
-      // Match the male 3-pin grounded cross-section rotated -90° around X onto the female socket head
+      // Match the male 3-pin grounded cross-section rotated onto the female socket head (ground ridge downward)
       const ridgeRadius = 0.135;
       const ridgeLen = box.d * 0.64;
       const ridgeGeo = createGroundPinRidgeGeometry(ridgeRadius, ridgeLen);
       ridgeGeo.rotateX(-Math.PI / 2);
+      ridgeGeo.rotateZ(Math.PI);
       const ridge = new THREE.Mesh(ridgeGeo, mat);
-      ridge.position.set(box.cx, box.cy + 0.16, box.cz + box.d / 2);
+      ridge.position.set(box.cx, box.cy - 0.16, box.cz + box.d / 2);
       ridge.castShadow = false;
       ridge.receiveShadow = false;
       ridge.userData = ownerData;
@@ -563,10 +565,11 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
 
       const bridgeGeo = new THREE.BoxGeometry(ridgeRadius * 1.98, ridgeLen - ridgeRadius, 0.18);
       bridgeGeo.rotateX(-Math.PI / 2);
+      bridgeGeo.rotateZ(Math.PI);
       const bridge = new THREE.Mesh(bridgeGeo, mat);
       bridge.position.set(
         box.cx,
-        box.cy + 0.07,
+        box.cy - 0.07,
         box.cz + box.d / 2 - (ridgeLen - ridgeRadius) / 2
       );
       bridge.castShadow = false;
