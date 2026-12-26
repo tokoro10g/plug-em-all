@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'vite';
 
 const SITE_URL = 'https://tokoro10g.github.io/plug-em-all/';
 
@@ -16,17 +18,6 @@ function getJstDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-function solutionRateToStars(rate) {
-  if (rate <= 0.02) return 5;
-  if (rate <= 0.06) return 4;
-  if (rate <= 0.14) return 3;
-  if (rate <= 0.3) return 2;
-  return 1;
-}
-
-function formatDifficultyStars(stars) {
-  return '★'.repeat(stars) + '☆'.repeat(5 - stars);
-}
 
 function parseArgs(argv) {
   let dateKey = '';
@@ -45,7 +36,55 @@ function parseArgs(argv) {
   return { dateKey: resolvedDate, dryRun };
 }
 
-async function postToIfttt({ text, url, difficulty }) {
+async function loadDifficulty() {
+  // Share the star logic with the game (src/core/difficulty.ts) instead of duplicating it
+  const server = await createServer({
+    root: path.resolve('.'),
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'error',
+  });
+  try {
+    return await server.ssrLoadModule('/src/core/difficulty.ts');
+  } finally {
+    await server.close();
+  }
+}
+
+/** Screenshot the board, push it to the `daily-images` branch, and return its raw URL. */
+function buildAndPublishImage(dateKey, difficulty) {
+  const out = path.resolve(`daily-shot/${dateKey}.jpg`);
+  execFileSync(
+    process.execPath,
+    ['scripts/daily-screenshot.mjs', '--date', dateKey, '--difficulty', difficulty, '--out', out],
+    { stdio: 'inherit' }
+  );
+  const repo = process.env.GITHUB_REPOSITORY;
+  if (!repo) {
+    console.log(`GITHUB_REPOSITORY not set; image saved locally only: ${out}`);
+    return '';
+  }
+  const dir = path.resolve('daily-images-worktree');
+  const git = (args, cwd = dir) => execFileSync('git', args, { cwd, stdio: 'inherit' });
+  const remote = `https://x-access-token:${process.env.GITHUB_TOKEN}@github.com/${repo}.git`;
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir);
+  git(['init', '-q', '-b', 'daily-images']);
+  git(['config', 'user.name', 'github-actions[bot]']);
+  git(['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com']);
+  try {
+    git(['pull', '-q', remote, 'daily-images']);
+  } catch {
+    console.log('daily-images branch does not exist yet; creating it.');
+  }
+  fs.copyFileSync(out, path.join(dir, `${dateKey}.jpg`));
+  git(['add', '.']);
+  git(['commit', '-q', '-m', `Daily image ${dateKey}`, '--allow-empty']);
+  git(['push', '-q', remote, 'daily-images']);
+  return `https://raw.githubusercontent.com/${repo}/daily-images/${dateKey}.jpg`;
+}
+
+async function postToIfttt({ text, url, imageUrl }) {
   const key = process.env.IFTTT_WEBHOOK_KEY;
   if (!key) {
     console.log('Skipping IFTTT: IFTTT_WEBHOOK_KEY is not set.');
@@ -59,7 +98,7 @@ async function postToIfttt({ text, url, difficulty }) {
     body: JSON.stringify({
       value1: text,
       value2: url,
-      value3: difficulty,
+      value3: imageUrl,
     }),
   });
   if (!res.ok) {
@@ -77,6 +116,7 @@ async function main() {
     throw new Error(`No pre-generated daily entry found for JST date ${dateKey} in public/daily/index.json`);
   }
 
+  const { formatDifficultyStars, solutionRateToStars } = await loadDifficulty();
   const stars = formatDifficultyStars(solutionRateToStars(entry.solutionRate));
   const pct = (entry.solutionRate * 100).toFixed(1);
   const difficulty = `${stars} (${pct}%)`;
@@ -85,7 +125,9 @@ async function main() {
     `📅 Daily Challenge (${dateKey})`,
     '本日のデイリーチャレンジ',
     `Difficulty: ${difficulty}`,
+    '',
     url,
+    '',
     '#PlugEmAll #全部挿したい',
   ].join('\n');
 
@@ -105,7 +147,13 @@ async function main() {
     throw new Error(`Daily JSON not yet live on Pages (${checkRes.status}): ${publishedJsonUrl}`);
   }
 
-  await postToIfttt({ text, url, difficulty });
+  let imageUrl = '';
+  try {
+    imageUrl = buildAndPublishImage(dateKey, difficulty);
+  } catch (err) {
+    console.warn('Image generation failed; posting text only:', err);
+  }
+  await postToIfttt({ text, url, imageUrl });
 }
 
 main().catch((err) => {
