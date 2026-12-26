@@ -1771,12 +1771,14 @@ if (forceMegaMode) {
   slider.max = '200';
   slider.step = '10';
   slider.value = String(megaTargetParts);
+  slider.setAttribute('aria-label', 'Mega assembly target part count');
   slider.style.cssText = 'width:130px;accent-color:#38bdf8;cursor:pointer;';
   slider.addEventListener('input', () => {
     megaTargetParts = Number(slider.value);
     if (megaLabelEl) megaLabelEl.textContent = `MEGA ${megaTargetParts}`;
   });
   slider.addEventListener('change', () => {
+    if (screen !== 'title' && screen !== 'opening' && screen !== 'opening_gate') return;
     sfx.tryResume();
     launchMegaSandbox();
   });
@@ -1804,7 +1806,9 @@ const launchMegaSandbox = (): void => {
   );
   const stepIntervalMs = actual >= 150 ? 12 : actual >= 80 ? 14 : actual >= 50 ? 20 : 28;
   const stepsPerTick = actual >= 500 ? 8 : actual >= 250 ? 5 : actual >= 120 ? 3 : 1;
-  const endZoom = mega.suggestedEndZoom;
+  const endZoom = stageScene
+    ? stageScene.computeFitZoomFactor(mega.suggestedRadius)
+    : mega.suggestedEndZoom;
   opening.playOpeningAnimation(mega, {
     stayInPeek: true,
     stepIntervalMs,

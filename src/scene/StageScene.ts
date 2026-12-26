@@ -436,6 +436,15 @@ export class StageScene {
     };
   }
 
+  /** Compute zoom factor (ratio of live baseDistance) that fits a bounding sphere inside both vertical and horizontal FOV. */
+  public computeFitZoomFactor(radius: number): number {
+    const halfV = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    const halfH = Math.atan(Math.tan(halfV) * Math.max(0.25, this.camera.aspect));
+    const limitingSin = Math.sin(Math.min(halfV, halfH));
+    const fitDistance = (radius / Math.max(0.1, limitingSin)) * 0.94;
+    return Math.max(1.0, fitDistance / Math.max(1, this.baseDistance));
+  }
+
   /** Allow wider zoom-out and farther fog/clipping for local dev sandbox previews. */
   public setSandboxZoomRange(maxDist: number): void {
     this.maxZoomDistance = maxDist;

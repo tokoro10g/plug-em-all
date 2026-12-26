@@ -257,6 +257,7 @@ export function generateMegaOpeningSetup(
   adapterCount: number;
   deviceCount: number;
   suggestedEndZoom: number;
+  suggestedRadius: number;
   suggestedCenter: Vec3;
 } {
   const strip = buildMegaBaseStrip(targetParts);
@@ -290,7 +291,7 @@ export function generateMegaOpeningSetup(
 
   let adSeq = 0;
   let devSeq = 0;
-  const maxAdapters = Math.max(12, Math.floor(targetParts * 0.58));
+  const maxAdapters = Math.min(targetParts, Math.max(12, Math.floor(targetParts * 0.58)));
   const maxDepth = targetParts >= 400 ? 12 : targetParts >= 150 ? 9 : targetParts >= 90 ? 6 : targetParts >= 60 ? 5 : 4;
   const maxGuard = Math.max(220, targetParts * 6);
 
@@ -521,6 +522,7 @@ export function generateMegaOpeningSetup(
     adapterCount: adapters.length,
     deviceCount: devices.length,
     suggestedEndZoom,
+    suggestedRadius: radius,
     suggestedCenter,
   };
 }

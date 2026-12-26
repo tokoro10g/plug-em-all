@@ -350,7 +350,7 @@ export class OpeningController {
       if (elapsed >= initialPauseMs && nextStepIdx < totalSteps) {
         const targetIdx = Math.min(
           totalSteps - 1,
-          Math.floor((elapsed - initialPauseMs) / stepIntervalMs)
+          Math.floor((elapsed - initialPauseMs) / stepIntervalMs) * stepsPerTick
         );
         if (targetIdx >= nextStepIdx) {
           let playedPop = false;
