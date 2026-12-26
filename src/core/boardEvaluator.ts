@@ -43,11 +43,6 @@ export interface ResolvedWorldPose {
   orientation: Orientation3D;
 }
 
-export interface OrientationMismatchInfo {
-  issueCode: IssueCode;
-  reason: string;
-}
-
 export interface BoardEvaluatorContext {
   stage: StageDefinition;
   placements: Record<string, DevicePlacementState>;
@@ -67,13 +62,12 @@ export interface BoardEvaluatorContext {
     pinType: PinType,
     orientation: Orientation3D
   ) => boolean;
-  getMismatchInfoForBase: (
+  getMismatchIssueCode: (
     expectedBase: Orientation3D,
     pinType: PinType,
     supports3Pin: boolean,
-    actualOrientation: Orientation3D,
-    hostLabel: string
-  ) => OrientationMismatchInfo;
+    actualOrientation: Orientation3D
+  ) => IssueCode;
 }
 
 interface AttachedEntityBoxes {
@@ -86,14 +80,14 @@ function recordConflict(
   target: DeviceEvaluation | AdapterEvaluation,
   collidingId: string,
   issueCode: IssueCode,
-  reason: string,
+  reason?: string,
   obstacleId?: string
 ): void {
   target.collidingWith.push(collidingId);
   target.status = 'conflict';
   target.issueCode = issueCode;
   if (obstacleId !== undefined) target.obstacleId = obstacleId;
-  target.reason = reason;
+  if (reason !== undefined) target.reason = reason;
 }
 
 /**
@@ -125,7 +119,6 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
           status: 'conflict',
           collidingWith: [],
           issueCode: 'wrong_port',
-          reason: 'ACコンセントに挿してください',
         };
         continue;
       }
@@ -141,19 +134,17 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
           sock.normal ?? { x: 0, y: 1, z: 0 },
           sock.baseRotation ?? 0
         );
-        const mismatch = ctx.getMismatchInfoForBase(
+        const issueCode = ctx.getMismatchIssueCode(
           expectedBase,
           ad.pinType,
           sock.supports3Pin !== false,
-          adState.orientation,
-          '穴'
+          adState.orientation
         );
         adaptersEval[ad.id] = {
           adapterId: ad.id,
           status: 'wrong_orientation',
           collidingWith: [],
-          issueCode: mismatch.issueCode,
-          reason: mismatch.reason,
+          issueCode,
         };
       } else {
         adaptersEval[ad.id] = { adapterId: ad.id, status: 'valid', collidingWith: [] };
@@ -167,7 +158,6 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
           status: 'conflict',
           collidingWith: [],
           issueCode: 'wrong_port',
-          reason: 'AC口に挿してください',
         };
         continue;
       }
@@ -181,19 +171,17 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
         )
       ) {
         const expectedBase = getAdapterPortExpectedOrientation(hostPort, hostState.orientation);
-        const mismatch = ctx.getMismatchInfoForBase(
+        const issueCode = ctx.getMismatchIssueCode(
           expectedBase,
           ad.pinType,
           hostPort.supports3Pin !== false,
-          adState.orientation,
-          'アダプター'
+          adState.orientation
         );
         adaptersEval[ad.id] = {
           adapterId: ad.id,
           status: 'wrong_orientation',
           collidingWith: [],
-          issueCode: mismatch.issueCode,
-          reason: mismatch.reason,
+          issueCode,
         };
         continue;
       }
@@ -223,7 +211,6 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
           status: 'wrong_port',
           collidingWith: [],
           issueCode: 'wrong_port',
-          reason: '端子形状が一致しません',
         };
         continue;
       }
@@ -235,19 +222,17 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
           sock.normal ?? { x: 0, y: 1, z: 0 },
           sock.baseRotation ?? 0
         );
-        const mismatch = ctx.getMismatchInfoForBase(
+        const issueCode = ctx.getMismatchIssueCode(
           expectedBase,
           variant.pinType,
           sock.supports3Pin !== false,
-          p.orientation,
-          '穴'
+          p.orientation
         );
         devicesEval[dev.id] = {
           deviceId: dev.id,
           status: 'wrong_orientation',
           collidingWith: [],
-          issueCode: mismatch.issueCode,
-          reason: mismatch.reason,
+          issueCode,
         };
       } else {
         devicesEval[dev.id] = { deviceId: dev.id, status: 'valid', collidingWith: [] };
@@ -269,19 +254,17 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
         )
       ) {
         const expectedBase = getAdapterPortExpectedOrientation(port, hostState.orientation);
-        const mismatch = ctx.getMismatchInfoForBase(
+        const issueCode = ctx.getMismatchIssueCode(
           expectedBase,
           variant.pinType,
           port.supports3Pin !== false,
-          p.orientation,
-          '充電器'
+          p.orientation
         );
         devicesEval[dev.id] = {
           deviceId: dev.id,
           status: 'wrong_orientation',
           collidingWith: [],
-          issueCode: mismatch.issueCode,
-          reason: mismatch.reason,
+          issueCode,
         };
         continue;
       }
@@ -322,9 +305,8 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
     for (let j = i + 1; j < entities.length; j++) {
       const b = entities[j];
       if (boxListsIntersect(a.boxes, b.boxes)) {
-        const msg = '隣のプラグ・ケーブルと物理的に干渉しています';
-        recordConflict(evA, b.id, 'entity_overlap', msg);
-        recordConflict(getEval(b), a.id, 'entity_overlap', msg);
+        recordConflict(evA, b.id, 'entity_overlap');
+        recordConflict(getEval(b), a.id, 'entity_overlap');
       }
     }
   }
