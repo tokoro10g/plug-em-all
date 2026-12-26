@@ -108,6 +108,85 @@ export interface UIStrings {
   inspectBtn: string;
   titleBtn: string;
   defaultConflict: string;
+  // Title, HUD, and loading
+  titleStageHint: string;
+  titleRandomBtn: string;
+  titleStatsBtn: string;
+  stageLockedStatus: (prevStageNum: number) => string;
+  loadingLabel: string;
+  zoomInTooltip: string;
+  zoomOutTooltip: string;
+  // Opening / landing gate
+  gateTapToStart: string;
+  gateSoundOn: string;
+  // Title peek controls
+  peekShowTitle: string;
+  peekBoard: string;
+  peekReroll: string;
+  peekSavePng: string;
+  // Daily bar
+  dailyLockedTitle: string;
+  dailyLockedMeta: (stageCount: number) => string;
+  dailyTitle: string;
+  dailyPreparing: string;
+  dailyClearedMeta: (badge: string, dateKey: string, rank: string, time: string) => string;
+  dailyMeta: (dateKey: string, ratePct: string) => string;
+  // Daily unlock notice
+  dailyUnlockHeading: string;
+  dailyUnlockDesc: (stageCount: number) => string;
+  dailyUnlockPlayBtn: string;
+  dailyUnlockCloseBtn: string;
+  // Shared link gate
+  sharedGateStage1Heading: string;
+  sharedGateStage1Desc: string;
+  sharedGateDailyHeading: (label: string) => string;
+  sharedGateRandomHeading: (label: string) => string;
+  sharedGateAdvancedDesc: (stageCount: number) => string;
+  sharedGateProgress: (cleared: number, total: number) => string;
+  sharedGateWatchTutorialBtn: string;
+  sharedGatePlayStagesBtn: (stageCount: number) => string;
+  sharedGatePlayAnywayBtn: string;
+  // Confirm modal
+  confirmResetDataHeading: string;
+  confirmResetDataDesc: string;
+  confirmResetDataYes: string;
+  confirmCancel: string;
+  confirmHomeHeading: string;
+  confirmHomeDesc: string;
+  confirmHomeYes: string;
+  confirmKeepPlaying: string;
+  confirmResetBoardHeading: string;
+  confirmResetBoardDesc: string;
+  confirmResetBoardYes: string;
+  // Stats modal
+  statsHeading: string;
+  statsAchTitle: string;
+  statsCloseBtn: string;
+  statsResetBtn: string;
+  statsTotalClears: string;
+  statsTotalTime: string;
+  statsTotalTaps: string;
+  statsTotalDrags: string;
+  statsTotalCollisions: string;
+  statsTotalUsbWrongWay: string;
+  statsTotalResets: string;
+  statsMaxCombo: string;
+  statsCountSuffix: string;
+  // Result card renderer
+  resultCardBrand: string;
+  resultCardSpoilerFree: string;
+  // Short issue pin badges
+  pinNoGround: string;
+  pinFlipUsb: string;
+  pinRotate: string;
+  pinWrongPort: string;
+  pinDesk: string;
+  pinStrip: string;
+  pinCord: string;
+  pinSwitch: string;
+  pinBlocked: string;
+  pinOverlap: string;
+  pinIssue: string;
 }
 
 const STRINGS: Record<Language, UIStrings> = {
@@ -188,6 +267,75 @@ const STRINGS: Record<Language, UIStrings> = {
     inspectBtn: '👀 盤面',
     titleBtn: '🏠 タイトル',
     defaultConflict: '物理的に干渉しています',
+    titleStageHint: 'ステージをタップしてスタート',
+    titleRandomBtn: '🎲 ランダム生成',
+    titleStatsBtn: '📊 スタッツ',
+    stageLockedStatus: (n) => `STAGE ${n} クリアで開放`,
+    loadingLabel: 'ロード中…',
+    zoomInTooltip: 'ズームイン',
+    zoomOutTooltip: 'ズームアウト',
+    gateTapToStart: 'タップしてスタート',
+    gateSoundOn: '🔊 音が鳴ります',
+    peekShowTitle: 'タイトルに戻る',
+    peekBoard: '背景の盤面を見る',
+    peekReroll: 'ランダムに組み直す',
+    peekSavePng: '高画質画像を保存',
+    dailyLockedTitle: '🔒 デイリーチャレンジ',
+    dailyLockedMeta: (n) => `全${n}ステージクリアで解放`,
+    dailyTitle: '📅 デイリーチャレンジ',
+    dailyPreparing: '本日の問題を準備中...',
+    dailyClearedMeta: (badge, dateKey, rank, time) => `${badge} ${dateKey} · ランク ${rank} · ${time}`,
+    dailyMeta: (dateKey, ratePct) => `${dateKey} · 正解率 ${ratePct}%`,
+    dailyUnlockHeading: '🎉 デイリーが解放されました！',
+    dailyUnlockDesc: (n) => `全${n}ステージクリアおめでとうございます！毎日新しい応用パズルに挑戦できます。`,
+    dailyUnlockPlayBtn: '📅 本日のデイリーを遊ぶ',
+    dailyUnlockCloseBtn: 'とじる',
+    sharedGateStage1Heading: '⚡ STAGE 1 をはじめる前に',
+    sharedGateStage1Desc: 'はじめてのプレイですか？まずは短いチュートリアルで基本操作を確認するのがおすすめです！',
+    sharedGateDailyHeading: (label) => `📅 デイリー ${label}`,
+    sharedGateRandomHeading: (label) => `🎲 ランダム #${label}`,
+    sharedGateAdvancedDesc: (n) => `デイリー／ランダムは応用パズルです！まずはチュートリアルと全${n}ステージのクリアをおすすめします。`,
+    sharedGateProgress: (cleared, total) => `クリア状況: ${cleared} / ${total}`,
+    sharedGateWatchTutorialBtn: '📖 チュートリアルを見る',
+    sharedGatePlayStagesBtn: (n) => `⚡ 全${n}ステージを遊ぶ`,
+    sharedGatePlayAnywayBtn: 'それでもすぐプレイする',
+    confirmResetDataHeading: 'データをリセット？',
+    confirmResetDataDesc: 'これまでのクリア記録・ベストタイム・スタッツ・アチーブメントがすべて消去されます。',
+    confirmResetDataYes: '消去する',
+    confirmCancel: 'やめる',
+    confirmHomeHeading: 'タイトルに戻る？',
+    confirmHomeDesc: '現在のプレイ状態は保存されません。',
+    confirmHomeYes: 'タイトルに戻る',
+    confirmKeepPlaying: 'ステージを続ける',
+    confirmResetBoardHeading: '盤面をリセット？',
+    confirmResetBoardDesc: 'プラグとアダプターを初期位置に戻します。',
+    confirmResetBoardYes: 'リセット',
+    statsHeading: 'プレイ統計',
+    statsAchTitle: '特殊アチーブメント達成回数',
+    statsCloseBtn: '閉じる',
+    statsResetBtn: '🗑 データをリセット',
+    statsTotalClears: '総クリア回数',
+    statsTotalTime: '総クリア時間',
+    statsTotalTaps: 'タップ（回転）',
+    statsTotalDrags: 'ドラッグ回数',
+    statsTotalCollisions: '干渉回数',
+    statsTotalUsbWrongWay: 'USB裏表ミス',
+    statsTotalResets: 'リセット回数',
+    statsMaxCombo: '最大コンボ',
+    statsCountSuffix: '回',
+    resultCardBrand: "PLUG 'EM ALL! — 全部挿したい！",
+    resultCardSpoilerFree: '🙈 ネタバレ防止',
+    pinNoGround: 'アース穴なし',
+    pinFlipUsb: 'USB裏表',
+    pinRotate: '向き違い',
+    pinWrongPort: '端子違い',
+    pinDesk: '机と干渉',
+    pinStrip: 'タップ干渉',
+    pinCord: '元線干渉',
+    pinSwitch: 'スイッチ干渉',
+    pinBlocked: '障害物干渉',
+    pinOverlap: '隣と干渉',
+    pinIssue: '干渉',
   },
   en: {
     pageTitle: "Plug 'Em All! — 3D Power Strip Puzzle",
@@ -266,6 +414,75 @@ const STRINGS: Record<Language, UIStrings> = {
     inspectBtn: '👀 Board',
     titleBtn: '🏠 Title',
     defaultConflict: 'Physical interference detected',
+    titleStageHint: 'Tap a stage to start',
+    titleRandomBtn: '🎲 Random Stage',
+    titleStatsBtn: '📊 Stats',
+    stageLockedStatus: (n) => `Clear Stage ${n} to unlock`,
+    loadingLabel: 'Loading...',
+    zoomInTooltip: 'Zoom in',
+    zoomOutTooltip: 'Zoom out',
+    gateTapToStart: 'Tap to Start',
+    gateSoundOn: '🔊 Sound On',
+    peekShowTitle: 'Show title',
+    peekBoard: 'Peek board',
+    peekReroll: 'Reroll & assemble',
+    peekSavePng: 'Save hi-res PNG',
+    dailyLockedTitle: '🔒 Daily Challenge',
+    dailyLockedMeta: (n) => `Clear all ${n} stages to unlock`,
+    dailyTitle: '📅 Daily Challenge',
+    dailyPreparing: 'Preparing today...',
+    dailyClearedMeta: (badge, dateKey, rank, time) => `${badge} ${dateKey} · Rank ${rank} · ${time}`,
+    dailyMeta: (dateKey, ratePct) => `${dateKey} · ${ratePct}%`,
+    dailyUnlockHeading: '🎉 Daily Challenge Unlocked!',
+    dailyUnlockDesc: (n) => `Congrats on clearing all ${n} stages! Try a brand-new challenge every day.`,
+    dailyUnlockPlayBtn: "📅 Play Today's Daily",
+    dailyUnlockCloseBtn: 'Close',
+    sharedGateStage1Heading: '⚡ Before STAGE 1',
+    sharedGateStage1Desc: 'First time playing? We recommend watching the short tutorial first to learn the basics!',
+    sharedGateDailyHeading: (label) => `📅 Daily ${label}`,
+    sharedGateRandomHeading: (label) => `🎲 Random #${label}`,
+    sharedGateAdvancedDesc: (n) => `Daily & Random challenges are advanced puzzles! We recommend watching the tutorial and clearing all ${n} stages first.`,
+    sharedGateProgress: (cleared, total) => `Cleared: ${cleared} / ${total}`,
+    sharedGateWatchTutorialBtn: '📖 Watch Tutorial',
+    sharedGatePlayStagesBtn: (n) => `⚡ Play the ${n} Stages`,
+    sharedGatePlayAnywayBtn: 'Play Anyway',
+    confirmResetDataHeading: 'Reset All Data?',
+    confirmResetDataDesc: 'All cleared stages, best times, stats, and achievements will be permanently erased.',
+    confirmResetDataYes: 'Reset',
+    confirmCancel: 'Cancel',
+    confirmHomeHeading: 'Return to Title?',
+    confirmHomeDesc: 'Your current progress on this board will be lost.',
+    confirmHomeYes: 'Return to Title',
+    confirmKeepPlaying: 'Keep Playing',
+    confirmResetBoardHeading: 'Reset Board?',
+    confirmResetBoardDesc: 'Return all plugs and adapters to their starting positions.',
+    confirmResetBoardYes: 'Reset',
+    statsHeading: 'Player Stats',
+    statsAchTitle: 'Special Achievements',
+    statsCloseBtn: 'Close',
+    statsResetBtn: '🗑 Reset All Data',
+    statsTotalClears: 'Total Clears',
+    statsTotalTime: 'Total Time',
+    statsTotalTaps: 'Taps (Rotate)',
+    statsTotalDrags: 'Drags',
+    statsTotalCollisions: 'Collisions',
+    statsTotalUsbWrongWay: 'USB Flip Fails',
+    statsTotalResets: 'Resets',
+    statsMaxCombo: 'Max Combo',
+    statsCountSuffix: '×',
+    resultCardBrand: "PLUG 'EM ALL!",
+    resultCardSpoilerFree: '🙈 Spoiler Free',
+    pinNoGround: 'No Ground',
+    pinFlipUsb: 'Flip USB',
+    pinRotate: 'Rotate',
+    pinWrongPort: 'Wrong Port',
+    pinDesk: 'Desk!',
+    pinStrip: 'Strip!',
+    pinCord: 'Cord!',
+    pinSwitch: 'Switch!',
+    pinBlocked: 'Blocked!',
+    pinOverlap: 'Overlap',
+    pinIssue: 'Issue',
   },
 };
 

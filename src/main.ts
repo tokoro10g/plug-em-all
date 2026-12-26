@@ -337,6 +337,7 @@ let pendingSharedGate: {
 function renderSharedLinkGate(): void {
   if (!pendingSharedGate) return;
   const isJa = lang === 'ja';
+  const t = getStrings(lang);
   const isStage1 = pendingSharedGate.kind === 'stage1';
   const progress = loadProgress();
   const clearedCount = STAGES.filter((s) => progress.stages[s.id]?.cleared).length;
@@ -344,31 +345,21 @@ function renderSharedLinkGate(): void {
   btnGateLangJa.classList.toggle('active', isJa);
   btnGateLangEn.classList.toggle('active', !isJa);
   if (isStage1) {
-    sharedGateHeadingEl.textContent = isJa ? '⚡ STAGE 1 をはじめる前に' : '⚡ Before STAGE 1';
-    sharedGateDescEl.textContent = isJa
-      ? 'はじめてのプレイですか？まずは短いチュートリアルで基本操作を確認するのがおすすめです！'
-      : 'First time playing? We recommend watching the short tutorial first to learn the basics!';
+    sharedGateHeadingEl.textContent = t.sharedGateStage1Heading;
+    sharedGateDescEl.textContent = t.sharedGateStage1Desc;
   } else {
     sharedGateHeadingEl.textContent =
       pendingSharedGate.kind === 'daily'
-        ? isJa
-          ? `📅 デイリー ${pendingSharedGate.label}`
-          : `📅 Daily ${pendingSharedGate.label}`
-        : isJa
-          ? `🎲 ランダム #${pendingSharedGate.label}`
-          : `🎲 Random #${pendingSharedGate.label}`;
-    sharedGateDescEl.textContent = isJa
-      ? `デイリー／ランダムは応用パズルです！まずはチュートリアルと全${STAGES.length}ステージのクリアをおすすめします。`
-      : `Daily & Random challenges are advanced puzzles! We recommend watching the tutorial and clearing all ${STAGES.length} stages first.`;
-    sharedGateProgressEl.textContent = isJa
-      ? `クリア状況: ${clearedCount} / ${STAGES.length}`
-      : `Cleared: ${clearedCount} / ${STAGES.length}`;
+        ? t.sharedGateDailyHeading(pendingSharedGate.label)
+        : t.sharedGateRandomHeading(pendingSharedGate.label);
+    sharedGateDescEl.textContent = t.sharedGateAdvancedDesc(STAGES.length);
+    sharedGateProgressEl.textContent = t.sharedGateProgress(clearedCount, STAGES.length);
   }
   sharedGateProgressEl.classList.toggle('hidden', isStage1);
   btnSharedGateStages.classList.toggle('hidden', isStage1);
-  btnSharedGateTutorial.textContent = isJa ? '📖 チュートリアルを見る' : '📖 Watch Tutorial';
-  btnSharedGateStages.textContent = isJa ? `⚡ 全${STAGES.length}ステージを遊ぶ` : `⚡ Play the ${STAGES.length} Stages`;
-  btnSharedGatePlay.textContent = isJa ? 'それでもすぐプレイする' : 'Play Anyway';
+  btnSharedGateTutorial.textContent = t.sharedGateWatchTutorialBtn;
+  btnSharedGateStages.textContent = t.sharedGatePlayStagesBtn(STAGES.length);
+  btnSharedGatePlay.textContent = t.sharedGatePlayAnywayBtn;
 }
 
 function showSharedLinkGate(
@@ -405,7 +396,7 @@ function launchRandomStage(
   }
   const requestId = ++randomRequestSeq;
   btnTitleRandom.disabled = true;
-  loadingTextEl.textContent = lang === 'ja' ? 'ロード中…' : 'Loading...';
+  loadingTextEl.textContent = getStrings(lang).loadingLabel;
   loadingOverlayEl.classList.remove('hidden');
 
   randomWorker.onmessage = (event: MessageEvent<RandomWorkerResponse>) => {
@@ -491,13 +482,13 @@ function applyLanguageUI(): void {
   titleJpSubtitleEl.textContent = t.titleSubtitle;
   titleJpSubtitleEl.style.visibility = t.titleSubtitle ? 'visible' : 'hidden';
   titleJpSubtitleEl.classList.toggle('hidden', !t.titleSubtitle);
-  titleStageHintEl.textContent = lang === 'ja' ? 'ステージをタップしてスタート' : 'Tap a stage to start';
-  btnTitleRandom.textContent = lang === 'ja' ? '🎲 ランダム生成' : '🎲 Random Stage';
+  titleStageHintEl.textContent = t.titleStageHint;
+  btnTitleRandom.textContent = t.titleRandomBtn;
   if (pendingSharedGate) {
     renderSharedLinkGate();
   }
   btnTitleTutorial.textContent = t.tutorialButton;
-  btnTitleStats.textContent = lang === 'ja' ? '📊 スタッツ' : '📊 Stats';
+  btnTitleStats.textContent = t.titleStatsBtn;
 
 
   movesPillEl.title = t.hudMovesTooltip;
@@ -505,8 +496,8 @@ function applyLanguageUI(): void {
   btnCamera.title = t.cameraTooltip;
   btnMute.title = t.muteTooltip;
   btnHome.title = t.homeTooltip;
-  btnZoomIn.title = lang === 'ja' ? 'ズームイン' : 'Zoom in';
-  btnZoomOut.title = lang === 'ja' ? 'ズームアウト' : 'Zoom out';
+  btnZoomIn.title = t.zoomInTooltip;
+  btnZoomOut.title = t.zoomOutTooltip;
   btnReturnResult.textContent = t.returnResult;
 
   resultKickerEl.textContent = t.resultKicker;
@@ -669,9 +660,7 @@ function renderTitleScreen(): void {
     const displayTitle = isUnlocked ? getStageDisplayTitle(stage, lang) : '???';
     const newBadgeHtml = isUnlocked && !rec.cleared ? '<span class="stage-new-badge">NEW!</span>' : '';
     const statusText = !isUnlocked
-      ? lang === 'ja'
-        ? `STAGE ${prevStage!.number} クリアで開放`
-        : `Clear Stage ${prevStage!.number} to unlock`
+      ? t.stageLockedStatus(prevStage!.number)
       : rec.cleared
         ? t.clearCount(rec.clearCount)
         : t.notCleared;
@@ -794,16 +783,12 @@ function showTitleScreen(): void {
   titleOverlayEl.classList.remove('hidden');
   if (pendingDailyUnlockNotice) {
     pendingDailyUnlockNotice = false;
-    const isJa = lang === 'ja';
+    const t = getStrings(lang);
     dailyUnlockKickerEl.textContent = 'CONGRATULATIONS!';
-    dailyUnlockHeadingEl.textContent = isJa
-      ? '🎉 デイリーが解放されました！'
-      : '🎉 Daily Challenge Unlocked!';
-    dailyUnlockDescEl.textContent = isJa
-      ? `全${STAGES.length}ステージクリアおめでとうございます！毎日新しい応用パズルに挑戦できます。`
-      : `Congrats on clearing all ${STAGES.length} stages! Try a brand-new challenge every day.`;
-    btnDailyUnlockPlay.textContent = isJa ? '📅 本日のデイリーを遊ぶ' : "📅 Play Today's Daily";
-    btnDailyUnlockClose.textContent = isJa ? 'とじる' : 'Close';
+    dailyUnlockHeadingEl.textContent = t.dailyUnlockHeading;
+    dailyUnlockDescEl.textContent = t.dailyUnlockDesc(STAGES.length);
+    btnDailyUnlockPlay.textContent = t.dailyUnlockPlayBtn;
+    btnDailyUnlockClose.textContent = t.dailyUnlockCloseBtn;
     btnDailyUnlockPlay.disabled = dailyEntries.length === 0;
     dailyUnlockOverlayEl.classList.remove('hidden');
   }
@@ -1205,28 +1190,22 @@ btnStatsClose.addEventListener('click', () => {
 
 function openConfirmModal(mode: 'data' | 'board' | 'home'): void {
   confirmModalMode = mode;
-  const isJa = lang === 'ja';
+  const t = getStrings(lang);
   if (mode === 'data') {
-    confirmResetHeadingEl.textContent = isJa ? 'データをリセット？' : 'Reset All Data?';
-    confirmResetDescEl.textContent = isJa
-      ? 'これまでのクリア記録・ベストタイム・スタッツ・アチーブメントがすべて消去されます。'
-      : 'All cleared stages, best times, stats, and achievements will be permanently erased.';
-    btnConfirmResetYes.textContent = isJa ? '消去する' : 'Reset';
-    btnConfirmResetNo.textContent = isJa ? 'やめる' : 'Cancel';
+    confirmResetHeadingEl.textContent = t.confirmResetDataHeading;
+    confirmResetDescEl.textContent = t.confirmResetDataDesc;
+    btnConfirmResetYes.textContent = t.confirmResetDataYes;
+    btnConfirmResetNo.textContent = t.confirmCancel;
   } else if (mode === 'home') {
-    confirmResetHeadingEl.textContent = isJa ? 'タイトルに戻る？' : 'Return to Title?';
-    confirmResetDescEl.textContent = isJa
-      ? '現在のプレイ状態は保存されません。'
-      : 'Your current progress on this board will be lost.';
-    btnConfirmResetYes.textContent = isJa ? 'タイトルに戻る' : 'Return to Title';
-    btnConfirmResetNo.textContent = isJa ? 'ステージを続ける' : 'Keep Playing';
+    confirmResetHeadingEl.textContent = t.confirmHomeHeading;
+    confirmResetDescEl.textContent = t.confirmHomeDesc;
+    btnConfirmResetYes.textContent = t.confirmHomeYes;
+    btnConfirmResetNo.textContent = t.confirmKeepPlaying;
   } else {
-    confirmResetHeadingEl.textContent = isJa ? '盤面をリセット？' : 'Reset Board?';
-    confirmResetDescEl.textContent = isJa
-      ? 'プラグとアダプターを初期位置に戻します。'
-      : 'Return all plugs and adapters to their starting positions.';
-    btnConfirmResetYes.textContent = isJa ? 'リセット' : 'Reset';
-    btnConfirmResetNo.textContent = isJa ? 'ステージを続ける' : 'Keep Playing';
+    confirmResetHeadingEl.textContent = t.confirmResetBoardHeading;
+    confirmResetDescEl.textContent = t.confirmResetBoardDesc;
+    btnConfirmResetYes.textContent = t.confirmResetBoardYes;
+    btnConfirmResetNo.textContent = t.confirmKeepPlaying;
   }
   confirmResetOverlayEl.classList.remove('hidden');
 }
