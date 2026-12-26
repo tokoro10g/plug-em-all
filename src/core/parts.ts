@@ -172,24 +172,37 @@ export function createGrounded3PinPlug(
 }
 
 /** Tall smooth USB-A cable connector (white or matte-black). */
+export type UsbACableVariant = 'white' | 'black' | 'red' | 'silver-braid';
+
 export function createUsbACable(
-  opts: PartPlacementOptions & { name?: string; shortName?: string; variant?: 'white' | 'black' }
+  opts: PartPlacementOptions & { name?: string; shortName?: string; variant?: UsbACableVariant }
 ): DeviceDefinition {
-  const isWhite = (opts.variant ?? 'white') === 'white';
+  const v = opts.variant ?? 'white';
+  const isWhite = v === 'white';
+  const style =
+    v === 'white'
+      ? { name: '白USBケーブル', icon: '📱', color: '#f8fafc', accent: '#e2e8f0', cable: '#e5e7eb', cableStyle: 'smooth' as const }
+      : v === 'black'
+        ? { name: '黒USBケーブル', icon: '🎧', color: '#272a30', accent: '#3f444e', cable: '#1c1f24', cableStyle: 'smooth' as const }
+        : v === 'red'
+          ? { name: '赤USBケーブル', icon: '🔴', color: '#c81e2f', accent: '#f87171', cable: '#b91c2b', cableStyle: 'smooth' as const }
+          : { name: '銀編みUSBケーブル', icon: '🧶', color: '#7d8590', accent: '#cbd5e1', cable: '#949ca6', cableStyle: 'braided' as const };
   return {
     id: opts.id,
-    name: opts.name ?? (isWhite ? '白USBケーブル' : '黒USBケーブル'),
+    name: opts.name ?? style.name,
     shortName: opts.shortName ?? 'USB',
-    icon: isWhite ? '📱' : '🎧',
-    color: opts.color ?? (isWhite ? '#f8fafc' : '#272a30'),
-    accentColor: opts.accentColor ?? (isWhite ? '#e2e8f0' : '#3f444e'),
+    icon: style.icon,
+    color: opts.color ?? style.color,
+    accentColor: opts.accentColor ?? style.accent,
+    cableColor: style.cable,
+    cableStyle: style.cableStyle,
     defaultMode: 'usb-a',
     homePosition: opts.homePosition,
     variants: {
       'usb-a': {
         mode: 'usb-a',
         pinType: 'usb-a',
-        label: isWhite ? '白USB-Aケーブル' : '黒USB-Aケーブル',
+        label: `${style.name.replace('ケーブル', '-Aケーブル')}`,
         allowedRotations: [0, 1, 2, 3],
         initialRotation: opts.initialRotation ?? 0,
         boxes: isWhite
@@ -470,19 +483,31 @@ export function createCorner3WayTap(opts: {
 }
 
 /** Slim reversible USB-C cable connector (no wrong-side flip!). */
+export type UsbCCableVariant = 'teal' | 'silver' | 'dark' | 'red' | 'silver-braid';
+
 export function createUsbCCable(
-  opts: PartPlacementOptions & { name?: string; shortName?: string; variant?: 'teal' | 'silver' | 'dark' }
+  opts: PartPlacementOptions & { name?: string; shortName?: string; variant?: UsbCCableVariant }
 ): DeviceDefinition {
   const v = opts.variant ?? 'teal';
-  const color = opts.color ?? (v === 'teal' ? '#0f766e' : v === 'silver' ? '#e2e8f0' : '#334155');
-  const cableColor = v === 'teal' ? '#115e59' : v === 'silver' ? '#94a3b8' : '#1e293b';
+  const style =
+    v === 'teal'
+      ? { color: '#0f766e', accent: '#14b8a6', cable: '#115e59', cableStyle: 'smooth' as const }
+      : v === 'silver'
+        ? { color: '#e2e8f0', accent: '#94a3b8', cable: '#cbd5e1', cableStyle: 'smooth' as const }
+        : v === 'dark'
+          ? { color: '#334155', accent: '#64748b', cable: '#1e293b', cableStyle: 'smooth' as const }
+          : v === 'red'
+            ? { color: '#c81e2f', accent: '#f87171', cable: '#b91c2b', cableStyle: 'smooth' as const }
+            : { color: '#7d8590', accent: '#cbd5e1', cable: '#949ca6', cableStyle: 'braided' as const };
   return {
     id: opts.id,
     name: opts.name ?? 'USB-Cケーブル',
     shortName: opts.shortName ?? 'USB-C',
     icon: '⚡',
-    color,
-    accentColor: opts.accentColor ?? '#14b8a6',
+    color: opts.color ?? style.color,
+    accentColor: opts.accentColor ?? style.accent,
+    cableColor: style.cable,
+    cableStyle: style.cableStyle,
     defaultMode: 'usb-c',
     homePosition: opts.homePosition,
     variants: {
@@ -494,7 +519,7 @@ export function createUsbCCable(
         initialRotation: opts.initialRotation ?? 0,
         boxes: [
           { cx: 0, cy: 0.28, cz: 0, w: 0.16, h: 0.56, d: 0.28, part: 'body' },
-          { cx: 0, cy: 0.68, cz: 0, w: 0.1, h: 0.24, d: 0.12, part: 'cable', color: cableColor },
+          { cx: 0, cy: 0.68, cz: 0, w: 0.1, h: 0.24, d: 0.12, part: 'cable', color: style.cable },
         ],
         cableExit: {
           x: 0,
