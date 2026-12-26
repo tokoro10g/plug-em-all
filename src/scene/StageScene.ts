@@ -1,5 +1,16 @@
 import * as THREE from 'three';
+import {
+  computeFitZoomFactor,
+  computeScreenSnapRadius,
+  computeShowcaseDistance,
+  normalizeAngleNear,
+} from './cameraMath';
 import { getClearShowcasePreset, getIntroCameraPreset } from './cameraPresets';
+import {
+  selectNearestDropTarget,
+  type AdapterPortCandidate,
+  type SocketCandidate,
+} from './dropTargetFinder';
 import {
   composeWorldQuat,
   getAdapterRestingQuat,
@@ -251,9 +262,7 @@ export class StageScene {
   }
 
   private normalizeAngleNear(angle: number, reference: number): number {
-    const twoPi = Math.PI * 2;
-    const delta = ((((angle - reference) % twoPi) + twoPi + Math.PI) % twoPi) - Math.PI;
-    return reference + delta;
+    return normalizeAngleNear(angle, reference);
   }
 
   public resetCamera(): void {
@@ -382,11 +391,12 @@ export class StageScene {
     const showcasePolar = preset.polar;
     const showcaseTarget = new THREE.Vector3(preset.target.x, preset.target.y, preset.target.z);
 
-    const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const aspect = Math.max(this.camera.aspect, 0.4);
-    const fitByWidth = preset.fitW / (tanHalfFov * aspect);
-    const fitByHeight = preset.fitH / tanHalfFov;
-    const showcaseDistance = THREE.MathUtils.clamp(Math.max(fitByWidth, fitByHeight), 8.2, 18.0);
+    const showcaseDistance = computeShowcaseDistance(
+      preset.fitW,
+      preset.fitH,
+      this.camera.fov,
+      this.camera.aspect
+    );
 
     const fromAzimuth = this.normalizeAngleNear(this.currentAzimuth, showcaseAzimuth);
     this.currentAzimuth = fromAzimuth;
@@ -412,11 +422,7 @@ export class StageScene {
 
   /** Compute zoom factor (ratio of live baseDistance) that fits a bounding sphere inside both vertical and horizontal FOV. */
   public computeFitZoomFactor(radius: number): number {
-    const halfV = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    const halfH = Math.atan(Math.tan(halfV) * Math.max(0.25, this.camera.aspect));
-    const limitingSin = Math.sin(Math.min(halfV, halfH));
-    const fitDistance = (radius / Math.max(0.1, limitingSin)) * 0.94;
-    return Math.max(1.0, fitDistance / Math.max(1, this.baseDistance));
+    return computeFitZoomFactor(radius, this.camera.fov, this.camera.aspect, this.baseDistance);
   }
 
   /** Allow wider zoom-out and farther fog/clipping for local dev sandbox previews. */
@@ -1101,9 +1107,7 @@ export class StageScene {
 
     const useScreen = typeof clientX === 'number' && typeof clientY === 'number';
     const rect = useScreen ? this.renderer.domElement.getBoundingClientRect() : null;
-    const screenSnapRadius = rect
-      ? THREE.MathUtils.clamp(Math.min(rect.width, rect.height) * 0.14, 68, 115)
-      : 0;
+    const screenSnapRadius = rect ? computeScreenSnapRadius(rect.width, rect.height) : 0;
 
     const projectDist = (wx: number, wy: number, wz: number): number => {
       if (!useScreen || !rect) return Infinity;
@@ -1114,31 +1118,22 @@ export class StageScene {
       return Math.hypot(clientX! - sx, clientY! - sy);
     };
 
-    let bestSocketId: string | null = null;
-    let bestSocketDist = useScreen ? screenSnapRadius : SNAP_RADIUS;
-
+    const sockets: SocketCandidate[] = [];
     for (const socket of this.latestSnapshot.stage.strip.sockets) {
       if (socket.type !== expectedType) continue;
       const occ = this.game.getSocketOccupant(socket.id);
       if (occ && !(occ.kind === kind && occ.id === id)) continue;
 
       const n = socket.normal ?? { x: 0, y: 1, z: 0 };
-      const snapX = socket.x + n.x * 0.28;
-      const snapY = socket.y + n.y * 0.28;
-      const snapZ = socket.z + n.z * 0.28;
-      const dist = useScreen
-        ? projectDist(snapX, snapY, snapZ)
-        : Math.hypot(worldPos.x - snapX, worldPos.z - snapZ);
-      if (dist < bestSocketDist) {
-        bestSocketDist = dist;
-        bestSocketId = socket.id;
-      }
+      sockets.push({
+        id: socket.id,
+        x: socket.x + n.x * 0.28,
+        y: socket.y + n.y * 0.28,
+        z: socket.z + n.z * 0.28,
+      });
     }
 
-    let bestAdapterId: string | null = null;
-    let bestPortId: string | null = null;
-    let bestAdapterDist = useScreen ? screenSnapRadius : ADAPTER_PORT_SNAP_RADIUS;
-
+    const adapterPorts: AdapterPortCandidate[] = [];
     for (const ad of this.latestSnapshot.stage.adapters) {
       if (kind === 'adapter' && this.game.isDescendantAdapter(ad.id, id)) continue;
 
@@ -1149,24 +1144,30 @@ export class StageScene {
 
         const portPose = this.getAdapterPortWorldPose(ad.id, port.id);
         if (!portPose) continue;
-        // Skip hidden ports pointing straight down into the desk surface to prevent accidental buried snaps
-        const deskY = this.latestSnapshot.stage.strip.deskY ?? -this.latestSnapshot.stage.strip.height;
-        if (portPose.pos.y < deskY + 0.08 && portPose.outwardNormal.y < -0.5) continue;
-        const dist = useScreen
-          ? projectDist(portPose.pos.x, portPose.pos.y, portPose.pos.z)
-          : Math.hypot(worldPos.x - portPose.pos.x, worldPos.z - portPose.pos.z);
-        if (dist < bestAdapterDist) {
-          bestAdapterDist = dist;
-          bestAdapterId = ad.id;
-          bestPortId = port.id;
-        }
+        adapterPorts.push({
+          adapterId: ad.id,
+          portId: port.id,
+          x: portPose.pos.x,
+          y: portPose.pos.y,
+          z: portPose.pos.z,
+          normalY: portPose.outwardNormal.y,
+        });
       }
     }
 
-    if (bestAdapterId && bestPortId && (!bestSocketId || bestAdapterDist < bestSocketDist)) {
-      return { socketId: null, adapterId: bestAdapterId, portId: bestPortId };
-    }
-    return { socketId: bestSocketId, adapterId: null, portId: null };
+    const deskY = this.latestSnapshot.stage.strip.deskY ?? -this.latestSnapshot.stage.strip.height;
+    return selectNearestDropTarget({
+      worldX: worldPos.x,
+      worldZ: worldPos.z,
+      deskY,
+      useScreen,
+      screenSnapRadius,
+      xzSocketSnapRadius: SNAP_RADIUS,
+      xzAdapterSnapRadius: ADAPTER_PORT_SNAP_RADIUS,
+      projectDist,
+      sockets,
+      adapterPorts,
+    });
   }
 
   private showGhost(
