@@ -26,6 +26,7 @@ import type {
 } from './types';
 
 import type { DailyArchetype } from './dailyClient';
+import { getGeneratorProfile } from './generatorProfiles';
 import { getStrings } from './i18n';
 import {
   createRng,
@@ -578,7 +579,7 @@ export function generateDailyStage(
   const cached = dailyCache.get(cacheKey);
   if (cached) return cached;
 
-  const rng = createRng(`plug-em-all-v3:${dateKey}`);
+  const rng = createRng(`${getGeneratorProfile('v1').rngPrefix}:${dateKey}`);
   const initialArch = forcedArch ?? pick(rng, ARCHETYPE_LIST);
   let fallback: GeneratedDailyResult | null = null;
 
@@ -651,7 +652,7 @@ export function generateRandomStageFast(
   const cached = dailyCache.get(cacheKey);
   if (cached) return cached;
 
-  const rng = createRng(`plug-em-all-fast-v2:${seedKey}`);
+  const rng = createRng(`${getGeneratorProfile('v2').rngPrefix}:${seedKey}`);
   const initialArch = forcedArch ?? pick(rng, ARCHETYPE_LIST);
 
   for (let tries = 1; tries <= 12; tries++) {

@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import {
+  GENERATOR_PROFILES,
+  getGeneratorProfile,
+  isGeneratorVersion,
+  LATEST_GENERATOR_VERSION,
+} from './generatorProfiles';
+
+describe('generatorProfiles', () => {
+  it('recognizes registered generator versions and rejects unknown ones', () => {
+    expect(isGeneratorVersion('v1')).toBe(true);
+    expect(isGeneratorVersion('v2')).toBe(true);
+    expect(isGeneratorVersion('v0')).toBe(false);
+    expect(isGeneratorVersion('v99')).toBe(false);
+    expect(isGeneratorVersion('toString')).toBe(false);
+  });
+
+  it('keeps historical v1/v2 RNG prefixes frozen and unique', () => {
+    expect(getGeneratorProfile('v1').rngPrefix).toBe('plug-em-all-v3');
+    expect(getGeneratorProfile('v1').useFastPath).toBe(false);
+    expect(getGeneratorProfile('v2').rngPrefix).toBe('plug-em-all-fast-v2');
+    expect(getGeneratorProfile('v2').useFastPath).toBe(true);
+
+    const prefixes = Object.values(GENERATOR_PROFILES).map((p) => p.rngPrefix);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+    expect(isGeneratorVersion(LATEST_GENERATOR_VERSION)).toBe(true);
+  });
+});
