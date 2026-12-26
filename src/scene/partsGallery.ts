@@ -41,7 +41,7 @@ function packRowEvenly<T extends { homePosition: { x: number; y: number; z: numb
 ): void {
   if (items.length === 0) return;
   const spans = items.map(getSpan);
-  const widths = spans.map((s) => Math.max(0.36, s.maxX - s.minX));
+  const widths = spans.map((s) => s.maxX - s.minX);
   const totalWidth = widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, items.length - 1);
 
   let cursorX = -totalWidth / 2;
