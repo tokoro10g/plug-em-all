@@ -530,8 +530,6 @@ function buildCandidate(
       titleEn: getStrings('en').dailyStageTitle(dateKey),
       introLineJa: `📅 ${dateKey}`,
       introLineEn: `📅 ${dateKey}`,
-      subtitle: '',
-      hint: '',
       parMoves,
       rankThresholds,
       strip: {

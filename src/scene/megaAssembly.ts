@@ -478,8 +478,6 @@ export function generateMegaOpeningSetup(
     id: `mega-sandbox-${Date.now()}`,
     number: 0,
     title: `MEGA TAKO-ASHI (${adapters.length + devices.length} parts)`,
-    subtitle: 'Local Dev Sandbox',
-    hint: '',
     parMoves: 1,
     strip,
     adapters,

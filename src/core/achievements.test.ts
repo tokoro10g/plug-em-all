@@ -9,8 +9,6 @@ function makeTwoFaceColorTestStage(): StageDefinition {
     id: 'color-test',
     number: 99,
     title: 'Color Test',
-    subtitle: '',
-    hint: '',
     parMoves: 4,
     rankThresholds: { S: 5000, A: 10000, B: 20000 },
     strip: {
