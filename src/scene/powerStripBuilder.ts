@@ -302,20 +302,6 @@ export function buildPowerStripVisual(
         );
         tongue.position.set(-portW * 0.24, 0.019, 0);
         sockGroup.add(tongue);
-
-        const terminalMat = new THREE.MeshStandardMaterial({
-          color: 0xd4dbe4,
-          roughness: 0.38,
-          metalness: 0.38,
-        });
-        for (const zOff of [-portD * 0.28, portD * 0.28]) {
-          const terminal = new THREE.Mesh(
-            new THREE.BoxGeometry(portW * 0.28, 0.006, portD * 0.18),
-            terminalMat
-          );
-          terminal.position.set(-portW * 0.24, 0.039, zOff);
-          sockGroup.add(terminal);
-        }
       }
 
       const hitMesh = new THREE.Mesh(
