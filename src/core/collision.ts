@@ -158,7 +158,7 @@ export function getStripEnvironmentObstacles(strip: PowerStripDefinition): Obsta
   return [
     {
       id: STRIP_BODY_OBSTACLE_ID,
-      label: '電源タップ本体',
+      label: 'Power strip body',
       box: {
         minX: strip.centerX - strip.width / 2,
         maxX: strip.centerX + strip.width / 2,
@@ -171,7 +171,7 @@ export function getStripEnvironmentObstacles(strip: PowerStripDefinition): Obsta
     {
       // Strain-relief collar at -X end (matches powerStripBuilder.ts)
       id: STRIP_CORD_OBSTACLE_ID,
-      label: '電源コード',
+      label: 'Power cord',
       box: {
         minX: endX - 0.26,
         maxX: endX + 0.02,
@@ -184,7 +184,7 @@ export function getStripEnvironmentObstacles(strip: PowerStripDefinition): Obsta
     {
       // Solid supply cord shaft exiting -X end (matches powerStripBuilder.ts)
       id: STRIP_CORD_OBSTACLE_ID,
-      label: '電源コード',
+      label: 'Power cord',
       box: {
         minX: cordExitX - 1.0,
         maxX: cordExitX,
@@ -196,7 +196,7 @@ export function getStripEnvironmentObstacles(strip: PowerStripDefinition): Obsta
     },
     {
       id: DESK_SURFACE_OBSTACLE_ID,
-      label: '机の天板',
+      label: 'Desk surface',
       box: {
         minX: -50,
         maxX: 50,

@@ -1,6 +1,7 @@
 import {
   boxListsIntersect,
   boxesIntersect,
+  DESK_SURFACE_OBSTACLE_ID,
   getActiveVariant,
   getAdapterPortExpectedOrientation,
   getAdapterWorldBoxes,
@@ -8,6 +9,8 @@ import {
   getPlacedDeviceBoxes,
   getPlugWorldBoxes,
   getSocketSeatedAnchor,
+  STRIP_BODY_OBSTACLE_ID,
+  STRIP_CORD_OBSTACLE_ID,
 } from './collision';
 import { buildSocketBaseOrientation, type Orientation3D } from './orientation';
 import type {
@@ -292,7 +295,18 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
     const ev = getEval(ent);
     for (const obs of allObstacles) {
       if (ent.boxes.some((b) => boxesIntersect(b, obs.box))) {
-        recordConflict(ev, obs.id, 'obstacle_collision', `${obs.label}に干渉しています`, obs.id);
+        const isKnownEnvObstacle =
+          obs.id === DESK_SURFACE_OBSTACLE_ID ||
+          obs.id === STRIP_BODY_OBSTACLE_ID ||
+          obs.id === STRIP_CORD_OBSTACLE_ID ||
+          obs.id.includes('switch');
+        recordConflict(
+          ev,
+          obs.id,
+          'obstacle_collision',
+          isKnownEnvObstacle ? undefined : obs.label,
+          obs.id
+        );
       }
     }
   }

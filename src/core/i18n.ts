@@ -535,7 +535,10 @@ export function localizeIssue(
       if (obstacleId?.includes('switch')) {
         return isJa ? 'スイッチに干渉しています' : 'Colliding with the power switch!';
       }
-      return fallbackReason && isJa ? fallbackReason : isJa ? '障害物に干渉しています' : 'Colliding with an obstacle!';
+      if (fallbackReason && isJa) {
+        return fallbackReason.includes('干渉') ? fallbackReason : `${fallbackReason}に干渉しています`;
+      }
+      return isJa ? '障害物に干渉しています' : 'Colliding with an obstacle!';
     case 'entity_overlap':
       return isJa
         ? '隣のプラグ・ケーブルと物理的に干渉しています'
