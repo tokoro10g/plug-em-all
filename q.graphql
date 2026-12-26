@@ -1,1 +1,0 @@
-query{repository(owner:"tokoro10g",name:"plug-em-all"){pullRequest(number:50){reviewThreads(first:50){nodes{id isResolved path line comments(first:5){nodes{body}}}}}}}
