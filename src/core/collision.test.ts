@@ -221,4 +221,19 @@ describe('collision helpers & grounded 3-pin blade slot offsets', () => {
     expect(flipped.minX).toBeCloseTo(-composite.maxX, 5);
     expect(flipped.maxX).toBeCloseTo(-composite.minX, 5);
   });
+
+  it('includes collidable bent cables in getRestingGroundOffset so rotated L-plugs stay above the desk', () => {
+    const lUsbBoxes = [
+      { cx: 0, cy: 0.36, cz: 0, w: 0.22, h: 0.72, d: 0.38, part: 'body' as const },
+      { cx: 0, cy: 0.88, cz: 0, w: 0.12, h: 0.32, d: 0.12, part: 'cable' as const, collidable: true },
+      { cx: 0, cy: 1.04, cz: 0.34, w: 0.12, h: 0.12, d: 0.68, part: 'cable' as const, collidable: true },
+    ];
+    // At rotation 0 (+Z points up when resting sideways), the body face defines the floor offset.
+    const upright = getRestingGroundOffset(lUsbBoxes, ORIENTATION_IDENTITY);
+    expect(upright).toBeCloseTo(0.19, 5);
+    // At rotation 2 (180° around Y), the bent cable points toward -Z (down into the desk),
+    // so getRestingGroundOffset must lift the plug by the cable's full extent (0.68).
+    const inverted = getRestingGroundOffset(lUsbBoxes, orientationFromYStep(2));
+    expect(inverted).toBeCloseTo(0.68, 5);
+  });
 });

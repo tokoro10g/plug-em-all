@@ -94,7 +94,7 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
   outlineGroup.visible = false;
   root.add(outlineGroup);
 
-  const outlineEntries: { mesh: THREE.Mesh }[] = [];
+  const outlineEntries: { mesh: THREE.Mesh; fixedScale?: boolean }[] = [];
   let maxHalfDepth = 0.2;
 
   for (const box of variant.boxes) {
@@ -297,10 +297,11 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
     tube.userData = ownerData;
     root.add(tube);
 
-    const outTube = new THREE.Mesh(tubeGeo.clone(), outlineMaterial);
+    const outTubeGeo = new THREE.TubeGeometry(curve, 24, visRadius + 0.018, 12, false);
+    const outTube = new THREE.Mesh(outTubeGeo, outlineMaterial);
     outTube.userData = { isOutline: true };
     outlineGroup.add(outTube);
-    outlineEntries.push({ mesh: outTube });
+    outlineEntries.push({ mesh: outTube, fixedScale: true });
 
     // Tangent-aligned strain-relief ribs exiting the plug cap
     const ribMat = new THREE.MeshStandardMaterial({
@@ -411,14 +412,18 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
     outlineGroup.visible = true;
     if (highlightMode === 'hover') {
       outlineMaterial.color.setHex(light ? 0x0284c7 : 0x7dd3fc);
-      for (const o of outlineEntries) o.mesh.scale.setScalar(OUTLINE_SCALE_HOVER);
+      for (const o of outlineEntries) {
+        if (!o.fixedScale) o.mesh.scale.setScalar(OUTLINE_SCALE_HOVER);
+      }
       for (const m of bodyMaterials) {
         m.emissive.setHex(light ? 0x0284c7 : 0x0ea5e9);
         m.emissiveIntensity = light ? 0.24 : 0.08;
       }
     } else if (highlightMode === 'selected') {
       outlineMaterial.color.setHex(light ? 0x0369a1 : 0x38bdf8);
-      for (const o of outlineEntries) o.mesh.scale.setScalar(OUTLINE_SCALE_SELECTED);
+      for (const o of outlineEntries) {
+        if (!o.fixedScale) o.mesh.scale.setScalar(OUTLINE_SCALE_SELECTED);
+      }
       for (const m of bodyMaterials) {
         m.emissive.setHex(light ? 0x0284c7 : 0x0ea5e9);
         m.emissiveIntensity = light ? 0.34 : 0.14;
@@ -427,7 +432,9 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
       outlineMaterial.color.setHex(0xef4444);
       const pulse = 0.5 + 0.5 * Math.sin(pulsePhase * 10);
       const scale = OUTLINE_SCALE_CONFLICT + pulse * 0.03;
-      for (const o of outlineEntries) o.mesh.scale.setScalar(scale);
+      for (const o of outlineEntries) {
+        if (!o.fixedScale) o.mesh.scale.setScalar(scale);
+      }
       for (const m of bodyMaterials) {
         m.emissive.setHex(0xdc2626);
         m.emissiveIntensity = 0.22 + pulse * 0.26;
@@ -595,7 +602,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
   outlineGroup.visible = false;
   root.add(outlineGroup);
 
-  const outlineEntries: { mesh: THREE.Mesh }[] = [];
+  const outlineEntries: { mesh: THREE.Mesh; fixedScale?: boolean }[] = [];
   let maxHalfDepth = 0.4;
 
   const isExtensionCord =
@@ -743,11 +750,11 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       tube.userData = ownerData;
       root.add(tube);
 
-      const outTube = new THREE.Mesh(tubeGeo.clone(), outlineMaterial);
-      outTube.scale.setScalar(1.0);
+      const outTubeGeo = new THREE.TubeGeometry(curve, 24, radius + 0.018, 10, false);
+      const outTube = new THREE.Mesh(outTubeGeo, outlineMaterial);
       outTube.userData = { isOutline: true };
       outlineGroup.add(outTube);
-      outlineEntries.push({ mesh: outTube });
+      outlineEntries.push({ mesh: outTube, fixedScale: true });
       return curve;
     };
 
@@ -995,14 +1002,18 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     outlineGroup.visible = true;
     if (highlightMode === 'hover') {
       outlineMaterial.color.setHex(light ? 0x0284c7 : 0x7dd3fc);
-      for (const o of outlineEntries) o.mesh.scale.setScalar(OUTLINE_SCALE_HOVER);
+      for (const o of outlineEntries) {
+        if (!o.fixedScale) o.mesh.scale.setScalar(OUTLINE_SCALE_HOVER);
+      }
       for (const m of bodyMaterials) {
         m.emissive.setHex(light ? 0x0284c7 : 0x0ea5e9);
         m.emissiveIntensity = light ? 0.24 : 0.08;
       }
     } else if (highlightMode === 'selected') {
       outlineMaterial.color.setHex(light ? 0x0369a1 : 0x38bdf8);
-      for (const o of outlineEntries) o.mesh.scale.setScalar(OUTLINE_SCALE_SELECTED);
+      for (const o of outlineEntries) {
+        if (!o.fixedScale) o.mesh.scale.setScalar(OUTLINE_SCALE_SELECTED);
+      }
       for (const m of bodyMaterials) {
         m.emissive.setHex(light ? 0x0284c7 : 0x0ea5e9);
         m.emissiveIntensity = light ? 0.34 : 0.14;
@@ -1011,7 +1022,9 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       outlineMaterial.color.setHex(0xef4444);
       const pulse = 0.5 + 0.5 * Math.sin(pulsePhase * 10);
       const scale = OUTLINE_SCALE_CONFLICT + pulse * 0.03;
-      for (const o of outlineEntries) o.mesh.scale.setScalar(scale);
+      for (const o of outlineEntries) {
+        if (!o.fixedScale) o.mesh.scale.setScalar(scale);
+      }
       for (const m of bodyMaterials) {
         m.emissive.setHex(0xdc2626);
         m.emissiveIntensity = 0.22 + pulse * 0.26;

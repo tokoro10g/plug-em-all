@@ -407,8 +407,7 @@ export function getRestingGroundOffset(
   orientation: Orientation3D,
   downAxis: 'z' | 'x' = 'z'
 ): number {
-  const bodyBoxes = boxes.filter((b) => b.part === 'body');
-  const source = bodyBoxes.length > 0 ? bodyBoxes : boxes;
+  const source = boxes.filter((b) => b.collidable !== false);
   if (source.length === 0) return 0;
   let minCoord = Infinity;
   for (const box of source) {
