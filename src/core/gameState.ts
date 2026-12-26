@@ -1,4 +1,9 @@
 import {
+  evaluateBoardState,
+  type AdapterEvaluation,
+  type ExtendedBoardEvaluation,
+} from './boardEvaluator';
+import {
   boxListsIntersect,
   boxesIntersect,
   getActiveVariant,
@@ -7,7 +12,6 @@ import {
   getAdapterPortWorldNormal,
   getAdapterWorldBoxes,
   getAllStripObstacles,
-  getPlacedDeviceBoxes,
   getPlugWorldBoxes,
   getSocketSeatedAnchor,
 } from './collision';
@@ -29,11 +33,9 @@ import type {
   AdapterDefinition,
   AdapterPlacementState,
   AdapterPortDefinition,
-  BoardEvaluation,
   Box3D,
   ClearRank,
   DeviceDefinition,
-  DeviceEvaluation,
   DevicePlacementState,
   IssueCode,
   PinType,
@@ -42,18 +44,7 @@ import type {
   Vec3,
 } from './types';
 
-export interface AdapterEvaluation {
-  adapterId: string;
-  status: 'unplugged' | 'valid' | 'conflict' | 'wrong_orientation';
-  collidingWith: string[];
-  issueCode?: IssueCode;
-  obstacleId?: string;
-  reason?: string;
-}
-
-export interface ExtendedBoardEvaluation extends BoardEvaluation {
-  adapters: Record<string, AdapterEvaluation>;
-}
+export type { AdapterEvaluation, ExtendedBoardEvaluation };
 
 export interface GameSnapshot {
   stage: StageDefinition;
@@ -1215,308 +1206,21 @@ export class GameStateManager {
   }
 
   public evaluateBoard(): ExtendedBoardEvaluation {
-    const devicesEval: Record<string, DeviceEvaluation> = {};
-    const adaptersEval: Record<string, AdapterEvaluation> = {};
-    const boxesByEntity = new Map<string, { kind: 'device' | 'adapter'; id: string; boxes: Box3D[] }>();
-
-    // Pass 1: Evaluate all reusable AC adapters (direct on strip OR daisy-chained inside another adapter)
-    for (const ad of this.stage.adapters) {
-      const adState = this.adapters[ad.id];
-      if (!adState || (!adState.socketId && !adState.hostAdapterId)) {
-        adaptersEval[ad.id] = { adapterId: ad.id, status: 'unplugged', collidingWith: [] };
-        continue;
-      }
-
-      if (adState.socketId) {
-        const sock = this.getSocket(adState.socketId);
-        if (!sock || sock.type !== 'ac') {
-          adaptersEval[ad.id] = {
-            adapterId: ad.id,
-            status: 'conflict',
-            collidingWith: [],
-            issueCode: 'wrong_port',
-            reason: 'ACコンセントに挿してください',
-          };
-          continue;
-        }
-        const boxes = getAdapterWorldBoxes(ad, getSocketSeatedAnchor(sock, ad.pinType), adState.orientation);
-        boxesByEntity.set(`adapter:${ad.id}`, { kind: 'adapter', id: ad.id, boxes });
-
-        if (!this.isOrientationAccepted3D(sock, ad.pinType, adState.orientation)) {
-          const expectedBase = buildSocketBaseOrientation(
-            sock.normal ?? { x: 0, y: 1, z: 0 },
-            sock.baseRotation ?? 0
-          );
-          const mismatch = this.getMismatchInfoForBase(
-            expectedBase,
-            ad.pinType,
-            sock.supports3Pin !== false,
-            adState.orientation,
-            '穴'
-          );
-          adaptersEval[ad.id] = {
-            adapterId: ad.id,
-            status: 'wrong_orientation',
-            collidingWith: [],
-            issueCode: mismatch.issueCode,
-            reason: mismatch.reason,
-          };
-        } else {
-          adaptersEval[ad.id] = { adapterId: ad.id, status: 'valid', collidingWith: [] };
-        }
-      } else if (adState.hostAdapterId && adState.hostPortId) {
-        const hostPort = this.getAdapterPort(adState.hostAdapterId, adState.hostPortId);
-        const hostState = this.adapters[adState.hostAdapterId];
-        if (!hostPort || !hostState || hostPort.type !== 'ac') {
-          adaptersEval[ad.id] = {
-            adapterId: ad.id,
-            status: 'conflict',
-            collidingWith: [],
-            issueCode: 'wrong_port',
-            reason: 'AC口に挿してください',
-          };
-          continue;
-        }
-
-        if (!this.isOrientationAcceptedByAdapterPort(hostPort, hostState.orientation, ad.pinType, adState.orientation)) {
-          const expectedBase = getAdapterPortExpectedOrientation(hostPort, hostState.orientation);
-          const mismatch = this.getMismatchInfoForBase(
-            expectedBase,
-            ad.pinType,
-            hostPort.supports3Pin !== false,
-            adState.orientation,
-            'アダプター'
-          );
-          adaptersEval[ad.id] = {
-            adapterId: ad.id,
-            status: 'wrong_orientation',
-            collidingWith: [],
-            issueCode: mismatch.issueCode,
-            reason: mismatch.reason,
-          };
-          continue;
-        }
-
-        const worldPose = this.resolveAdapterWorldPose(ad.id);
-        if (!worldPose.attached || !worldPose.anchor) {
-          adaptersEval[ad.id] = { adapterId: ad.id, status: 'unplugged', collidingWith: [] };
-          continue;
-        }
-
-        const boxes = getAdapterWorldBoxes(ad, worldPose.anchor, worldPose.orientation);
-        boxesByEntity.set(`adapter:${ad.id}`, { kind: 'adapter', id: ad.id, boxes });
-        adaptersEval[ad.id] = { adapterId: ad.id, status: 'valid', collidingWith: [] };
-      }
-    }
-
-    // Pass 2: Evaluate all devices (direct on strip socket OR hosted inside any adapter port)
-    for (const dev of this.stage.devices) {
-      const p = this.placements[dev.id];
-      const variant = getActiveVariant(dev, p.mode);
-
-      if (p.socketId) {
-        const sock = this.getSocket(p.socketId);
-        if (!sock || sock.type !== p.mode) {
-          devicesEval[dev.id] = {
-            deviceId: dev.id,
-            status: 'wrong_port',
-            collidingWith: [],
-            issueCode: 'wrong_port',
-            reason: '端子形状が一致しません',
-          };
-          continue;
-        }
-        const boxes = getPlacedDeviceBoxes(dev, p, sock);
-        boxesByEntity.set(`device:${dev.id}`, { kind: 'device', id: dev.id, boxes });
-
-        if (!this.isOrientationAccepted3D(sock, variant.pinType, p.orientation)) {
-          const expectedBase = buildSocketBaseOrientation(
-            sock.normal ?? { x: 0, y: 1, z: 0 },
-            sock.baseRotation ?? 0
-          );
-          const mismatch = this.getMismatchInfoForBase(
-            expectedBase,
-            variant.pinType,
-            sock.supports3Pin !== false,
-            p.orientation,
-            '穴'
-          );
-          devicesEval[dev.id] = {
-            deviceId: dev.id,
-            status: 'wrong_orientation',
-            collidingWith: [],
-            issueCode: mismatch.issueCode,
-            reason: mismatch.reason,
-          };
-        } else {
-          devicesEval[dev.id] = { deviceId: dev.id, status: 'valid', collidingWith: [] };
-        }
-      } else if (p.hostAdapterId && p.hostPortId) {
-        const port = this.getAdapterPort(p.hostAdapterId, p.hostPortId);
-        const hostState = this.adapters[p.hostAdapterId];
-        if (!port || !hostState) {
-          devicesEval[dev.id] = { deviceId: dev.id, status: 'unplugged', collidingWith: [] };
-          continue;
-        }
-
-        if (!this.isOrientationAcceptedByAdapterPort(port, hostState.orientation, variant.pinType, p.orientation)) {
-          const expectedBase = getAdapterPortExpectedOrientation(port, hostState.orientation);
-          const mismatch = this.getMismatchInfoForBase(
-            expectedBase,
-            variant.pinType,
-            port.supports3Pin !== false,
-            p.orientation,
-            '充電器'
-          );
-          devicesEval[dev.id] = {
-            deviceId: dev.id,
-            status: 'wrong_orientation',
-            collidingWith: [],
-            issueCode: mismatch.issueCode,
-            reason: mismatch.reason,
-          };
-          continue;
-        }
-
-        const worldPose = this.resolveDeviceWorldPose(dev.id);
-        if (!worldPose.attached || !worldPose.anchor) {
-          devicesEval[dev.id] = { deviceId: dev.id, status: 'unplugged', collidingWith: [] };
-          continue;
-        }
-
-        const boxes = getPlugWorldBoxes(variant, worldPose.anchor, worldPose.orientation);
-        boxesByEntity.set(`device:${dev.id}`, { kind: 'device', id: dev.id, boxes });
-
-        devicesEval[dev.id] = { deviceId: dev.id, status: 'valid', collidingWith: [] };
-      } else {
-        devicesEval[dev.id] = { deviceId: dev.id, status: 'unplugged', collidingWith: [] };
-      }
-    }
-
-    // Pass 3: Check all attached entities against explicit obstacles + strip chassis body + desk surface!
-    const allObstacles = getAllStripObstacles(this.stage.strip);
-    for (const ent of boxesByEntity.values()) {
-      for (const obs of allObstacles) {
-        if (ent.boxes.some((b) => boxesIntersect(b, obs.box))) {
-          if (ent.kind === 'device') {
-            const ev = devicesEval[ent.id];
-            ev.collidingWith.push(obs.id);
-            ev.status = 'conflict';
-            ev.issueCode = 'obstacle_collision';
-            ev.obstacleId = obs.id;
-            ev.reason = `${obs.label}に干渉しています`;
-          } else {
-            const ev = adaptersEval[ent.id];
-            ev.collidingWith.push(obs.id);
-            ev.status = 'conflict';
-            ev.issueCode = 'obstacle_collision';
-            ev.obstacleId = obs.id;
-            ev.reason = `${obs.label}に干渉しています`;
-          }
-        }
-      }
-    }
-
-    // Pass 4: Pairwise 3D interference between all attached entities (including cables & siblings!)
-    const entities = Array.from(boxesByEntity.values());
-    for (let i = 0; i < entities.length; i++) {
-      const a = entities[i];
-      for (let j = i + 1; j < entities.length; j++) {
-        const b = entities[j];
-        if (boxListsIntersect(a.boxes, b.boxes)) {
-          if (a.kind === 'device') {
-            devicesEval[a.id].collidingWith.push(b.id);
-            devicesEval[a.id].status = 'conflict';
-            devicesEval[a.id].issueCode = 'entity_overlap';
-            devicesEval[a.id].reason = '隣のプラグ・ケーブルと物理的に干渉しています';
-          } else {
-            adaptersEval[a.id].collidingWith.push(b.id);
-            adaptersEval[a.id].status = 'conflict';
-            adaptersEval[a.id].issueCode = 'entity_overlap';
-            adaptersEval[a.id].reason = '隣のプラグ・ケーブルと物理的に干渉しています';
-          }
-          if (b.kind === 'device') {
-            devicesEval[b.id].collidingWith.push(a.id);
-            devicesEval[b.id].status = 'conflict';
-            devicesEval[b.id].issueCode = 'entity_overlap';
-            devicesEval[b.id].reason = '隣のプラグ・ケーブルと物理的に干渉しています';
-          } else {
-            adaptersEval[b.id].collidingWith.push(a.id);
-            adaptersEval[b.id].status = 'conflict';
-            adaptersEval[b.id].issueCode = 'entity_overlap';
-            adaptersEval[b.id].reason = '隣のプラグ・ケーブルと物理的に干渉しています';
-          }
-        }
-      }
-    }
-
-    // Pass 5: Propagate host adapter failure down arbitrary adapter daisy-chains!
-    let changed = true;
-    let guard = 0;
-    while (changed && guard < this.stage.adapters.length + 2) {
-      changed = false;
-      guard++;
-      for (const ad of this.stage.adapters) {
-        const st = this.adapters[ad.id];
-        if (!st?.hostAdapterId) continue;
-        const parentEval = adaptersEval[st.hostAdapterId];
-        const selfEval = adaptersEval[ad.id];
-        if (
-          parentEval &&
-          selfEval &&
-          selfEval.status === 'valid' &&
-          (parentEval.status === 'conflict' || parentEval.status === 'wrong_orientation')
-        ) {
-          selfEval.status = parentEval.status;
-          selfEval.issueCode = parentEval.issueCode;
-          selfEval.obstacleId = parentEval.obstacleId;
-          selfEval.reason = parentEval.reason;
-          changed = true;
-        }
-      }
-    }
-
-    for (const dev of this.stage.devices) {
-      const p = this.placements[dev.id];
-      if (!p.hostAdapterId) continue;
-      const hostEval = adaptersEval[p.hostAdapterId];
-      if (hostEval && (hostEval.status === 'conflict' || hostEval.status === 'wrong_orientation')) {
-        const devEv = devicesEval[dev.id];
-        if (devEv.status === 'valid') {
-          devEv.status = hostEval.status;
-          devEv.issueCode = hostEval.issueCode;
-          devEv.obstacleId = hostEval.obstacleId;
-          devEv.reason = hostEval.reason;
-        }
-      }
-    }
-
-    let poweredCount = 0;
-    let conflictCount = 0;
-    for (const ev of Object.values(devicesEval)) {
-      if (ev.status === 'valid') poweredCount += 1;
-      if (
-        ev.status === 'conflict' ||
-        ev.status === 'wrong_orientation'
-      ) {
-        conflictCount += 1;
-      }
-    }
-    for (const ev of Object.values(adaptersEval)) {
-      if (ev.status === 'conflict' || ev.status === 'wrong_orientation') {
-        conflictCount += 1;
-      }
-    }
-
-    const totalCount = this.stage.devices.length;
-    return {
-      devices: devicesEval,
-      adapters: adaptersEval,
-      poweredCount,
-      totalCount,
-      conflictCount,
-      isCleared: poweredCount === totalCount && conflictCount === 0,
-    };
+    return evaluateBoardState({
+      stage: this.stage,
+      placements: this.placements,
+      adapters: this.adapters,
+      getSocket: (id) => this.getSocket(id),
+      getAdapterPort: (adapterId, portId) => this.getAdapterPort(adapterId, portId),
+      resolveAdapterWorldPose: (id) => this.resolveAdapterWorldPose(id),
+      resolveDeviceWorldPose: (id) => this.resolveDeviceWorldPose(id),
+      isOrientationAccepted3D: (sock, pinType, orientation) =>
+        this.isOrientationAccepted3D(sock, pinType, orientation),
+      isOrientationAcceptedByAdapterPort: (port, hostOri, pinType, orientation) =>
+        this.isOrientationAcceptedByAdapterPort(port, hostOri, pinType, orientation),
+      getMismatchInfoForBase: (expectedBase, pinType, supports3Pin, actualOri, hostLabel) =>
+        this.getMismatchInfoForBase(expectedBase, pinType, supports3Pin, actualOri, hostLabel),
+    });
   }
 
   /** Compute S / A / B / C clear rank strictly from clear time. */
