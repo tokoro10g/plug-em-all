@@ -20,16 +20,22 @@ import {
 } from '../core/orientation';
 import {
   create2Pto3PAdapter,
+  create3PinExtension,
   createComboUsbCharger,
   createCompactCubeUsbACharger,
   createCorner3WayTap,
   createDualUsbACharger,
   createGrounded3PinPlug,
   createLargeWallWart,
+  createLShapedPlug,
+  createLShapedUsbACable,
+  createLShapedUsbCCable,
   createPlain2PinPlug,
   createRotatedTopTripleTap,
   createShortBentExtension,
+  createSideExitPlug,
   createSidePortUsbACharger,
+  createSingleUsbACharger,
   createSlimDualUsbACharger,
   createUsbACable,
   createUsbCCable,
@@ -300,7 +306,9 @@ export function generateMegaOpeningSetup(
     (id) => createRotatedTopTripleTap({ id, homePosition: { x: -4.5, y: deskY, z: 3.5 }, color: pick(['#f8fafc', '#272a30']) }),
     (id) => createYSplitterExtension({ id, homePosition: { x: -4.5, y: deskY, z: 3.5 }, color: pick(['#f4f4f5', '#272a30']) }),
     (id) => createShortBentExtension({ id, homePosition: { x: -4.5, y: deskY, z: 3.5 }, color: pick(['#f4f4f5', '#272a30']) }),
+    (id) => create3PinExtension({ id, homePosition: { x: -4.5, y: deskY, z: 3.5 }, color: pick(['#27272a', '#f4f4f5']) }),
     (id) => create2Pto3PAdapter({ id, homePosition: { x: -4.5, y: deskY, z: 3.5 }, variant: pick(['white', 'black']) }),
+    (id) => createSingleUsbACharger({ id, homePosition: { x: -4.5, y: deskY, z: 3.5 }, variant: pick(['white', 'black']) }),
     (id) => createDualUsbACharger({ id, homePosition: { x: -4.5, y: deskY, z: 3.5 }, variant: pick(['white', 'black']) }),
     (id) => createSlimDualUsbACharger({ id, homePosition: { x: -4.5, y: deskY, z: 3.5 }, variant: pick(['white', 'black']) }),
     (id) => createComboUsbCharger({ id, homePosition: { x: -4.5, y: deskY, z: 3.5 }, color: pick(['#f8fafc', '#272a30']) }),
@@ -403,6 +411,8 @@ export function generateMegaOpeningSetup(
   // Phase 2: Pack EVERY remaining open port with compatible devices/cables up to targetParts!
   const acDeviceFactories: Array<(id: string) => DeviceDefinition> = [
     (id) => createPlain2PinPlug({ id, name: id, homePosition: { x: 4.5, y: deskY, z: -3.5 }, color: pick(['#1e293b', '#f8fafc', '#64748b']) }),
+    (id) => createSideExitPlug({ id, name: id, homePosition: { x: 4.5, y: deskY, z: -3.5 }, color: pick(['#1e293b', '#f8fafc', '#64748b']) }),
+    (id) => createLShapedPlug({ id, name: id, homePosition: { x: 4.5, y: deskY, z: -3.5 }, color: pick(['#1e293b', '#f8fafc', '#64748b']) }),
     (id) => createLargeWallWart({ id, name: id, homePosition: { x: 4.5, y: deskY, z: -3.5 }, color: pick(['#1e293b', '#f8fafc', '#475569']) }),
     (id) => createGrounded3PinPlug({ id, name: id, homePosition: { x: 4.5, y: deskY, z: -3.5 }, color: pick(['#1e293b', '#475569']) }),
   ];
@@ -413,13 +423,15 @@ export function generateMegaOpeningSetup(
 
     let candidates: Array<(id: string) => DeviceDefinition>;
     if (slot.type === 'usb-a') {
-      candidates = [
+      candidates = shuffle([
         (id) => createUsbACable({ id, name: id, homePosition: { x: 4.5, y: deskY, z: -3.5 }, variant: pick(['white', 'black', 'red', 'silver-braid']) }),
-      ];
+        (id) => createLShapedUsbACable({ id, name: id, homePosition: { x: 4.5, y: deskY, z: -3.5 }, variant: pick(['white', 'black', 'red', 'silver-braid']) }),
+      ]);
     } else if (slot.type === 'usb-c') {
-      candidates = [
+      candidates = shuffle([
         (id) => createUsbCCable({ id, name: id, homePosition: { x: 4.5, y: deskY, z: -3.5 }, variant: pick(['teal', 'silver', 'dark', 'red', 'silver-braid']) }),
-      ];
+        (id) => createLShapedUsbCCable({ id, name: id, homePosition: { x: 4.5, y: deskY, z: -3.5 }, variant: pick(['teal', 'silver', 'dark', 'red', 'silver-braid']) }),
+      ]);
     } else {
       candidates = shuffle(acDeviceFactories);
     }
