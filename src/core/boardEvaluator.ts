@@ -9,6 +9,7 @@ import {
   getPlacedDeviceBoxes,
   getPlugWorldBoxes,
   getSocketSeatedAnchor,
+  isSwitchObstacleId,
   STRIP_BODY_OBSTACLE_ID,
   STRIP_CORD_OBSTACLE_ID,
 } from './collision';
@@ -299,7 +300,7 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
           obs.id === DESK_SURFACE_OBSTACLE_ID ||
           obs.id === STRIP_BODY_OBSTACLE_ID ||
           obs.id === STRIP_CORD_OBSTACLE_ID ||
-          obs.id.includes('switch');
+          isSwitchObstacleId(obs.id);
         recordConflict(
           ev,
           obs.id,

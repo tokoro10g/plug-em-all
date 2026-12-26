@@ -1,5 +1,6 @@
 import {
   DESK_SURFACE_OBSTACLE_ID,
+  isSwitchObstacleId,
   STRIP_BODY_OBSTACLE_ID,
   STRIP_CORD_OBSTACLE_ID,
 } from './collision';
@@ -539,7 +540,7 @@ export function localizeIssue(
       if (obstacleId === STRIP_CORD_OBSTACLE_ID) {
         return isJa ? '電源コードに干渉しています' : 'Colliding with the power cord!';
       }
-      if (obstacleId?.includes('switch')) {
+      if (isSwitchObstacleId(obstacleId)) {
         return isJa ? 'スイッチに干渉しています' : 'Colliding with the power switch!';
       }
       if (fallbackReason && isJa) {

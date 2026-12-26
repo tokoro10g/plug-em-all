@@ -30,6 +30,18 @@ export const STRIP_BODY_OBSTACLE_ID = '__strip-body__';
 export const STRIP_CORD_OBSTACLE_ID = '__strip-cord__';
 export const DESK_SURFACE_OBSTACLE_ID = '__desk-surface__';
 
+/** Built-in switch obstacle IDs generated across stages and daily strips. */
+export const BUILTIN_SWITCH_OBSTACLE_IDS = new Set([
+  'power-switch',
+  'center-switch',
+  'cube-switch',
+]);
+
+/** Return true if the obstacle ID is one of the built-in power strip switches. */
+export function isSwitchObstacleId(obstacleId: string | undefined): boolean {
+  return obstacleId !== undefined && BUILTIN_SWITCH_OBSTACLE_IDS.has(obstacleId);
+}
+
 /** Local Z offset of the two vertical AC blade slots inside grounded 3-pin NEMA 5-15R sockets. */
 export const AC_3PIN_BLADE_SLOT_Z = -0.06;
 
