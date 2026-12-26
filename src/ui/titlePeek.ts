@@ -19,6 +19,10 @@ export interface TitlePeekControllerDeps {
   reapplyTitleFraming: () => void;
   onPlayUiClick: () => void;
   onReroll: () => void;
+  /** Called when peek mode turns on (e.g. to arm a history entry for the Back button). */
+  onPeekEnter?: () => void;
+  /** Called when peek mode turns off. */
+  onPeekExit?: () => void;
 }
 
 export class TitlePeekController {
@@ -51,7 +55,10 @@ export class TitlePeekController {
 
   setActive(next: boolean): void {
     const onTitle = this.deps.isOnTitle();
+    const wasActive = this.active;
     this.active = next && onTitle;
+    if (this.active && !wasActive) this.deps.onPeekEnter?.();
+    else if (!this.active && wasActive) this.deps.onPeekExit?.();
     if (this.deps.btnPeek) {
       this.deps.btnPeek.classList.toggle('active', this.active);
       this.deps.btnPeek.setAttribute('aria-pressed', String(this.active));

@@ -1,3 +1,4 @@
+import { createBackGuard } from './ui/backGuard';
 import './style.css';
 import { SoundEffects } from './audio/sfx';
 import { evaluateClearAchievements } from './core/achievements';
@@ -196,6 +197,24 @@ const playFx = new ResultEffects(playFxCanvasEl);
 const resultFx = new ResultEffects(resultFxCanvasEl);
 let lang: Language = loadLanguage();
 let screen: AppScreen = 'title';
+
+/** True while the result modal is hidden so the player can look at the cleared board (View board). */
+const isInspectingBoard = (): boolean =>
+  screen === 'cleared' && !btnReturnResult.classList.contains('hidden');
+
+// Browser Back (Android button / iOS edge swipe) must not leave the page mid-stage
+const backGuard = createBackGuard({
+  isGuardedScreen: () =>
+    screen === 'countdown' || screen === 'playing' || isInspectingBoard() || titlePeek.isActive(),
+  onBackBlocked: () => {
+    if (isInspectingBoard()) btnReturnResult.click();
+    else if (titlePeek.isActive()) setTitlePeek(false);
+    else btnHome.click();
+  },
+});
+window.addEventListener('popstate', () => {
+  backGuard.handlePopState();
+});
 let selectedStageId = STAGES[0].id;
 let dailyEntries: DailyIndexEntry[] = [];
 let dailyIndex = 0;
@@ -216,6 +235,8 @@ const titlePeek = new TitlePeekController({
   getScene: () => stageScene,
   reapplyTitleFraming: () => opening.reapplyTitleFraming(),
   onPlayUiClick: () => sfx.playUiClick(),
+  onPeekEnter: () => backGuard.arm(),
+  onPeekExit: () => backGuard.disarm(),
   onReroll: () => {
     sfx.tryResume();
     if (forceMegaMode) {
@@ -776,6 +797,7 @@ function showTitleScreen(): void {
   hideResultModal();
   clearLastResultData();
   screen = 'title';
+  backGuard.disarm();
   syncTitlePullToRefreshState();
   hudTopEl.classList.add('hidden');
   zoomControlsEl.classList.add('hidden');
@@ -824,6 +846,7 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
   zoomControlsEl.classList.add('hidden');
   selectedStageId = stage.id;
   screen = 'countdown';
+  backGuard.arm();
   syncTitlePullToRefreshState();
 
   if (activeStage.id !== stage.id) {
@@ -982,6 +1005,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         break;
       case 'cleared': {
         screen = 'cleared';
+        backGuard.disarm();
         zoomControlsEl.classList.add('hidden');
         stageScene.setInteractionLocked(true);
         sfx.playClear();
@@ -1321,11 +1345,13 @@ btnRetry.addEventListener('click', () => {
 });
 
 btnInspect.addEventListener('click', () => {
+  backGuard.arm(); // Back returns to the result card
   resultOverlayEl.classList.add('hidden');
   btnReturnResult.classList.remove('hidden');
 });
 
 btnReturnResult.addEventListener('click', () => {
+  backGuard.disarm();
   btnReturnResult.classList.add('hidden');
   resultOverlayEl.classList.remove('hidden');
 });
