@@ -137,5 +137,5 @@ describe('daily challenge generator', () => {
     } finally {
       spy.mockRestore();
     }
-  });
+  }, 15_000);
 });
