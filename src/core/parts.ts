@@ -731,3 +731,177 @@ export function createYSplitterExtension(opts: {
     ],
   };
 }
+
+/**
+ * Grounded 3-pin 90°-bent extension cord adapter (NEMA 5-15P to 5-15R).
+ * Matches `createGrounded3PinPlug` head dimensions so existing 3P plugs seat flush.
+ */
+export function create3PinExtension(opts: {
+  id: string;
+  homePosition: Vec3;
+  color?: string;
+  rise?: number;
+  reach?: number;
+  initialRotation?: RotationStep;
+}): AdapterDefinition {
+  const color = opts.color ?? '#27272a';
+  const rise = opts.rise ?? 1.48;
+  const reach = opts.reach ?? 1.38;
+  // Exact dimensions matching createGrounded3PinPlug (w: 0.66, h: 0.92, d: 0.66)
+  const plugW = 0.66;
+  const plugH = 0.92;
+  const plugD = 0.66;
+  const headW = 0.66;
+  const headH = 0.66;
+  const headD = 0.92;
+  const vertLen = Math.max(0.22, rise - plugH);
+  const horizLen = Math.max(0.28, reach - headD / 2);
+  return {
+    id: opts.id,
+    name: '3P延長コード',
+    color,
+    accentColor: '#52525b',
+    pinType: 'ac-3pin',
+    initialRotation: opts.initialRotation ?? 0,
+    homePosition: opts.homePosition,
+    boxes: [
+      { cx: 0, cy: plugH / 2, cz: 0, w: plugW, h: plugH, d: plugD, part: 'body' },
+      { cx: 0, cy: plugH + vertLen / 2, cz: 0, w: 0.19, h: vertLen, d: 0.19, part: 'cable', color, collidable: true },
+      { cx: 0, cy: rise, cz: horizLen / 2, w: 0.19, h: 0.19, d: horizLen, part: 'cable', color, collidable: true },
+      { cx: 0, cy: rise, cz: reach, w: headW, h: headH, d: headD, part: 'body' },
+    ],
+    ports: [
+      {
+        id: 'ext-3p',
+        type: 'ac',
+        localOffset: { x: 0, y: rise, z: reach + headD / 2 },
+        normal: { x: 0, y: 0, z: 1 },
+        baseRotation: 0,
+        supports3Pin: true,
+      },
+    ],
+  };
+}
+
+/**
+ * Low-profile horizontal side-exit 2-pin AC plug (flat L-cap plug).
+ * Cable exits straight sideways along +Z so it clears low overhangs and sits flush on desks.
+ */
+export function createSideExitPlug(
+  opts: PartPlacementOptions & { name?: string; shortName?: string }
+): DeviceDefinition {
+  const color = opts.color ?? '#f4f4f5';
+  const isLight = color.toLowerCase().startsWith('#f') || color.toLowerCase().startsWith('#e');
+  const cableColor = isLight ? '#e5e7eb' : '#18181b';
+  return {
+    id: opts.id,
+    name: opts.name ?? '水平出しプラグ',
+    shortName: opts.shortName ?? '水平2P',
+    icon: '🔌',
+    color,
+    accentColor: opts.accentColor ?? (isLight ? '#d4d4d8' : '#3f3f46'),
+    defaultMode: 'ac',
+    homePosition: opts.homePosition,
+    variants: {
+      ac: {
+        mode: 'ac',
+        pinType: 'ac-2pin',
+        label: '水平出し2ピンプラグ',
+        allowedRotations: [0, 1, 2, 3],
+        initialRotation: opts.initialRotation ?? 0,
+        boxes: [
+          { cx: 0, cy: 0.17, cz: 0.04, w: 0.44, h: 0.34, d: 0.48, part: 'body' },
+          { cx: 0, cy: 0.17, cz: 0.39, w: 0.15, h: 0.15, d: 0.24, part: 'cable', color: cableColor },
+        ],
+        cableExit: {
+          x: 0,
+          y: 0.17,
+          z: 0.51,
+          dirX: 0,
+          dirY: 0,
+          dirZ: 1,
+          solidLength: 1.55,
+          fadeLength: 0.75,
+          radius: 0.042,
+        },
+      },
+    },
+  };
+}
+
+/**
+ * Bent L-shaped 2-pin AC plug without a female socket.
+ * Rises vertically from the plug head, bends 90° toward +Z, and continues as a solid horizontal cable.
+ */
+export function createLShapedPlug(
+  opts: PartPlacementOptions & {
+    name?: string;
+    shortName?: string;
+    rise?: number;
+    reach?: number;
+  }
+): DeviceDefinition {
+  const color = opts.color ?? '#f4f4f5';
+  const isLight = color.toLowerCase().startsWith('#f') || color.toLowerCase().startsWith('#e');
+  const cableColor = isLight ? '#e5e7eb' : '#18181b';
+  const rise = opts.rise ?? 1.04;
+  const reach = opts.reach ?? 0.86;
+  const plugH = 0.6;
+  const vertLen = Math.max(0.2, rise - plugH);
+  const horizLen = Math.max(0.28, reach);
+  return {
+    id: opts.id,
+    name: opts.name ?? 'L字プラグ',
+    shortName: opts.shortName ?? 'L字',
+    icon: '📐',
+    color,
+    accentColor: opts.accentColor ?? (isLight ? '#d4d4d8' : '#3f3f46'),
+    defaultMode: 'ac',
+    homePosition: opts.homePosition,
+    variants: {
+      ac: {
+        mode: 'ac',
+        pinType: 'ac-2pin',
+        label: 'L字2ピンプラグ（ソケットなし）',
+        allowedRotations: [0, 1, 2, 3],
+        initialRotation: opts.initialRotation ?? 0,
+        boxes: [
+          { cx: 0, cy: plugH / 2, cz: 0, w: 0.44, h: plugH, d: 0.4, part: 'body' },
+          {
+            cx: 0,
+            cy: plugH + vertLen / 2,
+            cz: 0,
+            w: 0.15,
+            h: vertLen,
+            d: 0.15,
+            part: 'cable',
+            color: cableColor,
+            collidable: true,
+          },
+          {
+            cx: 0,
+            cy: rise,
+            cz: horizLen / 2,
+            w: 0.15,
+            h: 0.15,
+            d: horizLen,
+            part: 'cable',
+            color: cableColor,
+            collidable: true,
+          },
+        ],
+        cableExit: {
+          x: 0,
+          y: rise,
+          z: horizLen,
+          dirX: 0,
+          dirY: 0,
+          dirZ: 1,
+          solidLength: 1.4,
+          fadeLength: 0.75,
+          radius: 0.042,
+        },
+      },
+    },
+  };
+}

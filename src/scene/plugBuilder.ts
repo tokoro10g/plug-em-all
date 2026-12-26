@@ -3,6 +3,7 @@ import {
   buildMetallicBlades,
   buildStraightFadingCable,
   buildUsbMarkDecal,
+  createGrounded3PinBaseGeometry,
   createGroundPinRidgeGeometry,
   createPartGeometry,
   createRoundedBoxGeometry,
@@ -63,12 +64,22 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
 
   const light = isLightColor(device.color);
   const bodyBoxDef = variant.boxes.find((b) => b.part === 'body');
-  const isPlain2Pin = variant.pinType === 'ac-2pin' && Boolean(bodyBoxDef && bodyBoxDef.w < 0.6);
   const exitDir = new THREE.Vector3(
     variant.cableExit.dirX,
     variant.cableExit.dirY,
     variant.cableExit.dirZ
   ).normalize();
+  const isSideExitFlatPlug =
+    variant.pinType === 'ac-2pin' &&
+    Boolean(bodyBoxDef && bodyBoxDef.w < 0.6 && bodyBoxDef.h < 0.45 && Math.abs(exitDir.z) > 0.7);
+  const isBentLPlug =
+    variant.pinType === 'ac-2pin' &&
+    variant.boxes.filter((b) => b.part === 'body').length === 1 &&
+    variant.boxes.filter((b) => b.part === 'cable').length === 2;
+  const isPlain2Pin =
+    variant.pinType === 'ac-2pin' &&
+    Boolean(bodyBoxDef && bodyBoxDef.w < 0.6) &&
+    !isSideExitFlatPlug;
 
   const bodyMaterials: THREE.MeshStandardMaterial[] = [];
   const outlineGroup = new THREE.Group();
@@ -83,6 +94,12 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
   let maxHalfDepth = 0.2;
 
   for (const box of variant.boxes) {
+    // Bent L-shaped 2P plugs render their neck as a smooth curved tube below
+    if (isBentLPlug && box.part === 'cable') {
+      maxHalfDepth = Math.max(maxHalfDepth, Math.abs(box.cz) + box.d / 2);
+      continue;
+    }
+
     const colorHex = box.color ?? device.color;
     const mat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(colorHex),
@@ -91,7 +108,10 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
     });
     bodyMaterials.push(mat);
 
-    const geo = createPartGeometry(box, variant.pinType, exitDir);
+    const geo =
+      isSideExitFlatPlug && box.part === 'body'
+        ? createRoundedBoxGeometry(box.w, box.h, box.d, 0.08, 0.025)
+        : createPartGeometry(box, variant.pinType, exitDir);
     const mesh = new THREE.Mesh(geo, mat);
     const meshZ = variant.pinType === 'ac-3pin' && box.part === 'body' ? AC_3PIN_BLADE_SLOT_Z : box.cz;
     mesh.position.set(box.cx, box.cy, meshZ);
@@ -124,15 +144,16 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
         const ridgeLen = box.h * 0.64;
         const ridgeGeo = createGroundPinRidgeGeometry(ridgeRadius, ridgeLen);
         const ridge = new THREE.Mesh(ridgeGeo, mat);
-        ridge.position.set(0, 0, 0.16);
+        // Align concentric with the grounded pin & D-hole at z = 0.21
+        ridge.position.set(0, 0, 0.21);
         ridge.castShadow = false;
         ridge.receiveShadow = false;
         ridge.userData = ownerData;
         root.add(ridge);
 
-        const bridgeGeo = new THREE.BoxGeometry(ridgeRadius * 1.98, ridgeLen - ridgeRadius, 0.18);
+        const bridgeGeo = new THREE.BoxGeometry(ridgeRadius * 1.98, ridgeLen - ridgeRadius, 0.23);
         const bridge = new THREE.Mesh(bridgeGeo, mat);
-        bridge.position.set(0, (ridgeLen - ridgeRadius) / 2, 0.07);
+        bridge.position.set(0, (ridgeLen - ridgeRadius) / 2, 0.095);
         bridge.castShadow = false;
         bridge.userData = ownerData;
         root.add(bridge);
@@ -164,7 +185,7 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
         root.add(grabMesh);
       }
     } else if (box.part === 'cable') {
-      if (isPlain2Pin) {
+      if (isPlain2Pin && box.h >= box.d && box.h >= box.w) {
         const ribMat = new THREE.MeshStandardMaterial({
           color: light ? 0xd4d4d8 : 0x18181b,
           roughness: 0.78,
@@ -201,6 +222,68 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
     outMesh.userData = { isOutline: true };
     outlineGroup.add(outMesh);
     outlineEntries.push({ mesh: outMesh });
+  }
+
+  // Smooth curved molded cord + ribbed strain-relief boot for bent L-shaped 2P plug (matches extension cords)
+  if (isBentLPlug && bodyBoxDef) {
+    const cordColor = variant.boxes.find((b) => b.part === 'cable')?.color ?? device.color;
+    const cordMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(cordColor),
+      roughness: light ? 0.48 : 0.62,
+      metalness: 0.02,
+    });
+    bodyMaterials.push(cordMat);
+
+    const plugTopY = bodyBoxDef.cy + bodyBoxDef.h / 2;
+    const startPt = new THREE.Vector3(bodyBoxDef.cx, plugTopY - 0.04, bodyBoxDef.cz);
+    const endPt = new THREE.Vector3(
+      variant.cableExit.x,
+      variant.cableExit.y,
+      variant.cableExit.z
+    );
+    const riseSpan = Math.max(0.18, endPt.y - plugTopY);
+    const reachSpan = Math.max(0.18, endPt.z - bodyBoxDef.cz);
+    // Cubic Bezier ensures strictly vertical start tangent (0,1,0) and strictly horizontal
+    // end tangent (0,0,1) for exact C1 continuity with buildStraightFadingCable.
+    const curve = new THREE.CubicBezierCurve3(
+      startPt,
+      new THREE.Vector3(bodyBoxDef.cx, plugTopY + riseSpan * 0.85, bodyBoxDef.cz),
+      new THREE.Vector3(bodyBoxDef.cx, endPt.y, endPt.z - reachSpan * 0.55),
+      endPt
+    );
+    const visRadius = Math.max(resolveCableMetrics(variant.cableExit).radius * 0.86, 0.044);
+    const tubeGeo = new THREE.TubeGeometry(curve, 24, visRadius, 12, false);
+    const tube = new THREE.Mesh(tubeGeo, cordMat);
+    tube.castShadow = true;
+    tube.receiveShadow = true;
+    tube.userData = ownerData;
+    root.add(tube);
+
+    const outTube = new THREE.Mesh(tubeGeo.clone(), outlineMaterial);
+    outTube.userData = { isOutline: true };
+    outlineGroup.add(outTube);
+    outlineEntries.push({ mesh: outTube });
+
+    // Tangent-aligned strain-relief ribs exiting the plug cap
+    const ribMat = new THREE.MeshStandardMaterial({
+      color: light ? 0xd4d4d8 : 0x18181b,
+      roughness: 0.72,
+    });
+    bodyMaterials.push(ribMat);
+    for (let i = 0; i < 3; i++) {
+      const u = 0.05 + i * 0.055;
+      const pt = curve.getPointAt(u);
+      const tangent = curve.getTangentAt(u).normalize();
+      const s = 1 - i * 0.09;
+      const rib = new THREE.Mesh(
+        createRoundedBoxGeometry(0.16 * s, 0.026, 0.14 * s, 0.028, 0.006),
+        ribMat
+      );
+      rib.position.copy(pt);
+      rib.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+      rib.userData = ownerData;
+      root.add(rib);
+    }
   }
 
   // Metallic Prongs / USB-A Metal Shell underneath y = 0
@@ -258,7 +341,7 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
   const cableGroup = buildStraightFadingCable(
     device,
     mode,
-    isPlain2Pin,
+    isPlain2Pin && !isBentLPlug,
     variant.cableExit,
     ownerData,
     bodyMaterials
@@ -472,6 +555,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     adapter.boxes.some((b) => b.part === 'cable') &&
     adapter.ports.length >= 1 &&
     adapter.ports.every((p) => p.type === 'ac');
+  const isExtension3Pin = isExtensionCord && adapter.pinType === 'ac-3pin';
 
   for (const box of adapter.boxes) {
     if (isExtensionCord && box.part === 'cable') {
@@ -486,14 +570,28 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     bodyMaterials.push(mat);
 
     let geo: THREE.BufferGeometry;
+    let meshY = box.cy;
+    let meshZ = box.cz;
     if (isExtensionCord && box.part === 'body') {
       const isMalePlug = Math.abs(box.cx) < 0.05 && Math.abs(box.cz) < 0.05;
       const isFemaleHead = box.cz > 0.6;
       if (isMalePlug) {
-        geo = createTapered2PinBodyGeometry(box.w, box.h, box.d);
+        if (isExtension3Pin) {
+          geo = createGrounded3PinBaseGeometry(box.w, box.h, box.d);
+          meshZ = AC_3PIN_BLADE_SLOT_Z;
+        } else {
+          geo = createTapered2PinBodyGeometry(box.w, box.h, box.d);
+        }
       } else if (isFemaleHead) {
-        geo = createTapered2PinBodyGeometry(box.w, box.d, box.h);
-        geo.rotateX(-Math.PI / 2);
+        if (isExtension3Pin) {
+          geo = createGrounded3PinBaseGeometry(box.w, box.d, box.h);
+          geo.rotateX(-Math.PI / 2);
+          geo.rotateZ(Math.PI);
+          meshY = box.cy - AC_3PIN_BLADE_SLOT_Z;
+        } else {
+          geo = createTapered2PinBodyGeometry(box.w, box.d, box.h);
+          geo.rotateX(-Math.PI / 2);
+        }
       } else {
         geo = createRoundedBoxGeometry(box.w, box.h, box.d, 0.1, 0.032);
       }
@@ -503,16 +601,76 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       geo = createRoundedBoxGeometry(box.w, box.h, box.d, 0.14, 0.045);
     }
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(box.cx, box.cy, box.cz);
+    mesh.position.set(box.cx, meshY, meshZ);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.userData = ownerData;
     root.add(mesh);
 
+    if (isExtension3Pin && box.part === 'body' && Math.abs(box.cx) < 0.05 && Math.abs(box.cz) < 0.05) {
+      const ridgeRadius = 0.135;
+      const ridgeLen = box.h * 0.64;
+      const ridgeGeo = createGroundPinRidgeGeometry(ridgeRadius, ridgeLen);
+      const ridge = new THREE.Mesh(ridgeGeo, mat);
+      // Align concentric with the grounded pin & D-hole at z = 0.21
+      ridge.position.set(0, 0, 0.21);
+      ridge.castShadow = false;
+      ridge.receiveShadow = false;
+      ridge.userData = ownerData;
+      root.add(ridge);
+
+      const bridgeGeo = new THREE.BoxGeometry(ridgeRadius * 1.98, ridgeLen - ridgeRadius, 0.23);
+      const bridge = new THREE.Mesh(bridgeGeo, mat);
+      bridge.position.set(0, (ridgeLen - ridgeRadius) / 2, 0.095);
+      bridge.castShadow = false;
+      bridge.userData = ownerData;
+      root.add(bridge);
+
+      const outRidge = new THREE.Mesh(ridgeGeo.clone(), outlineMaterial);
+      outRidge.position.copy(ridge.position);
+      outRidge.scale.setScalar(OUTLINE_SCALE_SELECTED);
+      outRidge.userData = { isOutline: true };
+      outlineGroup.add(outRidge);
+      outlineEntries.push({ mesh: outRidge });
+    } else if (isExtension3Pin && box.part === 'body' && box.cz > 0.6) {
+      // Match the male 3-pin grounded cross-section rotated onto the female socket head (ground ridge downward, concentric at 0.21)
+      const ridgeRadius = 0.135;
+      const ridgeLen = box.d * 0.64;
+      const ridgeGeo = createGroundPinRidgeGeometry(ridgeRadius, ridgeLen);
+      ridgeGeo.rotateX(-Math.PI / 2);
+      ridgeGeo.rotateZ(Math.PI);
+      const ridge = new THREE.Mesh(ridgeGeo, mat);
+      ridge.position.set(box.cx, box.cy - 0.21, box.cz + box.d / 2);
+      ridge.castShadow = false;
+      ridge.receiveShadow = false;
+      ridge.userData = ownerData;
+      root.add(ridge);
+
+      const bridgeGeo = new THREE.BoxGeometry(ridgeRadius * 1.98, ridgeLen - ridgeRadius, 0.23);
+      bridgeGeo.rotateX(-Math.PI / 2);
+      bridgeGeo.rotateZ(Math.PI);
+      const bridge = new THREE.Mesh(bridgeGeo, mat);
+      bridge.position.set(
+        box.cx,
+        box.cy - 0.095,
+        box.cz + box.d / 2 - (ridgeLen - ridgeRadius) / 2
+      );
+      bridge.castShadow = false;
+      bridge.userData = ownerData;
+      root.add(bridge);
+
+      const outRidge = new THREE.Mesh(ridgeGeo.clone(), outlineMaterial);
+      outRidge.position.copy(ridge.position);
+      outRidge.scale.setScalar(OUTLINE_SCALE_SELECTED);
+      outRidge.userData = { isOutline: true };
+      outlineGroup.add(outRidge);
+      outlineEntries.push({ mesh: outRidge });
+    }
+
     maxHalfDepth = Math.max(maxHalfDepth, Math.abs(box.cz) + box.d / 2);
 
     const outMesh = new THREE.Mesh(geo.clone(), outlineMaterial);
-    outMesh.position.set(box.cx, box.cy, box.cz);
+    outMesh.position.set(box.cx, meshY, meshZ);
     outMesh.scale.setScalar(OUTLINE_SCALE_SELECTED);
     outMesh.userData = { isOutline: true };
     outlineGroup.add(outMesh);
@@ -575,7 +733,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
 
     const plugBox = adapter.boxes.find((b) => b.part === 'body' && Math.abs(b.cx) < 0.05 && Math.abs(b.cz) < 0.05);
     const plugTopY = plugBox ? plugBox.cy + plugBox.h / 2 : 0.6;
-    const plugTop = new THREE.Vector3(0, plugTopY - 0.02, 0);
+    const plugTop = new THREE.Vector3(0, plugTopY - 0.02, isExtension3Pin ? AC_3PIN_BLADE_SLOT_Z : 0);
 
     if (adapter.ports.length === 1) {
       const p = adapter.ports[0].localOffset;
@@ -584,7 +742,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       const headBackZ = p.z - headDepth;
       const pts = [
         plugTop,
-        new THREE.Vector3(0, Math.max(plugTopY + 0.08, p.y * 0.85), 0.04),
+        new THREE.Vector3(0, Math.max(plugTopY + 0.08, p.y * 0.85), isExtension3Pin ? AC_3PIN_BLADE_SLOT_Z + 0.04 : 0.04),
         new THREE.Vector3(0, p.y, Math.max(0.22, headBackZ * 0.45)),
         new THREE.Vector3(p.x, p.y, headBackZ + 0.04),
       ];

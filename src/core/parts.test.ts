@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  create3PinExtension,
   createComboUsbCharger,
+  createGrounded3PinPlug,
   createLargeWallWart,
+  createLShapedPlug,
   createPlain2PinPlug,
   createRotatedTopTripleTap,
   createShortBentExtension,
+  createSideExitPlug,
   createUsbCCable,
   createYSplitterExtension,
 } from './parts';
@@ -75,6 +79,39 @@ describe('part catalog & stage invariants', () => {
     const cbBody = crossBrick.variants.ac!.boxes.find((b) => b.part === 'body')!;
     expect(cbBody.w).toBe(0.8);
     expect(cbBody.d).toBe(1.4);
+  });
+
+  it('defines 3-pin extension, horizontal side-exit plug, and socketless L-shaped plug correctly', () => {
+    const ref3P = createGrounded3PinPlug({ id: 'ref-3p', homePosition: { x: 0, y: 0, z: 0 } });
+    const ref3PBody = ref3P.variants.ac!.boxes.find((b) => b.part === 'body')!;
+    const ext3P = create3PinExtension({ id: 'ext-3p', homePosition: { x: 0, y: 0, z: 0 } });
+    const ext3PMale = ext3P.boxes.find((b) => b.part === 'body' && b.cz === 0)!;
+    const ext3PFemale = ext3P.boxes.find((b) => b.part === 'body' && b.cz > 0.8)!;
+
+    expect(ext3P.pinType).toBe('ac-3pin');
+    expect(ext3PMale.w).toBe(ref3PBody.w);
+    expect(ext3PMale.h).toBe(ref3PBody.h);
+    expect(ext3PMale.d).toBe(ref3PBody.d);
+    expect(ext3PFemale.w).toBe(ref3PBody.w);
+    expect(ext3PFemale.h).toBe(ref3PBody.d);
+    expect(ext3PFemale.d).toBe(ref3PBody.h);
+    expect(ext3P.ports).toHaveLength(1);
+    expect(ext3P.ports[0].supports3Pin).toBe(true);
+    expect(ext3P.ports[0].normal).toEqual({ x: 0, y: 0, z: 1 });
+
+    const sidePlug = createSideExitPlug({ id: 'side', homePosition: { x: 0, y: 0, z: 0 } });
+    expect(sidePlug.variants.ac?.pinType).toBe('ac-2pin');
+    expect(sidePlug.variants.ac?.cableExit.dirY).toBe(0);
+    expect(sidePlug.variants.ac?.cableExit.dirZ).toBe(1);
+    const sideBody = sidePlug.variants.ac!.boxes.find((b) => b.part === 'body')!;
+    expect(sideBody.h).toBeLessThan(0.4);
+
+    const lPlug = createLShapedPlug({ id: 'l-plug', homePosition: { x: 0, y: 0, z: 0 } });
+    expect(lPlug.variants.ac?.pinType).toBe('ac-2pin');
+    expect(lPlug.variants.ac?.boxes.filter((b) => b.part === 'body')).toHaveLength(1);
+    expect(lPlug.variants.ac?.boxes.filter((b) => b.part === 'cable')).toHaveLength(2);
+    expect(lPlug.variants.ac?.cableExit.dirY).toBe(0);
+    expect(lPlug.variants.ac?.cableExit.dirZ).toBe(1);
   });
 
   it('keeps all main stages internally consistent with unique IDs and distinct wall-wart colors', () => {
