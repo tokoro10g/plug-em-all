@@ -198,25 +198,36 @@ const EYE_OPEN_SVG =
 const EYE_OFF_SVG =
   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
 
-function setTitlePeek(active: boolean): void {
-  titlePeekActive = active && screen === 'title';
+function refreshTitlePeekLabels(): void {
   if (btnTitlePeek) {
-    btnTitlePeek.classList.toggle('active', titlePeekActive);
-    btnTitlePeek.setAttribute('aria-pressed', String(titlePeekActive));
-    btnTitlePeek.innerHTML = titlePeekActive ? EYE_OFF_SVG : EYE_OPEN_SVG;
-    btnTitlePeek.title = titlePeekActive
+    const label = titlePeekActive
       ? lang === 'ja'
         ? 'タイトルに戻る'
         : 'Show title'
       : lang === 'ja'
         ? '背景の盤面を見る'
         : 'Peek board';
+    btnTitlePeek.title = label;
+    btnTitlePeek.setAttribute('aria-label', label);
+  }
+  if (btnTitleReroll) {
+    const label = lang === 'ja' ? 'ランダムに組み直す' : 'Reroll & assemble';
+    btnTitleReroll.title = label;
+    btnTitleReroll.setAttribute('aria-label', label);
+  }
+}
+
+function setTitlePeek(active: boolean): void {
+  titlePeekActive = active && screen === 'title';
+  if (btnTitlePeek) {
+    btnTitlePeek.classList.toggle('active', titlePeekActive);
+    btnTitlePeek.setAttribute('aria-pressed', String(titlePeekActive));
+    btnTitlePeek.innerHTML = titlePeekActive ? EYE_OFF_SVG : EYE_OPEN_SVG;
   }
   if (btnTitleReroll) {
     btnTitleReroll.classList.toggle('hidden', !titlePeekActive);
-    btnTitleReroll.title = lang === 'ja' ? 'ランダムに組み直す' : 'Reroll & assemble';
-    btnTitleReroll.setAttribute('aria-label', btnTitleReroll.title);
   }
+  refreshTitlePeekLabels();
   if (screen === 'title') {
     titleOverlayEl.classList.toggle('hidden', titlePeekActive);
     zoomControlsEl.classList.toggle('hidden', !titlePeekActive);
@@ -510,6 +521,7 @@ function applyLanguageUI(): void {
 
   btnLangJa.classList.toggle('active', lang === 'ja');
   btnLangEn.classList.toggle('active', lang === 'en');
+  refreshTitlePeekLabels();
 
   titleKickerEl.textContent = t.titleKicker;
   titleJpSubtitleEl.textContent = t.titleSubtitle;
@@ -1723,7 +1735,8 @@ const initialSharedDaily = parseDailyHash(window.location.hash);
 btnTitlePeek?.addEventListener('click', (e) => {
   e.stopPropagation();
   if (screen !== 'title') return;
-  sfx.playUiClick();
+  // Pointer presses already play a click in the capturing pointerdown listener.
+  if (e.detail === 0) sfx.playUiClick();
   setTitlePeek(!titlePeekActive);
 });
 
