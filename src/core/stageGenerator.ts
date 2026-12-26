@@ -702,6 +702,7 @@ export function generateDailyStage(
       }
       if (res.uniqueSocketAssignmentCount >= 4 && res.solutionRate <= 0.18) {
         attachOptionalDecoyAdapters(rng, candidate.stage);
+        applyCosmeticUsbFinishes(dateKey, candidate.stage);
         dailyCache.set(cacheKey, candidate);
         return candidate;
       }
@@ -710,6 +711,7 @@ export function generateDailyStage(
 
   if (fallback) {
     attachOptionalDecoyAdapters(rng, fallback.stage);
+    applyCosmeticUsbFinishes(dateKey, fallback.stage);
     dailyCache.set(cacheKey, fallback);
     return fallback;
   }
@@ -794,16 +796,29 @@ function applyCosmeticUsbFinishes(seedKey: string, stage: StageDefinition): void
   for (const dev of stage.devices) {
     if (dev.defaultMode !== 'usb-a' && dev.defaultMode !== 'usb-c') continue;
     const roll = finishRng();
+    let nextCableColor: string | null = null;
     if (roll < 0.22) {
       dev.color = '#c81e2f';
       dev.accentColor = '#f87171';
       dev.cableColor = '#b91c2b';
       dev.cableStyle = 'smooth';
+      nextCableColor = '#b91c2b';
     } else if (roll < 0.44) {
       dev.color = '#7d8590';
       dev.accentColor = '#cbd5e1';
       dev.cableColor = '#949ca6';
       dev.cableStyle = 'braided';
+      nextCableColor = '#949ca6';
+    }
+    if (nextCableColor) {
+      const variant = dev.variants[dev.defaultMode];
+      if (variant) {
+        for (const box of variant.boxes) {
+          if (box.part === 'cable') {
+            box.color = nextCableColor;
+          }
+        }
+      }
     }
   }
 }
