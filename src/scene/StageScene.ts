@@ -50,6 +50,7 @@ interface OrbitState {
   pointerId: number;
   lastX: number;
   lastY: number;
+  mode: 'orbit' | 'pan';
 }
 
 interface CameraTransition {
@@ -331,6 +332,30 @@ export class StageScene {
     this.targetCameraTarget.set(preset.target.x, preset.target.y, preset.target.z);
   }
 
+  /** Capture the exact live viewport angle as a crisp high-resolution PNG data URL. */
+  public captureHiResScreenshot(scale = 2, maxDim = 3200): string {
+    const prevPixelRatio = this.renderer.getPixelRatio();
+    const prevSize = new THREE.Vector2();
+    this.renderer.getSize(prevSize);
+    const w = Math.max(1, prevSize.x);
+    const h = Math.max(1, prevSize.y);
+    const targetScale = Math.min(scale, maxDim / Math.max(w, h));
+    const outW = Math.max(1, Math.round(w * targetScale));
+    const outH = Math.max(1, Math.round(h * targetScale));
+
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(outW, outH, false);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.render(this.scene, this.camera);
+    const dataUrl = this.renderer.domElement.toDataURL('image/png');
+
+    // Immediately restore logical size before pixel ratio to avoid oversized temp buffer on HiDPI
+    this.renderer.setSize(w, h, false);
+    this.renderer.setPixelRatio(prevPixelRatio);
+    this.renderer.render(this.scene, this.camera);
+    return dataUrl;
+  }
+
   public captureScreenshot(): string {
     const prevAspect = this.camera.aspect;
     const prevDistance = this.currentDistance;
@@ -409,8 +434,9 @@ export class StageScene {
   }
 
   public setTitleOrbit(enabled: boolean): void {
+    const wasEnabled = this.titleOrbitEnabled;
     this.titleOrbitEnabled = enabled;
-    if (!enabled) {
+    if (!enabled && wasEnabled) {
       this.resetCamera();
     }
   }
@@ -1461,8 +1487,22 @@ export class StageScene {
   };
 
   private onPointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
     if (this.cameraTransition) return;
+
+    if (e.button === 1 && e.pointerType === 'mouse') {
+      e.preventDefault();
+      if (this.cameraLocked) return;
+      this.orbitState = {
+        pointerId: e.pointerId,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        mode: 'pan',
+      };
+      this.renderer.domElement.style.cursor = 'move';
+      return;
+    }
+
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
 
     if (!this.interactionLocked && !this.latestSnapshot.isCleared) {
       const picked = this.pickSceneObject(e.clientX, e.clientY);
@@ -1490,6 +1530,7 @@ export class StageScene {
       pointerId: e.pointerId,
       lastX: e.clientX,
       lastY: e.clientY,
+      mode: 'orbit',
     };
   };
 
@@ -1524,8 +1565,21 @@ export class StageScene {
       this.orbitState.lastX = e.clientX;
       this.orbitState.lastY = e.clientY;
 
-      this.targetAzimuth -= dx * 0.0075;
-      this.targetPolar = THREE.MathUtils.clamp(this.targetPolar - dy * 0.0065, 0.04, 1.48);
+      if (this.orbitState.mode === 'pan') {
+        const viewH = Math.max(1, this.lastViewportH || this.container.clientHeight);
+        const worldPerPx =
+          (2 * this.currentDistance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) /
+          viewH;
+        const right = new THREE.Vector3();
+        const up = new THREE.Vector3();
+        const forward = new THREE.Vector3();
+        this.camera.matrixWorld.extractBasis(right, up, forward);
+        this.targetCameraTarget.addScaledVector(right, -dx * worldPerPx);
+        this.targetCameraTarget.addScaledVector(up, dy * worldPerPx);
+      } else {
+        this.targetAzimuth -= dx * 0.0075;
+        this.targetPolar = THREE.MathUtils.clamp(this.targetPolar - dy * 0.0065, 0.04, 1.48);
+      }
       return;
     }
 
@@ -1554,6 +1608,9 @@ export class StageScene {
     }
 
     if (this.orbitState && e.pointerId === this.orbitState.pointerId) {
+      if (this.orbitState.mode === 'pan') {
+        this.renderer.domElement.style.cursor = 'default';
+      }
       this.orbitState = null;
     }
   };

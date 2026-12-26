@@ -192,6 +192,7 @@ let countdownTimers: number[] = [];
 const appRootEl = document.getElementById('app');
 const btnTitlePeek = document.getElementById('btn-title-peek') as HTMLButtonElement | null;
 const btnTitleReroll = document.getElementById('btn-title-reroll') as HTMLButtonElement | null;
+const btnTitleShot = document.getElementById('btn-title-shot') as HTMLButtonElement | null;
 let titlePeekActive = false;
 
 const EYE_OPEN_SVG =
@@ -216,6 +217,11 @@ function refreshTitlePeekLabels(): void {
     btnTitleReroll.title = label;
     btnTitleReroll.setAttribute('aria-label', label);
   }
+  if (btnTitleShot) {
+    const label = lang === 'ja' ? '高画質画像を保存' : 'Save hi-res PNG';
+    btnTitleShot.title = label;
+    btnTitleShot.setAttribute('aria-label', label);
+  }
 }
 
 function setTitlePeek(active: boolean): void {
@@ -227,6 +233,9 @@ function setTitlePeek(active: boolean): void {
   }
   if (btnTitleReroll) {
     btnTitleReroll.classList.toggle('hidden', !titlePeekActive);
+  }
+  if (btnTitleShot) {
+    btnTitleShot.classList.toggle('hidden', !titlePeekActive);
   }
   refreshTitlePeekLabels();
   if (screen === 'title') {
@@ -251,6 +260,7 @@ function syncTitlePullToRefreshState(): void {
   }
   if (!onTitle || !titlePeekActive) {
     btnTitleReroll?.classList.add('hidden');
+    btnTitleShot?.classList.add('hidden');
   }
   if (onTitle) {
     zoomControlsEl.classList.toggle('hidden', !titlePeekActive);
@@ -1741,11 +1751,23 @@ btnTitlePeek?.addEventListener('click', (e) => {
   setTitlePeek(!titlePeekActive);
 });
 
+btnTitleShot?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (screen !== 'title' || !titlePeekActive || !stageScene) return;
+  if (e.detail === 0) sfx.playUiClick();
+  const dataUrl = stageScene.captureHiResScreenshot(2, 3200);
+  const link = document.createElement('a');
+  link.download = `plug-em-all-view-${Date.now()}.png`;
+  link.href = dataUrl;
+  link.click();
+});
+
 btnTitleReroll?.addEventListener('click', (e) => {
   e.stopPropagation();
   if (screen !== 'title' || !titlePeekActive) return;
   sfx.tryResume();
   btnTitleReroll.classList.add('hidden');
+  btnTitleShot?.classList.add('hidden');
   opening.playOpeningAnimation(undefined, { stayInPeek: true });
 });
 

@@ -167,8 +167,8 @@ export class OpeningController {
       const scene = this.deps.getScene();
       this.deps.setScreen('title');
       scene.setInteractionLocked(true);
-      scene.setOpeningZoom(1.0);
       scene.setTitleOrbit(!stayInPeek);
+      scene.setOpeningZoom(1.0);
       scene.setCameraLocked(false);
       this.deps.renderTitleScreen();
       if (!stayInPeek && this.deps.sfx.isRunning()) {
