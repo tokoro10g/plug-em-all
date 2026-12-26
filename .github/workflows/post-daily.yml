@@ -17,7 +17,11 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write # push screenshots to the daily-images branch
+
+concurrency:
+  group: post-daily
+  cancel-in-progress: false
 
 jobs:
   post:
@@ -31,8 +35,15 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install dependencies and Chromium
+        run: |
+          npm ci
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+
       - name: Send daily SNS post
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IFTTT_WEBHOOK_KEY: ${{ secrets.IFTTT_WEBHOOK_KEY }}
           IFTTT_EVENT_NAME: ${{ secrets.IFTTT_EVENT_NAME }}
           INPUT_DATE: ${{ github.event.inputs.date }}
