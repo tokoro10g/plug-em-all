@@ -191,6 +191,7 @@ export interface UIStrings {
   // Shared stage metadata formatters
   difficultyLabel: (stars: string, suffix?: string) => string;
   randomStageTitle: (seed: string) => string;
+  dailyStageTitle: (dateKey: string) => string;
 }
 
 const STRINGS: Record<Language, UIStrings> = {
@@ -342,6 +343,7 @@ const STRINGS: Record<Language, UIStrings> = {
     pinIssue: '干渉',
     difficultyLabel: (stars, suffix = '') => `難易度: ${stars}${suffix}`,
     randomStageTitle: (seed) => `ランダム #${seed}`,
+    dailyStageTitle: (dateKey) => `デイリー ${dateKey}`,
   },
   en: {
     pageTitle: "Plug 'Em All! — 3D Power Strip Puzzle",
@@ -491,6 +493,7 @@ const STRINGS: Record<Language, UIStrings> = {
     pinIssue: 'Issue',
     difficultyLabel: (stars, suffix = '') => `Difficulty: ${stars}${suffix}`,
     randomStageTitle: (seed) => `Random #${seed}`,
+    dailyStageTitle: (dateKey) => `Daily ${dateKey}`,
   },
 };
 
