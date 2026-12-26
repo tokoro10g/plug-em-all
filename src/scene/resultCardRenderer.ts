@@ -156,7 +156,7 @@ export async function renderResultCardDataUrl(opts: ResultCardOptions): Promise<
       // Subtle translucent scrim + spoiler badge
       ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
       ctx.fillRect(shotX, shotY, shotSize, shotSize);
-      const pillText = opts.lang === 'ja' ? '🙈 ネタバレ防止' : '🙈 Spoiler Free';
+      const pillText = t.resultCardSpoilerFree;
       ctx.font = `800 22px ${font}`;
       const pillW = ctx.measureText(pillText).width + 44;
       const pillH = 50;
@@ -191,7 +191,7 @@ export async function renderResultCardDataUrl(opts: ResultCardOptions): Promise<
   ctx.fillStyle = '#64748b';
   ctx.font = `800 18px ${font}`;
   ctx.textBaseline = 'top';
-  ctx.fillText(opts.lang === 'ja' ? "PLUG 'EM ALL! — 全部挿したい！" : "PLUG 'EM ALL!", leftX, cardY + 42);
+  ctx.fillText(t.resultCardBrand, leftX, cardY + 42);
 
   // Stage Clear Heading
   const headingText =

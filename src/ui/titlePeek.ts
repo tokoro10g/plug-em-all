@@ -1,4 +1,4 @@
-import { Language } from '../core/i18n';
+import { getStrings, type Language } from '../core/i18n';
 import { StageScene } from '../scene/StageScene';
 
 const EYE_OPEN_SVG =
@@ -31,25 +31,19 @@ export class TitlePeekController {
   }
 
   refreshLabels(): void {
-    const lang = this.deps.getLang();
+    const t = getStrings(this.deps.getLang());
     if (this.deps.btnPeek) {
-      const label = this.active
-        ? lang === 'ja'
-          ? 'タイトルに戻る'
-          : 'Show title'
-        : lang === 'ja'
-          ? '背景の盤面を見る'
-          : 'Peek board';
+      const label = this.active ? t.peekShowTitle : t.peekBoard;
       this.deps.btnPeek.title = label;
       this.deps.btnPeek.setAttribute('aria-label', label);
     }
     if (this.deps.btnReroll) {
-      const label = lang === 'ja' ? 'ランダムに組み直す' : 'Reroll & assemble';
+      const label = t.peekReroll;
       this.deps.btnReroll.title = label;
       this.deps.btnReroll.setAttribute('aria-label', label);
     }
     if (this.deps.btnShot) {
-      const label = lang === 'ja' ? '高画質画像を保存' : 'Save hi-res PNG';
+      const label = t.peekSavePng;
       this.deps.btnShot.title = label;
       this.deps.btnShot.setAttribute('aria-label', label);
     }

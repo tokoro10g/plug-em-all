@@ -1,7 +1,7 @@
 import type { SoundEffects } from '../audio/sfx';
 import { getActiveVariant, getAdapterPortWorldNormal } from '../core/collision';
 import type { GameStateManager } from '../core/gameState';
-import type { Language } from '../core/i18n';
+import { getStrings, type Language } from '../core/i18n';
 import {
   alignOrientationToNormal,
   orientationFromYStep,
@@ -234,12 +234,12 @@ export class OpeningController {
 
     this.gateMetaEl?.classList.add('hidden');
     this.gateDifficultyEl?.classList.add('hidden');
-    const lang = this.deps.getLang();
+    const t = getStrings(this.deps.getLang());
     if (this.gateCtaEl) {
-      this.gateCtaEl.textContent = lang === 'ja' ? 'タップしてスタート' : 'Tap to Start';
+      this.gateCtaEl.textContent = t.gateTapToStart;
     }
     if (this.gateSoundEl) {
-      this.gateSoundEl.textContent = lang === 'ja' ? '🔊 音が鳴ります' : '🔊 Sound On';
+      this.gateSoundEl.textContent = t.gateSoundOn;
     }
     this.gateOverlayEl?.classList.remove('hidden');
   }
@@ -271,6 +271,7 @@ export class OpeningController {
       this.gateMetaEl.classList.remove('hidden');
     }
     const lang = this.deps.getLang();
+    const t = getStrings(lang);
     const diffLabel = lang === 'ja' ? stage.difficultyLabelJa : stage.difficultyLabelEn;
     if (this.gateDifficultyEl) {
       if (diffLabel) {
@@ -281,10 +282,10 @@ export class OpeningController {
       }
     }
     if (this.gateCtaEl) {
-      this.gateCtaEl.textContent = lang === 'ja' ? 'タップしてスタート' : 'Tap to Start';
+      this.gateCtaEl.textContent = t.gateTapToStart;
     }
     if (this.gateSoundEl) {
-      this.gateSoundEl.textContent = lang === 'ja' ? '🔊 音が鳴ります' : '🔊 Sound On';
+      this.gateSoundEl.textContent = t.gateSoundOn;
     }
     this.gateOverlayEl?.classList.remove('hidden');
     this.deps.appRootEl?.classList.add('ready');

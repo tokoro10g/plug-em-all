@@ -1,6 +1,6 @@
 import type { DailyIndexEntry } from '../core/dailyClient';
 import { formatTimeMs } from '../core/gameState';
-import type { Language } from '../core/i18n';
+import { getStrings, type Language } from '../core/i18n';
 import { STAGES } from '../core/stages';
 import { getStageRecord, loadProgress } from '../core/storage';
 
@@ -34,24 +34,22 @@ export function renderDailyBar(
   els: DailyBarViewElements,
   state: DailyBarRenderState
 ): number {
-  const isJa = state.lang === 'ja';
+  const t = getStrings(state.lang);
   const progress = loadProgress();
   const unlocked = isDailyUnlockedFromProgress(progress, state.isDev);
 
   if (!unlocked) {
-    els.titleEl.textContent = isJa ? '🔒 デイリーチャレンジ' : '🔒 Daily Challenge';
-    els.metaEl.textContent = isJa
-      ? `全${STAGES.length}ステージクリアで解放`
-      : `Clear all ${STAGES.length} stages to unlock`;
+    els.titleEl.textContent = t.dailyLockedTitle;
+    els.metaEl.textContent = t.dailyLockedMeta(STAGES.length);
     els.btnPlay.disabled = true;
     els.btnPrev.disabled = true;
     els.btnNext.disabled = true;
     return state.index;
   }
 
-  els.titleEl.textContent = isJa ? '📅 デイリーチャレンジ' : '📅 Daily Challenge';
+  els.titleEl.textContent = t.dailyTitle;
   if (state.entries.length === 0) {
-    els.metaEl.textContent = isJa ? '本日の問題を準備中...' : 'Preparing today...';
+    els.metaEl.textContent = t.dailyPreparing;
     els.btnPlay.disabled = true;
     els.btnPrev.disabled = true;
     els.btnNext.disabled = true;
@@ -74,13 +72,9 @@ export function renderDailyBar(
     const rankStr = rec.bestRank ?? '-';
     const timeStr = formatTimeMs(rec.bestTimeMs);
     const badge = rec.bestRank === 'S' ? '👑' : '✅';
-    els.metaEl.textContent = isJa
-      ? `${badge} ${entry.dateKey} · ランク ${rankStr} · ${timeStr}`
-      : `${badge} ${entry.dateKey} · Rank ${rankStr} · ${timeStr}`;
+    els.metaEl.textContent = t.dailyClearedMeta(badge, entry.dateKey, rankStr, timeStr);
   } else {
-    els.metaEl.textContent = isJa
-      ? `${entry.dateKey} · 正解率 ${ratePct}%`
-      : `${entry.dateKey} · ${ratePct}%`;
+    els.metaEl.textContent = t.dailyMeta(entry.dateKey, ratePct);
   }
 
   return safeIndex;

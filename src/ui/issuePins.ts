@@ -4,7 +4,7 @@ import {
   STRIP_CORD_OBSTACLE_ID,
 } from '../core/collision';
 import type { GameSnapshot } from '../core/gameState';
-import type { Language } from '../core/i18n';
+import { getStrings, type Language } from '../core/i18n';
 import type { IssueCode } from '../core/types';
 import type { StageScene } from '../scene/StageScene';
 
@@ -14,27 +14,27 @@ export function formatIssuePinLabel(
   obstacleId: string | undefined,
   lang: Language
 ): string {
-  const isJa = lang === 'ja';
+  const t = getStrings(lang);
   switch (issueCode) {
     case 'no_ground_hole':
-      return isJa ? 'アース穴なし' : 'No Ground';
+      return t.pinNoGround;
     case 'wrong_orientation_usb_a':
-      return isJa ? 'USB裏表' : 'Flip USB';
+      return t.pinFlipUsb;
     case 'wrong_orientation_3p':
     case 'wrong_orientation_plug':
-      return isJa ? '向き違い' : 'Rotate';
+      return t.pinRotate;
     case 'wrong_port':
-      return isJa ? '端子違い' : 'Wrong Port';
+      return t.pinWrongPort;
     case 'obstacle_collision':
-      if (obstacleId === DESK_SURFACE_OBSTACLE_ID) return isJa ? '机と干渉' : 'Desk!';
-      if (obstacleId === STRIP_BODY_OBSTACLE_ID) return isJa ? 'タップ干渉' : 'Strip!';
-      if (obstacleId === STRIP_CORD_OBSTACLE_ID) return isJa ? '元線干渉' : 'Cord!';
-      if (obstacleId?.includes('switch')) return isJa ? 'スイッチ干渉' : 'Switch!';
-      return isJa ? '障害物干渉' : 'Blocked!';
+      if (obstacleId === DESK_SURFACE_OBSTACLE_ID) return t.pinDesk;
+      if (obstacleId === STRIP_BODY_OBSTACLE_ID) return t.pinStrip;
+      if (obstacleId === STRIP_CORD_OBSTACLE_ID) return t.pinCord;
+      if (obstacleId?.includes('switch')) return t.pinSwitch;
+      return t.pinBlocked;
     case 'entity_overlap':
-      return isJa ? '隣と干渉' : 'Overlap';
+      return t.pinOverlap;
     default:
-      return isJa ? '干渉' : 'Issue';
+      return t.pinIssue;
   }
 }
 
