@@ -14,6 +14,8 @@ export interface GeneratorProfile {
   readonly rngPrefix: string;
   /** Whether to stop solver search after the first valid solution for fast browser generation. */
   readonly useFastPath: boolean;
+  /** Optional legacy fallback PRNG prefix when a fast-path search exhausts its retries. */
+  readonly fallbackRngPrefix?: string;
 }
 
 export const GENERATOR_PROFILES: Readonly<Record<GeneratorVersion, GeneratorProfile>> =
@@ -25,6 +27,7 @@ export const GENERATOR_PROFILES: Readonly<Record<GeneratorVersion, GeneratorProf
     v2: Object.freeze({
       rngPrefix: 'plug-em-all-fast-v2',
       useFastPath: true,
+      fallbackRngPrefix: 'plug-em-all-v3',
     }),
   });
 

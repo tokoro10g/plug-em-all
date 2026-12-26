@@ -651,7 +651,10 @@ export function generateDailyStage(
 export function generateRandomStageFast(
   seedKey: string,
   forcedArch?: DailyArchetype,
-  rngPrefix: string = getGeneratorProfile('v2').rngPrefix
+  rngPrefix: string = getGeneratorProfile('v2').rngPrefix,
+  fallbackRngPrefix: string = rngPrefix === getGeneratorProfile('v2').rngPrefix
+    ? (getGeneratorProfile('v2').fallbackRngPrefix ?? rngPrefix)
+    : rngPrefix
 ): GeneratedDailyResult {
   const defaultPrefix = getGeneratorProfile('v2').rngPrefix;
   const baseKey = `fast:${forcedArch ?? 'auto'}:${seedKey}`;
@@ -692,15 +695,15 @@ export function generateRandomStageFast(
     }
   }
 
-  // Fallback to guaranteed-solvable path using the same profile RNG prefix
-  const fallback = generateDailyStage(seedKey, forcedArch, rngPrefix);
+  // Fallback to guaranteed-solvable path using the profile's fallback RNG prefix
+  const fallback = generateDailyStage(seedKey, forcedArch, fallbackRngPrefix);
   dailyCache.set(cacheKey, fallback);
   return fallback;
 }
 
 /**
  * Dispatch stage generation using the registered profile for `version`
- * (`profile.useFastPath` and `profile.rngPrefix`).
+ * (`profile.useFastPath`, `profile.rngPrefix`, and optional `profile.fallbackRngPrefix`).
  */
 export function generateStageForVersion(
   version: GeneratorVersion,
@@ -709,7 +712,12 @@ export function generateStageForVersion(
 ): GeneratedDailyResult {
   const profile = getGeneratorProfile(version);
   return profile.useFastPath
-    ? generateRandomStageFast(seedKey, forcedArch, profile.rngPrefix)
+    ? generateRandomStageFast(
+        seedKey,
+        forcedArch,
+        profile.rngPrefix,
+        profile.fallbackRngPrefix ?? profile.rngPrefix
+      )
     : generateDailyStage(seedKey, forcedArch, profile.rngPrefix);
 }
 

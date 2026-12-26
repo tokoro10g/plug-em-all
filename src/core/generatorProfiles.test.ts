@@ -20,6 +20,7 @@ describe('generatorProfiles', () => {
     expect(getGeneratorProfile('v1').useFastPath).toBe(false);
     expect(getGeneratorProfile('v2').rngPrefix).toBe('plug-em-all-fast-v2');
     expect(getGeneratorProfile('v2').useFastPath).toBe(true);
+    expect(getGeneratorProfile('v2').fallbackRngPrefix).toBe('plug-em-all-v3');
 
     const prefixes = Object.values(GENERATOR_PROFILES).map((p) => p.rngPrefix);
     expect(new Set(prefixes).size).toBe(prefixes.length);
