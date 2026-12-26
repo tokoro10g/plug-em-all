@@ -3,6 +3,7 @@ import {
   buildMetallicBlades,
   buildStraightFadingCable,
   buildUsbMarkDecal,
+  createGrounded3PinBaseGeometry,
   createGroundPinRidgeGeometry,
   createPartGeometry,
   createRoundedBoxGeometry,
@@ -472,6 +473,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     adapter.boxes.some((b) => b.part === 'cable') &&
     adapter.ports.length >= 1 &&
     adapter.ports.every((p) => p.type === 'ac');
+  const isExtension3Pin = isExtensionCord && adapter.pinType === 'ac-3pin';
 
   for (const box of adapter.boxes) {
     if (isExtensionCord && box.part === 'cable') {
@@ -486,14 +488,24 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     bodyMaterials.push(mat);
 
     let geo: THREE.BufferGeometry;
+    let meshZ = box.cz;
     if (isExtensionCord && box.part === 'body') {
       const isMalePlug = Math.abs(box.cx) < 0.05 && Math.abs(box.cz) < 0.05;
       const isFemaleHead = box.cz > 0.6;
       if (isMalePlug) {
-        geo = createTapered2PinBodyGeometry(box.w, box.h, box.d);
+        if (isExtension3Pin) {
+          geo = createGrounded3PinBaseGeometry(box.w, box.h, box.d);
+          meshZ = AC_3PIN_BLADE_SLOT_Z;
+        } else {
+          geo = createTapered2PinBodyGeometry(box.w, box.h, box.d);
+        }
       } else if (isFemaleHead) {
-        geo = createTapered2PinBodyGeometry(box.w, box.d, box.h);
-        geo.rotateX(-Math.PI / 2);
+        if (isExtension3Pin) {
+          geo = createRoundedBoxGeometry(box.w, box.h, box.d, 0.12, 0.036);
+        } else {
+          geo = createTapered2PinBodyGeometry(box.w, box.d, box.h);
+          geo.rotateX(-Math.PI / 2);
+        }
       } else {
         geo = createRoundedBoxGeometry(box.w, box.h, box.d, 0.1, 0.032);
       }
@@ -503,16 +515,42 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       geo = createRoundedBoxGeometry(box.w, box.h, box.d, 0.14, 0.045);
     }
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(box.cx, box.cy, box.cz);
+    mesh.position.set(box.cx, box.cy, meshZ);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.userData = ownerData;
     root.add(mesh);
 
+    if (isExtension3Pin && box.part === 'body' && Math.abs(box.cx) < 0.05 && Math.abs(box.cz) < 0.05) {
+      const ridgeRadius = 0.135;
+      const ridgeLen = box.h * 0.64;
+      const ridgeGeo = createGroundPinRidgeGeometry(ridgeRadius, ridgeLen);
+      const ridge = new THREE.Mesh(ridgeGeo, mat);
+      ridge.position.set(0, 0, 0.16);
+      ridge.castShadow = false;
+      ridge.receiveShadow = false;
+      ridge.userData = ownerData;
+      root.add(ridge);
+
+      const bridgeGeo = new THREE.BoxGeometry(ridgeRadius * 1.98, ridgeLen - ridgeRadius, 0.18);
+      const bridge = new THREE.Mesh(bridgeGeo, mat);
+      bridge.position.set(0, (ridgeLen - ridgeRadius) / 2, 0.07);
+      bridge.castShadow = false;
+      bridge.userData = ownerData;
+      root.add(bridge);
+
+      const outRidge = new THREE.Mesh(ridgeGeo.clone(), outlineMaterial);
+      outRidge.position.copy(ridge.position);
+      outRidge.scale.setScalar(OUTLINE_SCALE_SELECTED);
+      outRidge.userData = { isOutline: true };
+      outlineGroup.add(outRidge);
+      outlineEntries.push({ mesh: outRidge });
+    }
+
     maxHalfDepth = Math.max(maxHalfDepth, Math.abs(box.cz) + box.d / 2);
 
     const outMesh = new THREE.Mesh(geo.clone(), outlineMaterial);
-    outMesh.position.set(box.cx, box.cy, box.cz);
+    outMesh.position.set(box.cx, box.cy, meshZ);
     outMesh.scale.setScalar(OUTLINE_SCALE_SELECTED);
     outMesh.userData = { isOutline: true };
     outlineGroup.add(outMesh);
@@ -575,7 +613,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
 
     const plugBox = adapter.boxes.find((b) => b.part === 'body' && Math.abs(b.cx) < 0.05 && Math.abs(b.cz) < 0.05);
     const plugTopY = plugBox ? plugBox.cy + plugBox.h / 2 : 0.6;
-    const plugTop = new THREE.Vector3(0, plugTopY - 0.02, 0);
+    const plugTop = new THREE.Vector3(0, plugTopY - 0.02, isExtension3Pin ? AC_3PIN_BLADE_SLOT_Z : 0);
 
     if (adapter.ports.length === 1) {
       const p = adapter.ports[0].localOffset;
@@ -584,7 +622,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       const headBackZ = p.z - headDepth;
       const pts = [
         plugTop,
-        new THREE.Vector3(0, Math.max(plugTopY + 0.08, p.y * 0.85), 0.04),
+        new THREE.Vector3(0, Math.max(plugTopY + 0.08, p.y * 0.85), isExtension3Pin ? AC_3PIN_BLADE_SLOT_Z + 0.04 : 0.04),
         new THREE.Vector3(0, p.y, Math.max(0.22, headBackZ * 0.45)),
         new THREE.Vector3(p.x, p.y, headBackZ + 0.04),
       ];

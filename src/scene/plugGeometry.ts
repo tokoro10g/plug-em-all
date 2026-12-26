@@ -179,7 +179,7 @@ export function createTapered2PinBodyGeometry(w: number, h: number, d: number): 
   return geo;
 }
 
-function createGrounded3PinBaseGeometry(w: number, h: number, d: number): THREE.BufferGeometry {
+export function createGrounded3PinBaseGeometry(w: number, h: number, d: number): THREE.BufferGeometry {
   const slabD = Math.min(d * 0.48, 0.32);
   const b = Math.min(0.026, w * 0.07, h * 0.07, slabD * 0.14);
   const innerW = Math.max(0.02, w - 2 * b);
