@@ -6,7 +6,7 @@ export function normalizeAngleNear(angle: number, reference: number): number {
   return reference + delta;
 }
 
-export function clampNumber(value: number, min: number, max: number): number {
+function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 

@@ -5,9 +5,7 @@ import type { DeviceDefinition, PowerStripDefinition, SocketDefinition } from '.
 import { createStadiumPrismGeometry } from './plugGeometry';
 import { createSurfaceTexture } from './surfaceTextures';
 
-export { createSurfaceTexture };
-
-export interface SocketVisual {
+interface SocketVisual {
   socket: SocketDefinition;
   hitMesh: THREE.Mesh;
   ringMesh: THREE.Mesh;

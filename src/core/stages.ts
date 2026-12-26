@@ -120,7 +120,7 @@ const S2_DESK_Y = -0.78;
 const S2_SIDE_Z = S2_STRIP_Z - 0.76; // 0.36 (front/desk-facing side wall!)
 const S2_HOME_Z = -1.85;
 
-export const STAGE_2: StageDefinition = {
+const STAGE_2: StageDefinition = {
   id: 'stage-2',
   number: 2,
   title: 'STAGE 2: サイドストーリー',
@@ -252,7 +252,7 @@ const S3_DESK_Y = -0.72;
 const S3_CHARGERS_Z = 2.05;
 const S3_DEVICES_Z = -2.45;
 
-export const STAGE_3: StageDefinition = {
+const STAGE_3: StageDefinition = {
   id: 'stage-3',
   number: 3,
   title: 'キミに決めた！',
@@ -387,7 +387,7 @@ const S4_Z_FRONT = S4_STRIP_Z - S4_ROW_GAP / 2;
 const S4_CHARGERS_Z = 2.25;
 const S4_DEVICES_Z = -2.45;
 
-export const STAGE_4: StageDefinition = {
+const STAGE_4: StageDefinition = {
   id: 'stage-4',
   number: 4,
   title: 'STAGE 4: アースってどこ？',

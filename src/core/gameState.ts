@@ -1,6 +1,5 @@
 import {
   evaluateBoardState,
-  type AdapterEvaluation,
   type ExtendedBoardEvaluation,
 } from './boardEvaluator';
 import {
@@ -44,7 +43,7 @@ import type {
   Vec3,
 } from './types';
 
-export type { AdapterEvaluation, ExtendedBoardEvaluation };
+export type { ExtendedBoardEvaluation };
 
 export interface GameSnapshot {
   stage: StageDefinition;
@@ -1268,4 +1267,3 @@ export function formatTimeMs(ms: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
 }
 
-export { ORIENTATION_IDENTITY };

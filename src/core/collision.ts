@@ -31,7 +31,7 @@ export const STRIP_CORD_OBSTACLE_ID = '__strip-cord__';
 export const DESK_SURFACE_OBSTACLE_ID = '__desk-surface__';
 
 /** Built-in switch obstacle IDs generated across stages and daily strips. */
-export const BUILTIN_SWITCH_OBSTACLE_IDS = new Set([
+const BUILTIN_SWITCH_OBSTACLE_IDS = new Set([
   'power-switch',
   'center-switch',
   'cube-switch',
@@ -45,9 +45,9 @@ export function isSwitchObstacleId(obstacleId: string | undefined): boolean {
 /** Local Z offset of the two vertical AC blade slots inside grounded 3-pin NEMA 5-15R sockets. */
 export const AC_3PIN_BLADE_SLOT_Z = -0.06;
 
-export const DEFAULT_CABLE_SOLID_LENGTH = 1.6;
-export const DEFAULT_CABLE_FADE_LENGTH = 0.75;
-export const DEFAULT_CABLE_RADIUS = 0.055;
+const DEFAULT_CABLE_SOLID_LENGTH = 1.6;
+const DEFAULT_CABLE_FADE_LENGTH = 0.75;
+const DEFAULT_CABLE_RADIUS = 0.055;
 
 /** Resolve the solid (collidable) and fade (visual-only) lengths of a cable exit. */
 export function resolveCableMetrics(cableExit: CableExit): {
@@ -64,7 +64,7 @@ export function resolveCableMetrics(cableExit: CableExit): {
 }
 
 /** Build the local-space axis-aligned box for the solid collidable portion of a straight cable. */
-export function getCableLocalBox(cableExit: CableExit): LocalBox | null {
+function getCableLocalBox(cableExit: CableExit): LocalBox | null {
   const { solidLength, radius, collidable } = resolveCableMetrics(cableExit);
   if (!collidable) return null;
 

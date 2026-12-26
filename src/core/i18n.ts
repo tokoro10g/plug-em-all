@@ -10,7 +10,7 @@ import type { ClearRank, IssueCode, StageDefinition } from './types';
 
 export type Language = 'ja' | 'en';
 
-export const LANG_STORAGE_KEY = 'plug-em-all.lang.v1';
+const LANG_STORAGE_KEY = 'plug-em-all.lang.v1';
 
 function getDefaultStorage(): StorageLike | null {
   try {
@@ -52,7 +52,7 @@ export function saveLanguage(
   }
 }
 
-export interface TutorialStepCopy {
+interface TutorialStepCopy {
   badge: string;
   title: string;
   desc: string;

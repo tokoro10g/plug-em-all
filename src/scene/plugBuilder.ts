@@ -23,7 +23,7 @@ import type {
   PortType,
 } from '../core/types';
 
-export type PlugHighlightMode = 'none' | 'hover' | 'selected' | 'conflict';
+type PlugHighlightMode = 'none' | 'hover' | 'selected' | 'conflict';
 
 export interface PlugVisual {
   deviceId: string;

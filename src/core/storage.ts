@@ -56,7 +56,7 @@ function getDefaultStorage(): StorageLike | null {
   return null;
 }
 
-export function createEmptyStats(): PlayerStats {
+function createEmptyStats(): PlayerStats {
   return {
     totalClears: 0,
     totalPlayTimeMs: 0,
@@ -70,7 +70,7 @@ export function createEmptyStats(): PlayerStats {
   };
 }
 
-export function createEmptyStageRecord(stageId: string): StageRecord {
+function createEmptyStageRecord(stageId: string): StageRecord {
   return {
     stageId,
     cleared: false,
@@ -118,7 +118,7 @@ export function loadProgress(storage: StorageLike | null = getDefaultStorage()):
   return { version: 1, stages: {} };
 }
 
-export function saveProgress(
+function saveProgress(
   data: ProgressStoreData,
   storage: StorageLike | null = getDefaultStorage()
 ): boolean {

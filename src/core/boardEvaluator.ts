@@ -41,7 +41,7 @@ export interface ExtendedBoardEvaluation extends BoardEvaluation {
   adapters: Record<string, AdapterEvaluation>;
 }
 
-export interface ResolvedWorldPose {
+interface ResolvedWorldPose {
   attached: boolean;
   anchor: Vec3 | null;
   orientation: Orientation3D;

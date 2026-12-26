@@ -139,7 +139,7 @@ export interface PowerStripDefinition {
   obstacles: ObstacleBox[];
 }
 
-export interface StageRankThresholds {
+interface StageRankThresholds {
   S: number; // ms
   A: number; // ms
   B: number; // ms
@@ -234,7 +234,7 @@ export type IssueCode =
   | 'obstacle_collision'
   | 'entity_overlap';
 
-export type DeviceValidationStatus =
+type DeviceValidationStatus =
   | 'unplugged'
   | 'valid'
   | 'conflict'

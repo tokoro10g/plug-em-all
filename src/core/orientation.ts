@@ -20,7 +20,7 @@ export const ORIENTATION_IDENTITY: Orientation3D = [
 ];
 
 /** Exact +90° (ccw = +1) or -90° (ccw = -1) right-handed rotation around a world cardinal axis. */
-export function axisRotation90(axis: CardinalAxis, dir: 1 | -1): Orientation3D {
+function axisRotation90(axis: CardinalAxis, dir: 1 | -1): Orientation3D {
   const s = dir; // sin(±90°) = ±1, cos(±90°) = 0
   switch (axis) {
     case 'x':
