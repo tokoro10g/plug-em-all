@@ -1,3 +1,5 @@
+import { getCompositeAdapterRestingXSpan, getRestingXSpan } from '../core/collision';
+import { orientationFromYStep } from '../core/orientation';
 import {
   create2Pto3PAdapter,
   create3PinExtension,
@@ -19,9 +21,39 @@ import {
   createUsbCCable,
   createYSplitterExtension,
 } from '../core/parts';
-import type { AdapterDefinition, DeviceDefinition, SocketDefinition, StageDefinition } from '../core/types';
+import type {
+  AdapterDefinition,
+  DeviceDefinition,
+  SocketDefinition,
+  StageDefinition,
+} from '../core/types';
 
 export type GalleryFilter = 'new' | 'all' | 'plugs' | 'adapters';
+
+/**
+ * Pack resting items edge-to-edge along X using exact collision-derived resting widths,
+ * centered around X = 0 with a uniform gap so zero overlap or uneven gaps occur.
+ */
+function packRowEvenly<T extends { homePosition: { x: number; y: number; z: number } }>(
+  items: T[],
+  getSpan: (item: T) => { minX: number; maxX: number },
+  gap: number
+): void {
+  if (items.length === 0) return;
+  const spans = items.map(getSpan);
+  const widths = spans.map((s) => s.maxX - s.minX);
+  const totalWidth = widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, items.length - 1);
+
+  let cursorX = -totalWidth / 2;
+  items.forEach((item, i) => {
+    const span = spans[i];
+    item.homePosition = {
+      ...item.homePosition,
+      x: Number((cursorX - span.minX).toFixed(3)),
+    };
+    cursorX += widths[i] + gap;
+  });
+}
 
 /**
  * Builds a clean dev-only showcase stage for inspecting reusable parts in 3D.
@@ -53,47 +85,68 @@ export function buildPartsGalleryStage(filter: GalleryFilter = 'new'): StageDefi
   } else {
     const showPlugs = filter === 'all' || filter === 'plugs';
     const showAdapters = filter === 'all' || filter === 'adapters';
+    const origin = { x: 0, y: deskY, z: -2.0 };
+    const adOrigin = { x: 0, y: deskY, z: 2.35 };
 
     sockets.push(
       { id: 'g-s1', label: '3P', type: 'ac', x: -2.2, y: 0, z: 0, baseRotation: 0, supports3Pin: true },
       { id: 'g-s2', label: 'AC1', type: 'ac', x: -0.9, y: 0, z: 0, baseRotation: 0, supports3Pin: false },
       { id: 'g-s3', label: 'AC2', type: 'ac', x: 0.4, y: 0, z: 0, baseRotation: 0, supports3Pin: false },
       { id: 'g-s4', label: 'USB-A', type: 'usb-a', x: 1.6, y: 0, z: 0, baseRotation: 0 },
-      { id: 'g-s5', label: 'USB-C', x: 2.3, y: 0, z: 0, type: 'usb-c', baseRotation: 0 }
+      { id: 'g-s5', label: 'USB-C', type: 'usb-c', x: 2.3, y: 0, z: 0, baseRotation: 0 }
     );
 
     if (showPlugs) {
       const plugsRow: DeviceDefinition[] = [
-        createPlain2PinPlug({ id: 'gal-2p', homePosition: { x: -4.2, y: deskY, z: -2.0 } }),
-        createSideExitPlug({ id: 'gal-side', homePosition: { x: -3.2, y: deskY, z: -2.0 } }),
-        createLShapedPlug({ id: 'gal-l', homePosition: { x: -2.1, y: deskY, z: -2.0 } }),
-        createGrounded3PinPlug({ id: 'gal-3p', homePosition: { x: -0.9, y: deskY, z: -2.0 } }),
-        createLargeWallWart({ id: 'gal-wart-side', homePosition: { x: 0.5, y: deskY, z: -2.0 } }),
-        createLargeWallWart({ id: 'gal-wart-top', homePosition: { x: 2.1, y: deskY, z: -2.0 }, cableExitSide: 'top' }),
-        createUsbACable({ id: 'gal-usba-w', homePosition: { x: 3.3, y: deskY, z: -2.0 }, variant: 'white' }),
-        createUsbACable({ id: 'gal-usba-b', homePosition: { x: 4.1, y: deskY, z: -2.0 }, variant: 'black' }),
-        createUsbACable({ id: 'gal-usba-o', homePosition: { x: 4.9, y: deskY, z: -2.0 }, variant: 'red' }),
-        createUsbACable({ id: 'gal-usba-s', homePosition: { x: 5.7, y: deskY, z: -2.0 }, variant: 'silver-braid' }),
-        createUsbCCable({ id: 'gal-usbc', homePosition: { x: 6.6, y: deskY, z: -2.0 } }),
+        createPlain2PinPlug({ id: 'gal-2p', homePosition: { ...origin } }),
+        createSideExitPlug({ id: 'gal-side', homePosition: { ...origin } }),
+        createLShapedPlug({ id: 'gal-l', homePosition: { ...origin } }),
+        createGrounded3PinPlug({ id: 'gal-3p', homePosition: { ...origin } }),
+        createLargeWallWart({ id: 'gal-wart-side', homePosition: { ...origin } }),
+        createLargeWallWart({ id: 'gal-wart-top', homePosition: { ...origin }, cableExitSide: 'top' }),
+        createUsbACable({ id: 'gal-usba-w', homePosition: { ...origin }, variant: 'white' }),
+        createUsbACable({ id: 'gal-usba-b', homePosition: { ...origin }, variant: 'black' }),
+        createUsbACable({ id: 'gal-usba-o', homePosition: { ...origin }, variant: 'red' }),
+        createUsbACable({ id: 'gal-usba-s', homePosition: { ...origin }, variant: 'silver-braid' }),
+        createUsbCCable({ id: 'gal-usbc', homePosition: { ...origin } }),
       ];
+      packRowEvenly(
+        plugsRow,
+        (dev) => {
+          const v = dev.variants[dev.defaultMode];
+          return getRestingXSpan(v?.boxes ?? [], orientationFromYStep(v?.initialRotation ?? 0));
+        },
+        0.42
+      );
       devices.push(...plugsRow);
     }
 
     if (showAdapters) {
       const adaptersRow: AdapterDefinition[] = [
-        create3PinExtension({ id: 'gal-ext-3p', homePosition: { x: -4.6, y: deskY, z: 2.3 } }),
-        createShortBentExtension({ id: 'gal-ext-l', homePosition: { x: -3.4, y: deskY, z: 2.3 } }),
-        createYSplitterExtension({ id: 'gal-ext-y', homePosition: { x: -1.8, y: deskY, z: 2.3 } }),
-        create2Pto3PAdapter({ id: 'gal-conv-3p', homePosition: { x: -0.2, y: deskY, z: 2.3 } }),
-        createCorner3WayTap({ id: 'gal-tap-3', homePosition: { x: 0.9, y: deskY, z: 2.3 } }),
-        createRotatedTopTripleTap({ id: 'gal-tap-r', homePosition: { x: 2.0, y: deskY, z: 2.3 } }),
-        createSingleUsbACharger({ id: 'gal-ch-1', homePosition: { x: 3.0, y: deskY, z: 2.3 }, variant: 'white' }),
-        createDualUsbACharger({ id: 'gal-ch-2', homePosition: { x: 4.0, y: deskY, z: 2.3 } }),
-        createSlimDualUsbACharger({ id: 'gal-ch-slim', homePosition: { x: 5.0, y: deskY, z: 2.3 } }),
-        createSidePortUsbACharger({ id: 'gal-ch-side', homePosition: { x: 5.9, y: deskY, z: 2.3 } }),
-        createCompactCubeUsbACharger({ id: 'gal-ch-cube', homePosition: { x: 6.8, y: deskY, z: 2.3 } }),
-        createComboUsbCharger({ id: 'gal-ch-gan', homePosition: { x: 7.9, y: deskY, z: 2.3 } }),
+        create3PinExtension({ id: 'gal-ext-3p', homePosition: { ...adOrigin } }),
+        createShortBentExtension({ id: 'gal-ext-l', homePosition: { ...adOrigin } }),
+        createYSplitterExtension({ id: 'gal-ext-y', homePosition: { ...adOrigin } }),
+        create2Pto3PAdapter({ id: 'gal-conv-3p', homePosition: { ...adOrigin } }),
+        createCorner3WayTap({ id: 'gal-tap-3', homePosition: { ...adOrigin } }),
+        createRotatedTopTripleTap({ id: 'gal-tap-r', homePosition: { ...adOrigin } }),
+        createSingleUsbACharger({ id: 'gal-ch-1', homePosition: { ...adOrigin }, variant: 'white' }),
+        createDualUsbACharger({ id: 'gal-ch-2', homePosition: { ...adOrigin } }),
+        createSlimDualUsbACharger({ id: 'gal-ch-slim', homePosition: { ...adOrigin } }),
+        createSidePortUsbACharger({ id: 'gal-ch-side', homePosition: { ...adOrigin } }),
+        createCompactCubeUsbACharger({ id: 'gal-ch-cube', homePosition: { ...adOrigin } }),
+        createComboUsbCharger({ id: 'gal-ch-gan', homePosition: { ...adOrigin } }),
       ];
+      const devicesById = new Map(devices.map((d) => [d.id, d]));
+      packRowEvenly(
+        adaptersRow,
+        (ad) =>
+          getCompositeAdapterRestingXSpan(
+            ad,
+            orientationFromYStep(ad.initialRotation ?? 0),
+            devicesById
+          ),
+        0.48
+      );
       adapters.push(...adaptersRow);
     }
   }
