@@ -1,6 +1,6 @@
 import './style.css';
 import { SoundEffects } from './audio/sfx';
-import { evaluateClearAchievements, SPECIAL_ACHIEVEMENTS } from './core/achievements';
+import { evaluateClearAchievements } from './core/achievements';
 import { formatDifficultyStars, solutionRateToStars } from './core/difficulty';
 import {
   encodeDailyHash,
@@ -48,11 +48,20 @@ import {
 import type { StageDefinition } from './core/types';
 import { ResultEffects } from './scene/ResultEffects';
 import { OpeningController } from './scene/OpeningController';
-import { generateMegaOpeningSetup } from './scene/megaAssembly';
 import { renderResultCardDataUrl } from './scene/resultCardRenderer';
 import { StageScene } from './scene/StageScene';
 import { TUTORIAL_STEP_COUNT, TutorialController } from './scene/TutorialController';
+import {
+  isDailyUnlockedFromProgress,
+  renderDailyBar as renderDailyBarView,
+} from './ui/dailyBar';
 import { IssuePinOverlay } from './ui/issuePins';
+import { MegaSandboxController } from './ui/megaSandbox';
+import {
+  computeResultBonuses,
+  populateResultTexts as populateResultTextViews,
+  ResultSequenceAnimator,
+} from './ui/resultSequence';
 import { ShareActionsController } from './ui/shareActions';
 import { renderStatsModalContent } from './ui/statsRenderer';
 import { TitlePeekController } from './ui/titlePeek';
@@ -240,8 +249,6 @@ const opening = new OpeningController({
     }
   },
 });
-let resultAnimTimers: number[] = [];
-let resultRollRafId = 0;
 let resultSafetyTimer = 0;
 let comboCount = 0;
 let comboHideTimer = 0;
@@ -601,57 +608,25 @@ function hideStatsModal(): void {
 const isDev = Boolean(import.meta.env?.DEV);
 
 function isDailyUnlocked(): boolean {
-  if (isDev) return true;
-  const progress = loadProgress();
-  return STAGES.every((s) => Boolean(progress.stages[s.id]?.cleared));
+  return isDailyUnlockedFromProgress(loadProgress(), isDev);
 }
 
 function renderDailyBar(): void {
-  const isJa = lang === 'ja';
-  const progress = loadProgress();
-
-  if (!isDailyUnlocked()) {
-    dailyPlayTitleEl.textContent = isJa ? '🔒 デイリーチャレンジ' : '🔒 Daily Challenge';
-    dailyPlayMetaEl.textContent = isJa
-      ? `全${STAGES.length}ステージクリアで解放`
-      : `Clear all ${STAGES.length} stages to unlock`;
-    btnDailyPlay.disabled = true;
-    btnDailyPrev.disabled = true;
-    btnDailyNext.disabled = true;
-    return;
-  }
-
-  dailyPlayTitleEl.textContent = isJa ? '📅 デイリーチャレンジ' : '📅 Daily Challenge';
-  if (dailyEntries.length === 0) {
-    dailyPlayMetaEl.textContent = isJa ? '本日の問題を準備中...' : 'Preparing today...';
-    btnDailyPlay.disabled = true;
-    btnDailyPrev.disabled = true;
-    btnDailyNext.disabled = true;
-    return;
-  }
-  const safeIndex = Math.max(0, Math.min(dailyIndex, dailyEntries.length - 1));
-  dailyIndex = safeIndex;
-  const entry = dailyEntries[safeIndex];
-  const ratePct = (entry.solutionRate * 100).toFixed(1);
-  const rec = progress.stages[`daily-${entry.dateKey}`] ?? getStageRecord(`daily-${entry.dateKey}`);
-  btnDailyPlay.disabled = false;
-  btnDailyPlay.classList.toggle('cleared', Boolean(rec.cleared));
-  btnDailyPlay.classList.toggle('rank-s', Boolean(rec.cleared && rec.bestRank === 'S'));
-  btnDailyPrev.disabled = safeIndex <= 0;
-  btnDailyNext.disabled = safeIndex >= dailyEntries.length - 1;
-
-  if (rec.cleared && rec.bestTimeMs !== null) {
-    const rankStr = rec.bestRank ?? '-';
-    const timeStr = formatTimeMs(rec.bestTimeMs);
-    const badge = rec.bestRank === 'S' ? '👑' : '✅';
-    dailyPlayMetaEl.textContent = isJa
-      ? `${badge} ${entry.dateKey} · ランク ${rankStr} · ${timeStr}`
-      : `${badge} ${entry.dateKey} · Rank ${rankStr} · ${timeStr}`;
-  } else {
-    dailyPlayMetaEl.textContent = isJa
-      ? `${entry.dateKey} · 正解率 ${ratePct}%`
-      : `${entry.dateKey} · ${ratePct}%`;
-  }
+  dailyIndex = renderDailyBarView(
+    {
+      titleEl: dailyPlayTitleEl,
+      metaEl: dailyPlayMetaEl,
+      btnPlay: btnDailyPlay,
+      btnPrev: btnDailyPrev,
+      btnNext: btnDailyNext,
+    },
+    {
+      lang,
+      isDev,
+      entries: dailyEntries,
+      index: dailyIndex,
+    }
+  );
 }
 
 void loadDailyManifest().then((manifest) => {
@@ -1054,23 +1029,15 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
   }
 }
 
-function getResultBonuses(snap: GameSnapshot): { label: string; secret?: boolean }[] {
-  const t = getStrings(lang);
-  const bonuses: { label: string; secret?: boolean }[] = [];
-  if (snap.resetCount === 0) bonuses.push({ label: t.bonusNoReset });
-  const usbDirect = Object.values(snap.placements).filter(
-    (p) => p.socketId !== null && p.mode !== 'ac'
-  ).length;
-  if (usbDirect > 0) bonuses.push({ label: t.bonusDirectUsb(usbDirect) });
-  const earned = evaluateClearAchievements(snap);
-  for (const achId of earned) {
-    const def = SPECIAL_ACHIEVEMENTS.find((a) => a.id === achId);
-    if (def) {
-      bonuses.push({ label: lang === 'ja' ? def.labelJa : def.labelEn, secret: true });
-    }
-  }
-  return bonuses;
-}
+const resultAnimator = new ResultSequenceAnimator({
+  resultFx,
+  sfx,
+  cardEl: resultCardEl,
+  rankEl: resultRankEl,
+  timeEl: resultTimeEl,
+  bonusesEl: resultBonusesEl,
+  isClearedScreen: () => screen === 'cleared',
+});
 
 async function ensureResultCardDataUrl(): Promise<string> {
   if (lastResultCardDataUrl) return lastResultCardDataUrl;
@@ -1084,130 +1051,41 @@ async function ensureResultCardDataUrl(): Promise<string> {
     dragCount: lastClearSnap.dragCount,
     tapCount: lastClearSnap.tapCount,
     isNewBest: lastClearSaved.isNewBest,
-    bonuses: getResultBonuses(lastClearSnap),
+    bonuses: computeResultBonuses(lastClearSnap, lang),
     boardSnapshotDataUrl: lastSnapshotDataUrl,
   });
   return lastResultCardDataUrl;
 }
 
 function populateResultTexts(snap: GameSnapshot, saved: ClearRecordResult): void {
-  const t = getStrings(lang);
-  const rank = snap.rank ?? 'C';
-  const clearMs = snap.clearTimeMs ?? snap.elapsedMs;
-  resultHeadingEl.textContent =
-    snap.stage.number > 0
-      ? t.stageClearHeading(snap.stage.number)
-      : `${getStageDisplayTitle(snap.stage, lang)} CLEAR!`;
-  const diffLabel = lang === 'ja' ? snap.stage.difficultyLabelJa : snap.stage.difficultyLabelEn;
-  resultDifficultyEl.textContent = diffLabel ?? '';
-  resultDifficultyEl.classList.toggle('hidden', !diffLabel);
-  resultRankEl.textContent = rank;
-  resultRankEl.className = `rank-badge rank-${rank}`;
-  resultTimeEl.textContent = formatTimeMs(clearMs);
-
-  resultNewBestEl.classList.toggle('hidden', !saved.isNewBest);
-  if (saved.isNewBest && saved.prevBestTimeMs !== null) {
-    const diff = saved.prevBestTimeMs - clearMs;
-    resultBestSubEl.textContent = t.newBestImproved(formatTimeMs(diff));
-    resultBestSubEl.className = 'result-best-sub improved';
-  } else if (saved.isNewBest) {
-    resultBestSubEl.textContent = t.firstClearSaved;
-    resultBestSubEl.className = 'result-best-sub improved';
-  } else if (saved.record.bestTimeMs !== null) {
-    resultBestSubEl.textContent = t.bestSub(formatTimeMs(saved.record.bestTimeMs));
-    resultBestSubEl.className = 'result-best-sub';
-  } else {
-    resultBestSubEl.textContent = '';
-    resultBestSubEl.className = 'result-best-sub';
-  }
-
-  resultMovesEl.textContent = t.hudMoves(snap.moveCount);
-
-  const bonuses = getResultBonuses(snap);
   lastResultCardDataUrl = '';
-
-  resultBonusesEl.innerHTML = bonuses
-    .map(
-      (b, i) =>
-        `<span class="bonus-tag${b.secret ? ' secret-achievement' : ''}" style="animation-delay: ${460 + i * 95}ms">${b.label}</span>`
-    )
-    .join('');
-
-  btnShareImage.textContent = t.shareWithImageBtn;
-  btnShareImage.classList.remove('copied');
-  btnShareCopy.textContent = t.copyLabel;
-  btnShareCopy.classList.remove('copied');
-
-  const curIdx = STAGES.findIndex((s) => s.id === snap.stage.id);
-  const hasNext = curIdx >= 0 && curIdx < STAGES.length - 1;
-  btnNextStage.classList.toggle('hidden', !hasNext);
-  btnRetry.className = hasNext ? 'secondary-btn' : 'primary-btn';
+  populateResultTextViews(
+    {
+      headingEl: resultHeadingEl,
+      difficultyEl: resultDifficultyEl,
+      rankEl: resultRankEl,
+      timeEl: resultTimeEl,
+      newBestEl: resultNewBestEl,
+      bestSubEl: resultBestSubEl,
+      movesEl: resultMovesEl,
+      bonusesEl: resultBonusesEl,
+      btnShareImage,
+      btnShareCopy,
+      btnNextStage,
+      btnRetry,
+    },
+    snap,
+    saved,
+    lang
+  );
 }
 
 function clearResultAnimations(): void {
-  cancelAnimationFrame(resultRollRafId);
-  for (const id of resultAnimTimers) window.clearTimeout(id);
-  resultAnimTimers = [];
-  resultFx.stop();
-  resultCardEl.classList.remove('slam');
-  resultRankEl.classList.remove('rank-slam');
+  resultAnimator.clear();
 }
 
 function playResultDopamineSequence(snap: GameSnapshot, saved: ClearRecordResult): void {
-  clearResultAnimations();
-  const clearMs = snap.clearTimeMs ?? snap.elapsedMs;
-  const rank = snap.rank ?? 'C';
-
-  // 1. Immediate confetti + electric sparks cannon burst!
-  resultFx.burst(rank, saved.isNewBest);
-
-  // 2. Slot-machine time roll-up (00:00.00 -> clearMs over 460ms with rising digital tick SFX!)
-  const rollDuration = 460;
-  const startTime = performance.now();
-  let lastTickStep = -1;
-  resultRankEl.style.opacity = '0';
-
-  const rollFrame = (now: number): void => {
-    const raw = Math.min(1, (now - startTime) / rollDuration);
-    const eased = 1 - Math.pow(1 - raw, 3);
-    resultTimeEl.textContent = formatTimeMs(Math.round(clearMs * eased));
-
-    const tickStep = Math.floor(raw * 10);
-    if (tickStep > lastTickStep && raw < 1) {
-      lastTickStep = tickStep;
-      sfx.playResultTick(raw);
-    }
-
-    if (raw < 1) {
-      resultRollRafId = requestAnimationFrame(rollFrame);
-      return;
-    }
-
-    // 3. Final lock-in: Rank stamp SLAM + card micro-shake + bass/chime impact!
-    resultTimeEl.textContent = formatTimeMs(clearMs);
-    resultRankEl.style.opacity = '';
-    resultRankEl.classList.remove('rank-slam');
-    resultCardEl.classList.remove('slam');
-    void resultRankEl.offsetWidth;
-    resultRankEl.classList.add('rank-slam');
-    resultCardEl.classList.add('slam');
-    sfx.playRankSlam(rank === 'S' || rank === 'A' || saved.isNewBest);
-
-    // Extra second celebratory burst for S rank, NEW BEST, or secret achievement!
-    if (rank === 'S' || saved.isNewBest || evaluateClearAchievements(snap).length > 0) {
-      resultFx.burst(rank === 'S' || evaluateClearAchievements(snap).length > 0 ? 'S' : rank, true);
-    }
-  };
-  resultRollRafId = requestAnimationFrame(rollFrame);
-
-  // 4. Staggered bonus pop SFX synced with each bonus-tag CSS pop-in!
-  const bonusCount = resultBonusesEl.children.length;
-  for (let i = 0; i < bonusCount; i++) {
-    const tid = window.setTimeout(() => {
-      if (screen === 'cleared') sfx.playBonusPop(i);
-    }, 460 + i * 95);
-    resultAnimTimers.push(tid);
-  }
+  resultAnimator.play(snap, saved);
 }
 
 function showResultModal(snap: GameSnapshot, saved: ClearRecordResult): void {
@@ -1589,71 +1467,19 @@ const initialSharedDaily = forceMegaMode ? null : parseDailyHash(window.location
 
 titlePeek.bindEvents();
 
-let megaTargetParts = 100;
-let megaLabelEl: HTMLSpanElement | null = null;
+const megaSandbox = new MegaSandboxController({
+  getGame: () => game,
+  getScene: () => stageScene,
+  opening,
+  canRerollOnSlider: () => screen === 'title' || screen === 'opening',
+  tryResumeAudio: () => sfx.tryResume(),
+});
 
 if (forceMegaMode) {
-  const panel = document.createElement('div');
-  panel.style.cssText =
-    'position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:rgba(15,23,42,0.84);color:#f8fafc;font:700 13px/1 var(--font-main);box-shadow:0 8px 24px rgba(15,23,42,0.28);';
-
-  megaLabelEl = document.createElement('span');
-  megaLabelEl.textContent = `MEGA ${megaTargetParts}`;
-  megaLabelEl.style.minWidth = '74px';
-
-  const slider = document.createElement('input');
-  slider.type = 'range';
-  slider.min = '10';
-  slider.max = '200';
-  slider.step = '10';
-  slider.value = String(megaTargetParts);
-  slider.setAttribute('aria-label', 'Mega assembly target part count');
-  slider.style.cssText = 'width:130px;accent-color:#38bdf8;cursor:pointer;';
-  slider.addEventListener('input', () => {
-    megaTargetParts = Number(slider.value);
-    if (megaLabelEl) megaLabelEl.textContent = `MEGA ${megaTargetParts}`;
-  });
-  slider.addEventListener('change', () => {
-    if (screen !== 'title' && screen !== 'opening') return;
-    sfx.tryResume();
-    launchMegaSandbox();
-  });
-
-  panel.append(megaLabelEl, slider);
-  document.body.appendChild(panel);
+  megaSandbox.mountPanel();
 }
 
-const launchMegaSandbox = (): void => {
-  const minAccepted = Math.floor(megaTargetParts * 0.8);
-  let mega = generateMegaOpeningSetup(() => game, megaTargetParts);
-  let bestActual = mega.adapterCount + mega.deviceCount;
-  for (let retry = 0; retry < 8 && bestActual < minAccepted; retry++) {
-    const candidate = generateMegaOpeningSetup(() => game, megaTargetParts);
-    const candActual = candidate.adapterCount + candidate.deviceCount;
-    if (candActual > bestActual) {
-      mega = candidate;
-      bestActual = candActual;
-    }
-  }
-  const actual = bestActual;
-  if (megaLabelEl) megaLabelEl.textContent = `MEGA ${actual}/${megaTargetParts}`;
-  console.info(
-    `[MEGA TAKO-ASHI] Generated ${mega.adapterCount} adapters + ${mega.deviceCount} devices (${actual}/${megaTargetParts} parts, ${mega.steps.length} steps, endZoom=${mega.suggestedEndZoom.toFixed(2)})`
-  );
-  const stepIntervalMs = actual >= 150 ? 12 : actual >= 80 ? 14 : actual >= 50 ? 20 : 28;
-  const stepsPerTick = actual >= 500 ? 8 : actual >= 250 ? 5 : actual >= 120 ? 3 : 1;
-  const endZoom = stageScene
-    ? stageScene.computeFitZoomFactor(mega.suggestedRadius)
-    : mega.suggestedEndZoom;
-  opening.playOpeningAnimation(mega, {
-    stayInPeek: true,
-    stepIntervalMs,
-    stepsPerTick,
-    endZoom,
-    endTarget: mega.suggestedCenter,
-    onMounted: (scene) => scene.setSandboxZoomRange(Math.max(90, Math.ceil(endZoom * 26))),
-  });
-};
+const launchMegaSandbox = (): void => megaSandbox.launch();
 
 window.addEventListener('keydown', (e) => {
   if (opening.isOpeningGateActive() && (e.key === 'Enter' || e.key === ' ')) {
