@@ -5,6 +5,8 @@ import {
   createGrounded3PinPlug,
   createLargeWallWart,
   createLShapedPlug,
+  createLShapedUsbACable,
+  createLShapedUsbCCable,
   createPlain2PinPlug,
   createRotatedTopTripleTap,
   createShortBentExtension,
@@ -112,6 +114,19 @@ describe('part catalog & stage invariants', () => {
     expect(lPlug.variants.ac?.boxes.filter((b) => b.part === 'cable')).toHaveLength(2);
     expect(lPlug.variants.ac?.cableExit.dirY).toBe(0);
     expect(lPlug.variants.ac?.cableExit.dirZ).toBe(1);
+
+    const lUsbA = createLShapedUsbACable({ id: 'l-usba', homePosition: { x: 0, y: 0, z: 0 }, variant: 'silver-braid' });
+    expect(lUsbA.defaultMode).toBe('usb-a');
+    expect(lUsbA.cableStyle).toBe('braided');
+    expect(lUsbA.variants['usb-a']?.boxes.filter((b) => b.part === 'body')).toHaveLength(1);
+    expect(lUsbA.variants['usb-a']?.boxes.filter((b) => b.part === 'cable')).toHaveLength(2);
+    expect(lUsbA.variants['usb-a']?.cableExit.dirZ).toBe(1);
+
+    const lUsbC = createLShapedUsbCCable({ id: 'l-usbc', homePosition: { x: 0, y: 0, z: 0 }, variant: 'dark' });
+    expect(lUsbC.defaultMode).toBe('usb-c');
+    expect(lUsbC.variants['usb-c']?.boxes.filter((b) => b.part === 'body')).toHaveLength(1);
+    expect(lUsbC.variants['usb-c']?.boxes.filter((b) => b.part === 'cable')).toHaveLength(2);
+    expect(lUsbC.variants['usb-c']?.cableExit.dirZ).toBe(1);
   });
 
   it('keeps all main stages internally consistent with unique IDs and distinct wall-wart colors', () => {

@@ -1,5 +1,6 @@
 import { createDShapeGroundHoleGeometry } from './powerStripBuilder';
 import {
+  BRAID_REPEATS_PER_UNIT,
   buildMetallicBlades,
   buildStraightFadingCable,
   buildUsbMarkDecal,
@@ -9,6 +10,7 @@ import {
   createRoundedBoxGeometry,
   createStadiumPrismGeometry,
   createTapered2PinBodyGeometry,
+  getBraidedCableTexture,
   isLightColor,
   OUTLINE_SCALE_CONFLICT,
   OUTLINE_SCALE_HOVER,
@@ -73,7 +75,9 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
     variant.pinType === 'ac-2pin' &&
     Boolean(bodyBoxDef && bodyBoxDef.w < 0.6 && bodyBoxDef.h < 0.45 && Math.abs(exitDir.z) > 0.7);
   const isBentLPlug =
-    variant.pinType === 'ac-2pin' &&
+    (variant.pinType === 'ac-2pin' ||
+      variant.pinType === 'usb-a' ||
+      variant.pinType === 'usb-c') &&
     variant.boxes.filter((b) => b.part === 'body').length === 1 &&
     variant.boxes.filter((b) => b.part === 'cable').length === 2;
   const isPlain2Pin =
@@ -225,15 +229,10 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
   }
 
   // Smooth curved molded cord + ribbed strain-relief boot for bent L-shaped 2P plug (matches extension cords)
+  let neckBraidEndOffset = 0;
   if (isBentLPlug && bodyBoxDef) {
-    const cordColor = variant.boxes.find((b) => b.part === 'cable')?.color ?? device.color;
-    const cordMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(cordColor),
-      roughness: light ? 0.48 : 0.62,
-      metalness: 0.02,
-    });
-    bodyMaterials.push(cordMat);
-
+    const isBraided = device.cableStyle === 'braided';
+    const cordColor = device.cableColor ?? variant.boxes.find((b) => b.part === 'cable')?.color ?? device.color;
     const plugTopY = bodyBoxDef.cy + bodyBoxDef.h / 2;
     const startPt = new THREE.Vector3(bodyBoxDef.cx, plugTopY - 0.04, bodyBoxDef.cz);
     const endPt = new THREE.Vector3(
@@ -251,8 +250,31 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
       new THREE.Vector3(bodyBoxDef.cx, endPt.y, endPt.z - reachSpan * 0.55),
       endPt
     );
-    const visRadius = Math.max(resolveCableMetrics(variant.cableExit).radius * 0.86, 0.044);
+    const visRadius = Math.max(
+      resolveCableMetrics(variant.cableExit).radius * 0.86,
+      mode === 'ac' ? 0.044 : 0.032
+    );
     const tubeGeo = new THREE.TubeGeometry(curve, 24, visRadius, 12, false);
+
+    const neckBraidMap = isBraided ? getBraidedCableTexture().clone() : undefined;
+    if (neckBraidMap) {
+      // TubeGeometry maps U along curve length and V around the circumference
+      const neckRepeats = curve.getLength() * BRAID_REPEATS_PER_UNIT;
+      neckBraidEndOffset = neckRepeats;
+      neckBraidMap.repeat.set(neckRepeats, 1);
+      neckBraidMap.updateMatrix();
+      neckBraidMap.needsUpdate = true;
+    }
+
+    const cordMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(cordColor),
+      map: neckBraidMap,
+      roughness: isBraided ? 0.84 : light ? 0.48 : 0.62,
+      metalness: isBraided ? 0.22 : 0.02,
+    });
+    if (neckBraidMap) cordMat.userData.ownsMap = true;
+    bodyMaterials.push(cordMat);
+
     const tube = new THREE.Mesh(tubeGeo, cordMat);
     tube.castShadow = true;
     tube.receiveShadow = true;
@@ -270,11 +292,12 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
       roughness: 0.72,
     });
     bodyMaterials.push(ribMat);
+    const ribScale = mode === 'ac' ? 1 : 0.78;
     for (let i = 0; i < 3; i++) {
       const u = 0.05 + i * 0.055;
       const pt = curve.getPointAt(u);
       const tangent = curve.getTangentAt(u).normalize();
-      const s = 1 - i * 0.09;
+      const s = (1 - i * 0.09) * ribScale;
       const rib = new THREE.Mesh(
         createRoundedBoxGeometry(0.16 * s, 0.026, 0.14 * s, 0.028, 0.006),
         ribMat
@@ -338,18 +361,20 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
   }
   root.add(prongsGroup);
 
-  const cableGroup = buildStraightFadingCable(
+  const cableHandle = buildStraightFadingCable(
     device,
     mode,
     isPlain2Pin && !isBentLPlug,
     variant.cableExit,
     ownerData,
-    bodyMaterials
+    bodyMaterials,
+    neckBraidEndOffset
   );
+  const cableGroup = cableHandle.group;
   root.add(cableGroup);
 
   const setCableCompact = (compact: boolean): void => {
-    cableGroup.scale.set(1, compact ? 0.22 : 1, 1);
+    cableHandle.setScaleY(compact ? 0.22 : 1);
   };
 
   const setHighlight = (highlightMode: PlugHighlightMode, pulsePhase = 0, xray = false): void => {
