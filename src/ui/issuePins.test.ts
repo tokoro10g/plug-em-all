@@ -10,6 +10,7 @@ describe('formatIssuePinLabel', () => {
     expect(formatIssuePinLabel('wrong_orientation_plug', undefined, 'en')).toBe('Rotate');
     expect(formatIssuePinLabel('wrong_port', undefined, 'en')).toBe('Wrong Port');
     expect(formatIssuePinLabel('obstacle_collision', 'center-switch', 'ja')).toBe('スイッチ干渉');
+    expect(formatIssuePinLabel('obstacle_collision', 'switch-window', 'en')).toBe('Blocked!');
     expect(formatIssuePinLabel('obstacle_collision', '__desk-surface__', 'ja')).toBe('机と干渉');
     expect(formatIssuePinLabel('obstacle_collision', '__strip-body__', 'ja')).toBe('タップ干渉');
     expect(formatIssuePinLabel('entity_overlap', undefined, 'ja')).toBe('隣と干渉');

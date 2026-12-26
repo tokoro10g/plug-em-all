@@ -1,5 +1,6 @@
 import {
   DESK_SURFACE_OBSTACLE_ID,
+  isSwitchObstacleId,
   STRIP_BODY_OBSTACLE_ID,
   STRIP_CORD_OBSTACLE_ID,
 } from '../core/collision';
@@ -29,7 +30,7 @@ export function formatIssuePinLabel(
       if (obstacleId === DESK_SURFACE_OBSTACLE_ID) return t.pinDesk;
       if (obstacleId === STRIP_BODY_OBSTACLE_ID) return t.pinStrip;
       if (obstacleId === STRIP_CORD_OBSTACLE_ID) return t.pinCord;
-      if (obstacleId?.includes('switch')) return t.pinSwitch;
+      if (isSwitchObstacleId(obstacleId)) return t.pinSwitch;
       return t.pinBlocked;
     case 'entity_overlap':
       return t.pinOverlap;
