@@ -43,6 +43,8 @@ async function loadDifficulty() {
     server: { middlewareMode: true },
     appType: 'custom',
     logLevel: 'error',
+    // SSR-only load: skip the client dep scan, which errors when the server closes right after
+    optimizeDeps: { noDiscovery: true, include: [] },
   });
   try {
     return await server.ssrLoadModule('/src/core/difficulty.ts');
