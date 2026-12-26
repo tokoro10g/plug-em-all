@@ -19,6 +19,10 @@ on:
 permissions:
   contents: write # push screenshots to the daily-images branch
 
+concurrency:
+  group: post-daily
+  cancel-in-progress: false
+
 jobs:
   post:
     runs-on: ubuntu-latest

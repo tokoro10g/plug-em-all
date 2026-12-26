@@ -72,15 +72,29 @@ function buildAndPublishImage(dateKey, difficulty) {
   git(['init', '-q', '-b', 'daily-images']);
   git(['config', 'user.name', 'github-actions[bot]']);
   git(['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com']);
-  try {
-    git(['pull', '-q', remote, 'daily-images']);
-  } catch {
-    console.log('daily-images branch does not exist yet; creating it.');
+  // Retry pull --rebase + push so overlapping runs cannot fail on a non-fast-forward
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      git(['pull', '-q', '--rebase', remote, 'daily-images']);
+    } catch {
+      console.log('daily-images branch does not exist yet; creating it.');
+    }
+    fs.copyFileSync(out, path.join(dir, `${dateKey}.jpg`));
+    git(['add', '.']);
+    git(['commit', '-q', '-m', `Daily image ${dateKey}`, '--allow-empty']);
+    try {
+      git(['push', '-q', remote, 'daily-images']);
+      break;
+    } catch (err) {
+      if (attempt === 3) throw err;
+      console.warn('Push rejected; retrying...');
+      try {
+        git(['reset', '-q', '--hard', 'HEAD~1']);
+      } catch {
+        git(['update-ref', '-d', 'HEAD']); // first-ever commit has no parent
+      }
+    }
   }
-  fs.copyFileSync(out, path.join(dir, `${dateKey}.jpg`));
-  git(['add', '.']);
-  git(['commit', '-q', '-m', `Daily image ${dateKey}`, '--allow-empty']);
-  git(['push', '-q', remote, 'daily-images']);
   return `https://raw.githubusercontent.com/${repo}/daily-images/${dateKey}.jpg`;
 }
 
