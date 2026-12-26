@@ -26,6 +26,7 @@ import type {
 } from './types';
 
 import type { DailyArchetype } from './dailyClient';
+import { getStrings } from './i18n';
 import {
   createRng,
   formatDateKey,
@@ -115,7 +116,7 @@ function buildCandidate(
   let rankThresholds = { S: 25_000, A: 42_000, B: 65_000 };
 
   // Reusable Daily-exclusive part builders (distinct finishes + cable exit & prong rotation variety!)
-  const makeBrick = (id: string, label: string, shortName: string, x: number, wMin: number, wMax: number) => {
+  const makeBrick = (id: string, x: number, wMin: number, wMax: number) => {
     const color =
       id === 'lap-3'
         ? pick(rng, BRICK_COLORS_THIRD)
@@ -126,8 +127,6 @@ function buildCandidate(
     const crossProngs = rng() < 0.35;
     return createLargeWallWart({
       id,
-      name: label,
-      shortName,
       color,
       accentColor: id === 'lap-2' ? '#64748b' : id === 'lap-3' ? '#78716c' : '#3f4752',
       homePosition: { x, y: stripDeskY, z: devicesZ },
@@ -241,7 +240,7 @@ function buildCandidate(
     customObstacles = [
       {
         id: 'center-switch',
-        label: '中央スイッチ',
+        label: 'Center switch',
         box: {
           minX: switchX - 0.23,
           maxX: switchX + 0.23,
@@ -269,12 +268,10 @@ function buildCandidate(
       })
     );
     devices.push(
-      makeBrick('lap-1', '大型AC1', '大型1', -2.35, 1.32, 1.62),
-      makeBrick('lap-2', '大型AC2', '大型2', -0.9, 1.12, 1.42),
+      makeBrick('lap-1', -2.35, 1.32, 1.62),
+      makeBrick('lap-2', -0.9, 1.12, 1.42),
       createGrounded3PinPlug({
         id: 'mon',
-        name: '3Pプラグ',
-        shortName: '3P',
         homePosition: { x: 0.25, y: stripDeskY, z: devicesZ },
       }),
       ...makeUsbPair(1.15, 1.9)
@@ -320,18 +317,14 @@ function buildCandidate(
       makeTripleTap(1.35, chargersZ)
     );
     devices.push(
-      makeBrick('lap-1', '大型AC1', '大型1', -2.4, 1.32, 1.62),
-      makeBrick('lap-2', '大型AC2', '大型2', -0.95, 1.16, 1.42),
+      makeBrick('lap-1', -2.4, 1.32, 1.62),
+      makeBrick('lap-2', -0.95, 1.16, 1.42),
       createGrounded3PinPlug({
         id: 'mon',
-        name: '3Pプラグ',
-        shortName: '3P',
         homePosition: { x: 0.15, y: stripDeskY, z: devicesZ },
       }),
       createPlain2PinPlug({
         id: 'p-1',
-        name: '2Pプラグ',
-        shortName: '2P',
         homePosition: { x: 0.9, y: stripDeskY, z: devicesZ },
         color: pick(rng, ['#f4f4f5', '#27272a']),
       }),
@@ -353,7 +346,7 @@ function buildCandidate(
     customObstacles = [
       {
         id: 'cube-switch',
-        label: '主電源スイッチ',
+        label: 'Power switch',
         box: {
           minX: -width / 2 + 0.14,
           maxX: -width / 2 + 0.52,
@@ -376,18 +369,14 @@ function buildCandidate(
       cubeUsbCh
     );
     devices.push(
-      makeBrick('lap-1', '大型AC1', '大型1', -2.35, 1.32, 1.56),
-      makeBrick('lap-2', '大型AC2', '大型2', -0.9, 1.16, 1.38),
+      makeBrick('lap-1', -2.35, 1.32, 1.56),
+      makeBrick('lap-2', -0.9, 1.16, 1.38),
       createGrounded3PinPlug({
         id: 'mon',
-        name: '3Pプラグ',
-        shortName: '3P',
         homePosition: { x: 0.2, y: stripDeskY, z: devicesZ },
       }),
       createPlain2PinPlug({
         id: 'p-1',
-        name: '2Pプラグ',
-        shortName: '2P',
         homePosition: { x: 1.0, y: stripDeskY, z: devicesZ },
         color: pick(rng, ['#27272a', '#f4f4f5']),
       }),
@@ -418,25 +407,19 @@ function buildCandidate(
       makeExtension(1.65, chargersZ + 0.35)
     );
     devices.push(
-      makeBrick('lap-1', '大型AC1', '大型1', -2.4, 1.24, 1.52),
-      makeBrick('lap-2', '大型AC2', '大型2', -0.95, 1.14, 1.38),
+      makeBrick('lap-1', -2.4, 1.24, 1.52),
+      makeBrick('lap-2', -0.95, 1.14, 1.38),
       createGrounded3PinPlug({
         id: 'mon',
-        name: '3Pプラグ',
-        shortName: '3P',
         homePosition: { x: 0.15, y: stripDeskY, z: devicesZ },
       }),
       createPlain2PinPlug({
         id: 'p-1',
-        name: '2Pプラグ1',
-        shortName: '2P1',
         homePosition: { x: 0.9, y: stripDeskY, z: devicesZ },
         color: '#f4f4f5',
       }),
       createPlain2PinPlug({
         id: 'p-2',
-        name: '2Pプラグ2',
-        shortName: '2P2',
         homePosition: { x: 1.65, y: stripDeskY, z: devicesZ },
         color: '#27272a',
       }),
@@ -463,25 +446,19 @@ function buildCandidate(
       makeExtension(1.35, chargersZ)
     );
     devices.push(
-      makeBrick('lap-1', '大型AC1', '大型1', -2.35, 1.3, 1.56),
-      makeBrick('lap-2', '大型AC2', '大型2', -0.9, 1.14, 1.38),
+      makeBrick('lap-1', -2.35, 1.3, 1.56),
+      makeBrick('lap-2', -0.9, 1.14, 1.38),
       createGrounded3PinPlug({
         id: 'mon',
-        name: '3Pプラグ',
-        shortName: '3P',
         homePosition: { x: 0.2, y: stripDeskY, z: devicesZ },
       }),
       createPlain2PinPlug({
         id: 'p-1',
-        name: '2Pプラグ1',
-        shortName: '2P1',
         homePosition: { x: 0.95, y: stripDeskY, z: devicesZ },
         color: '#f4f4f5',
       }),
       createPlain2PinPlug({
         id: 'p-2',
-        name: '2Pプラグ2',
-        shortName: '2P2',
         homePosition: { x: 1.68, y: stripDeskY, z: devicesZ },
         color: '#27272a',
       }),
@@ -496,15 +473,13 @@ function buildCandidate(
   if (mood === 'brick-heavy') {
     const pIdx = devices.findIndex((d) => d.id.startsWith('p-'));
     if (pIdx >= 0 && !devices.some((d) => d.id === 'lap-3')) {
-      devices[pIdx] = makeBrick('lap-3', '大型AC3', '大型3', devices[pIdx].homePosition.x, 1.06, 1.24);
+      devices[pIdx] = makeBrick('lap-3', devices[pIdx].homePosition.x, 1.06, 1.24);
     }
   } else if (mood === 'plug-crowd') {
     const lap2Idx = devices.findIndex((d) => d.id === 'lap-2');
     if (lap2Idx >= 0) {
       devices[lap2Idx] = createPlain2PinPlug({
         id: 'p-extra',
-        name: '2Pプラグ(追加)',
-        shortName: '2P+',
         homePosition: devices[lap2Idx].homePosition,
         color: pick(rng, ['#e7e5e4', '#3f3f46', '#94a3b8']),
       });
@@ -551,8 +526,8 @@ function buildCandidate(
     stage: {
       id: `daily-${dateKey}`,
       number: 0,
-      title: `デイリー ${dateKey}`,
-      titleEn: `Daily ${dateKey}`,
+      title: getStrings('ja').dailyStageTitle(dateKey),
+      titleEn: getStrings('en').dailyStageTitle(dateKey),
       introLineJa: `📅 ${dateKey}`,
       introLineEn: `📅 ${dateKey}`,
       subtitle: '',
@@ -575,7 +550,7 @@ function buildCandidate(
         obstacles: customObstacles ?? [
           {
             id: 'power-switch',
-            label: '主電源スイッチ',
+            label: 'Power switch',
             box: {
               minX: -width / 2 + 0.16,
               maxX: -width / 2 + 0.62,
