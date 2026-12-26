@@ -7,6 +7,7 @@ import {
   getAdapterPortWorldNormal,
   getAdapterWorldBoxes,
   getAllStripObstacles,
+  getInitialRotation,
   getPlugWorldBoxes,
   getSocketSeatedAnchor,
 } from '../core/collision';
@@ -455,9 +456,7 @@ export function generateMegaOpeningSetup(
         const boxes = getPlugWorldBoxes(variant, anchor, ori);
         if (!fits(boxes)) continue;
 
-        const initDevOri = orientationFromYStep(
-          variant.initialRotation ?? variant.allowedRotations[0] ?? 0
-        );
+        const initDevOri = orientationFromYStep(getInitialRotation(variant));
         const startOri = alignOrientationToNormal(initDevOri, slot.normal);
         const rotCount = countClockwiseRotations(startOri, slot.normal, ori);
         if (rotCount < 0) continue;

@@ -6,6 +6,7 @@ import {
   getAdapterPortSeatedAnchor,
   getAdapterRestingDownAxis,
   getCompositeAdapterRestingXSpan,
+  getInitialRotation,
   getRestingGroundOffset,
   getRestingXSpan,
   getSeatedAnchorOffset,
@@ -13,7 +14,16 @@ import {
   getStripEnvironmentObstacles,
 } from './collision';
 import { buildSocketBaseOrientation, ORIENTATION_IDENTITY, orientationFromYStep } from './orientation';
+import { createLShapedUsbACable, createUsbACable } from './parts';
 import type { AdapterPortDefinition, SocketDefinition } from './types';
+
+describe('getInitialRotation', () => {
+  it('starts L-shaped USB cables cable-up but keeps straight USB-A upside-down starts', () => {
+    const opts = { id: 'u', homePosition: { x: 0, y: 0, z: 0 }, initialRotation: 2 as const };
+    expect(getInitialRotation(createLShapedUsbACable(opts).variants['usb-a']!)).toBe(0);
+    expect(getInitialRotation(createUsbACable(opts).variants['usb-a']!)).toBe(2);
+  });
+});
 
 describe('collision helpers & grounded 3-pin blade slot offsets', () => {
   it('shifts ac-2pin plugs by local z = -0.06 inside grounded 3-pin sockets', () => {

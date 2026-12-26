@@ -1,5 +1,5 @@
 import type { SoundEffects } from '../audio/sfx';
-import { getActiveVariant, getAdapterPortWorldNormal } from '../core/collision';
+import { getActiveVariant, getAdapterPortWorldNormal, getInitialRotation } from '../core/collision';
 import type { GameStateManager } from '../core/gameState';
 import { getStrings, type Language } from '../core/i18n';
 import {
@@ -510,9 +510,7 @@ export class OpeningController {
     for (const entry of shuffledEntries) {
       const dev = deviceById.get(entry.deviceId);
       const variant = dev ? getActiveVariant(dev, dev.defaultMode) : null;
-      const initialDevOri = orientationFromYStep(
-        variant?.initialRotation ?? variant?.allowedRotations[0] ?? 0
-      );
+      const initialDevOri = orientationFromYStep(variant ? getInitialRotation(variant) : 0);
       let normal = { x: 0, y: 1, z: 0 };
 
       if (entry.adapterChain && entry.adapterChain.length > 0) {
