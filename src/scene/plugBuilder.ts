@@ -360,6 +360,22 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
       plugTongue.position.set(0.042, -shellH / 2 - 0.006, 0);
       plugTongue.userData = ownerData;
       prongsGroup.add(plugTongue);
+
+      // USB-A contacts sit on the tongue face opposite the female tongue/key offset.
+      const terminalMat = new THREE.MeshStandardMaterial({
+        color: 0xd4dbe4,
+        roughness: 0.38,
+        metalness: 0.38,
+      });
+      for (const zOff of [-0.085, 0.085]) {
+        const terminal = new THREE.Mesh(
+          new THREE.BoxGeometry(0.008, 0.058, 0.055),
+          terminalMat
+        );
+        terminal.position.set(0.011, -0.16, zOff);
+        terminal.userData = ownerData;
+        prongsGroup.add(terminal);
+      }
     } else {
       // Rounded stadium/capsule metal shell for USB-C plug tip
       const usbCTip = new THREE.Mesh(createStadiumPrismGeometry(0.11, 0.22, 0.23), metalMat);
