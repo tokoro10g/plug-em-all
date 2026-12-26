@@ -1,3 +1,4 @@
+import { createBackGuard } from './ui/backGuard';
 import './style.css';
 import { SoundEffects } from './audio/sfx';
 import { evaluateClearAchievements } from './core/achievements';
@@ -196,6 +197,15 @@ const playFx = new ResultEffects(playFxCanvasEl);
 const resultFx = new ResultEffects(resultFxCanvasEl);
 let lang: Language = loadLanguage();
 let screen: AppScreen = 'title';
+
+// Browser Back (Android button / iOS edge swipe) must not leave the page mid-stage
+const backGuard = createBackGuard({
+  isGuardedScreen: () => screen === 'countdown' || screen === 'playing',
+  onBackBlocked: () => btnHome.click(),
+});
+window.addEventListener('popstate', () => {
+  backGuard.handlePopState();
+});
 let selectedStageId = STAGES[0].id;
 let dailyEntries: DailyIndexEntry[] = [];
 let dailyIndex = 0;
@@ -824,6 +834,7 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
   zoomControlsEl.classList.add('hidden');
   selectedStageId = stage.id;
   screen = 'countdown';
+  backGuard.arm();
   syncTitlePullToRefreshState();
 
   if (activeStage.id !== stage.id) {
