@@ -20,11 +20,11 @@ export interface PartsGalleryBarOptions {
 export function mountPartsGalleryBar(opts: PartsGalleryBarOptions): void {
   const bar = document.createElement('div');
   bar.style.cssText =
-    'position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:rgba(15,23,42,0.88);color:#f8fafc;font:700 12px/1 var(--font-main);box-shadow:0 8px 24px rgba(15,23,42,0.28);';
+    'position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:6px;box-sizing:border-box;max-width:calc(100vw - max(14px,env(safe-area-inset-left)) - max(14px,env(safe-area-inset-right)));padding:6px 10px;border-radius:20px;background:rgba(15,23,42,0.88);color:#f8fafc;font:700 12px/1 var(--font-main);box-shadow:0 8px 24px rgba(15,23,42,0.28);';
 
   const title = document.createElement('span');
   title.textContent = 'PARTS';
-  title.style.cssText = 'padding:0 6px;color:#38bdf8;letter-spacing:0.06em;';
+  title.style.cssText = 'padding:0 6px;color:#38bdf8;letter-spacing:0.06em;white-space:nowrap;';
   bar.appendChild(title);
 
   let active = opts.initialFilter;
@@ -43,7 +43,7 @@ export function mountPartsGalleryBar(opts: PartsGalleryBarOptions): void {
     btn.type = 'button';
     btn.textContent = f.label;
     btn.style.cssText =
-      'border:none;border-radius:999px;padding:6px 11px;font:700 12px/1 var(--font-main);cursor:pointer;transition:background 0.12s;';
+      'flex-shrink:0;white-space:nowrap;border:none;border-radius:999px;padding:6px 11px;font:700 12px/1 var(--font-main);cursor:pointer;transition:background 0.12s;';
     btn.addEventListener('click', () => {
       active = f.id;
       sync();
@@ -59,7 +59,7 @@ export function mountPartsGalleryBar(opts: PartsGalleryBarOptions): void {
 
   const label = document.createElement('label');
   label.style.cssText =
-    'display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;cursor:pointer;user-select:none;color:#e2e8f0;background:rgba(255,255,255,0.08);';
+    'flex-shrink:0;white-space:nowrap;display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;cursor:pointer;user-select:none;color:#e2e8f0;background:rgba(255,255,255,0.08);';
 
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
