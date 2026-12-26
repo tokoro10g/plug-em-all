@@ -215,17 +215,25 @@ export function createSurfaceTexture(
   if (theme === 'floor-grass') {
     ctx.fillStyle = '#4e8436';
     ctx.fillRect(0, 0, size, size);
-    // Soft dappled lawn variation patches
+    const offsets = [-size, 0, size];
+    // Soft dappled lawn variation patches (wrapped across tile edges for seamless tiling)
     for (let i = 0; i < 42; i++) {
       const px = (i * 79 + 17) % size;
       const py = (i * 53 + 29) % size;
       const r = 14 + (i % 5) * 6;
       ctx.fillStyle = i % 2 === 0 ? 'rgba(104, 162, 68, 0.24)' : 'rgba(46, 88, 32, 0.24)';
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fill();
+      for (const ox of offsets) {
+        for (const oy of offsets) {
+          const cx = px + ox;
+          const cy = py + oy;
+          if (cx + r < 0 || cx - r > size || cy + r < 0 || cy - r > size) continue;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
-    // Crisp layered grass blades
+    // Crisp layered grass blades (wrapped across tile edges for seamless tiling)
     const bladeColors = ['#3f702b', '#5a943e', '#6daa4d', '#345e23', '#7fbc5a'];
     for (let i = 0; i < 950; i++) {
       const bx = (i * 67 + (i % 13) * 19) % size;
@@ -234,10 +242,26 @@ export function createSurfaceTexture(
       const lean = ((i % 7) - 3) * 1.4;
       ctx.strokeStyle = bladeColors[i % bladeColors.length];
       ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.lineTo(bx + lean, by - len);
-      ctx.stroke();
+      for (const ox of offsets) {
+        for (const oy of offsets) {
+          const x0 = bx + ox;
+          const y0 = by + oy;
+          const x1 = x0 + lean;
+          const y1 = y0 - len;
+          if (
+            Math.max(x0, x1) < -2 ||
+            Math.min(x0, x1) > size + 2 ||
+            Math.max(y0, y1) < -2 ||
+            Math.min(y0, y1) > size + 2
+          ) {
+            continue;
+          }
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+      }
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
