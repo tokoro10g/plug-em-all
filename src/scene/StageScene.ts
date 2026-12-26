@@ -43,6 +43,12 @@ import {
   type PlugVisual,
 } from './plugBuilder';
 import { buildPowerStripVisual, type PowerStripVisual } from './powerStripBuilder';
+import {
+  buildAdapterCollisionOverlay,
+  buildPlugCollisionOverlay,
+  buildStripCollisionOverlay,
+  disposeCollisionOverlayGroup,
+} from './collisionOverlay';
 import { getAtmosphereForTheme } from './surfaceAtmosphere';
 
 interface DragState {
@@ -98,6 +104,10 @@ export class StageScene {
   private plugTargetQuat = new Map<string, THREE.Quaternion>();
   private adapterTargetPos = new Map<string, THREE.Vector3>();
   private adapterTargetQuat = new Map<string, THREE.Quaternion>();
+
+  private stripCollisionOverlay: THREE.Group | null = null;
+  private plugCollisionOverlays = new Map<string, THREE.Group>();
+  private adapterCollisionOverlays = new Map<string, THREE.Group>();
 
   private ghostVisual: {
     key: string;
@@ -1919,6 +1929,49 @@ export class StageScene {
     this.rafId = requestAnimationFrame(tick);
   }
 
+  public setCollisionOverlayVisible(visible: boolean): void {
+    this.renderDirty = true;
+    if (!visible) {
+      if (this.stripCollisionOverlay) this.stripCollisionOverlay.visible = false;
+      for (const g of this.plugCollisionOverlays.values()) g.visible = false;
+      for (const g of this.adapterCollisionOverlays.values()) g.visible = false;
+      return;
+    }
+
+    const snap = this.game.getSnapshot();
+    if (!this.stripCollisionOverlay) {
+      this.stripCollisionOverlay = buildStripCollisionOverlay(snap.stage.strip);
+      this.scene.add(this.stripCollisionOverlay);
+    }
+    this.stripCollisionOverlay.visible = true;
+
+    for (const dev of snap.stage.devices) {
+      const visual = this.plugVisuals.get(dev.id);
+      if (!visual) continue;
+      let overlay = this.plugCollisionOverlays.get(dev.id);
+      if (!overlay) {
+        const placement = snap.placements[dev.id];
+        const variant = getActiveVariant(dev, placement?.mode ?? dev.defaultMode);
+        overlay = buildPlugCollisionOverlay(variant);
+        visual.root.add(overlay);
+        this.plugCollisionOverlays.set(dev.id, overlay);
+      }
+      overlay.visible = true;
+    }
+
+    for (const ad of snap.stage.adapters) {
+      const visual = this.adapterVisuals.get(ad.id);
+      if (!visual) continue;
+      let overlay = this.adapterCollisionOverlays.get(ad.id);
+      if (!overlay) {
+        overlay = buildAdapterCollisionOverlay(ad);
+        visual.root.add(overlay);
+        this.adapterCollisionOverlays.set(ad.id, overlay);
+      }
+      overlay.visible = true;
+    }
+  }
+
   public dispose(): void {
     cancelAnimationFrame(this.rafId);
     const dom = this.renderer.domElement;
@@ -1937,6 +1990,21 @@ export class StageScene {
     this.resizeObserver = null;
 
     this.hideGhost();
+    if (this.stripCollisionOverlay) {
+      this.scene.remove(this.stripCollisionOverlay);
+      disposeCollisionOverlayGroup(this.stripCollisionOverlay);
+      this.stripCollisionOverlay = null;
+    }
+    for (const g of this.plugCollisionOverlays.values()) {
+      g.parent?.remove(g);
+      disposeCollisionOverlayGroup(g);
+    }
+    this.plugCollisionOverlays.clear();
+    for (const g of this.adapterCollisionOverlays.values()) {
+      g.parent?.remove(g);
+      disposeCollisionOverlayGroup(g);
+    }
+    this.adapterCollisionOverlays.clear();
     this.stripVisual.dispose();
     for (const v of this.plugVisuals.values()) v.dispose();
     for (const a of this.adapterVisuals.values()) a.dispose();

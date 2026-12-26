@@ -1453,6 +1453,8 @@ const initialSharedRandom =
 const initialSharedDaily =
   forceMegaMode || forceGalleryMode ? null : parseDailyHash(window.location.hash);
 
+let galleryCollisionOverlay = false;
+
 const mountGalleryFilter = (filter: GalleryFilter): void => {
   const stage = buildPartsGalleryStage(filter);
   screen = 'playing';
@@ -1476,6 +1478,7 @@ const mountGalleryFilter = (filter: GalleryFilter): void => {
     stageScene.setSandboxZoomRange(40);
     stageScene.zoomBy(3.8);
   }
+  stageScene.setCollisionOverlayVisible(galleryCollisionOverlay);
   appRootEl?.classList.add('ready');
 };
 
@@ -1518,7 +1521,15 @@ const isSharedDailyBoot = Boolean(
 );
 if (forceGalleryMode) {
   mountGalleryFilter('new');
-  mountPartsGalleryBar('new', mountGalleryFilter);
+  mountPartsGalleryBar({
+    initialFilter: 'new',
+    initialCollisionOverlay: galleryCollisionOverlay,
+    onSelectFilter: mountGalleryFilter,
+    onToggleCollisionOverlay: (visible) => {
+      galleryCollisionOverlay = visible;
+      stageScene.setCollisionOverlayVisible(visible);
+    },
+  });
 } else if (forceMegaMode) {
   mountStage(STAGES[0]);
   setTitlePeek(true);
