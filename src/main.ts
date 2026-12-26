@@ -1633,18 +1633,26 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (screen === 'opening') {
-    opening.finishToTitle(false);
+    if (!opening.isPeekRerollActive()) {
+      opening.finishToTitle(false);
+    }
     return;
   }
   if (screen === 'title') {
+    const target = e.target as HTMLElement | null;
     if (titlePeekActive) {
-      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setTitlePeek(false);
+        return;
+      }
+      if (target?.closest('a, button, input, select, textarea, [role="button"]')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         setTitlePeek(false);
       }
       return;
     }
-    const target = e.target as HTMLElement | null;
     if (target?.closest('a, button, input, select, textarea, [role="button"]')) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();

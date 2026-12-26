@@ -100,6 +100,7 @@ export class OpeningController {
   private startedAtMs = 0;
   private preparedSetup: OpeningSetup | null = null;
   private pendingLandingAction: (() => void) | null = null;
+  private activeStayInPeek = false;
 
   constructor(deps: OpeningControllerDeps) {
     this.deps = deps;
@@ -133,8 +134,16 @@ export class OpeningController {
     return this.deps.getScreen() === 'opening_gate';
   }
 
+  public isPeekRerollActive(): boolean {
+    return this.activeStayInPeek;
+  }
+
   public canSkipOnPointerDown(now = performance.now()): boolean {
-    return this.deps.getScreen() === 'opening' && now - this.startedAtMs > 180;
+    return (
+      !this.activeStayInPeek &&
+      this.deps.getScreen() === 'opening' &&
+      now - this.startedAtMs > 180
+    );
   }
 
   public syncViewportCamera(): void {
@@ -151,6 +160,7 @@ export class OpeningController {
 
   public finishToTitle(keepPluggedScene = false, stayInPeek = false): void {
     this.clear();
+    this.activeStayInPeek = false;
     const game = this.deps.getGame();
     game?.setClearSuppressed(false);
     if (keepPluggedScene) {
@@ -271,6 +281,7 @@ export class OpeningController {
   ): void {
     const stayInPeek = Boolean(options?.stayInPeek);
     this.clear();
+    this.activeStayInPeek = stayInPeek;
     this.gateOverlayEl?.classList.add('hidden');
     this.deps.setScreen('opening');
     this.deps.hudTopEl.classList.add('hidden');
