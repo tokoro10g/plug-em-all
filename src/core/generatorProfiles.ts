@@ -7,7 +7,9 @@
  *   then bump `LATEST_GENERATOR_VERSION` so old shared links still reproduce the exact board.
  */
 
-export type GeneratorVersion = 'v1' | 'v2';
+export type GeneratorVersion = 'v1' | 'v2' | 'v3';
+
+export type GeneratorPartPool = 'classic' | 'expanded';
 
 export interface GeneratorProfile {
   /** Deterministic PRNG namespace prefix for this version. */
@@ -16,6 +18,8 @@ export interface GeneratorProfile {
   readonly useFastPath: boolean;
   /** Optional legacy fallback PRNG prefix when a fast-path search exhausts its retries. */
   readonly fallbackRngPrefix?: string;
+  /** Part catalog pool used when building candidate boards ('classic' keeps v1/v2 frozen). */
+  readonly partPool?: GeneratorPartPool;
 }
 
 export const GENERATOR_PROFILES: Readonly<Record<GeneratorVersion, GeneratorProfile>> =
@@ -29,9 +33,15 @@ export const GENERATOR_PROFILES: Readonly<Record<GeneratorVersion, GeneratorProf
       useFastPath: true,
       fallbackRngPrefix: 'plug-em-all-v3',
     }),
+    v3: Object.freeze({
+      rngPrefix: 'plug-em-all-v3-parts',
+      useFastPath: true,
+      fallbackRngPrefix: 'plug-em-all-v3',
+      partPool: 'expanded',
+    }),
   });
 
-export const LATEST_GENERATOR_VERSION: GeneratorVersion = 'v2';
+export const LATEST_GENERATOR_VERSION: GeneratorVersion = 'v3';
 
 export function isGeneratorVersion(value: string): value is GeneratorVersion {
   return Object.prototype.hasOwnProperty.call(GENERATOR_PROFILES, value);

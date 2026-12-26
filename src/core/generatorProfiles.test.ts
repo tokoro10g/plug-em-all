@@ -10,6 +10,7 @@ describe('generatorProfiles', () => {
   it('recognizes registered generator versions and rejects unknown ones', () => {
     expect(isGeneratorVersion('v1')).toBe(true);
     expect(isGeneratorVersion('v2')).toBe(true);
+    expect(isGeneratorVersion('v3')).toBe(true);
     expect(isGeneratorVersion('v0')).toBe(false);
     expect(isGeneratorVersion('v99')).toBe(false);
     expect(isGeneratorVersion('toString')).toBe(false);
@@ -21,6 +22,10 @@ describe('generatorProfiles', () => {
     expect(getGeneratorProfile('v2').rngPrefix).toBe('plug-em-all-fast-v2');
     expect(getGeneratorProfile('v2').useFastPath).toBe(true);
     expect(getGeneratorProfile('v2').fallbackRngPrefix).toBe('plug-em-all-v3');
+    expect(getGeneratorProfile('v3').rngPrefix).toBe('plug-em-all-v3-parts');
+    expect(getGeneratorProfile('v3').useFastPath).toBe(true);
+    expect(getGeneratorProfile('v3').partPool).toBe('expanded');
+    expect(LATEST_GENERATOR_VERSION).toBe('v3');
 
     const prefixes = Object.values(GENERATOR_PROFILES).map((p) => p.rngPrefix);
     expect(new Set(prefixes).size).toBe(prefixes.length);

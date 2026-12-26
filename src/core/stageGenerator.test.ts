@@ -143,4 +143,47 @@ describe('daily challenge generator', () => {
       spy.mockRestore();
     }
   }, 15_000);
+
+  it('generates solvable v3 stages drawing from the expanded part pool', () => {
+    let saw3PinExt = false;
+    let sawSingleUsb = false;
+    let sawSideExit = false;
+    let sawLPlug = false;
+    let sawLUsbA = false;
+    let sawLUsbC = false;
+
+    for (let i = 0; i < 40; i++) {
+      const res = generateStageForVersion('v3', `v3-pool-sample-${i}`);
+      expect(res.validCount).toBeGreaterThan(0);
+      for (const ad of res.stage.adapters) {
+        if (ad.id === 'ext-3p') saw3PinExt = true;
+        if (ad.id === 'single-usb') sawSingleUsb = true;
+      }
+      for (const dev of res.stage.devices) {
+        const v = dev.variants[dev.defaultMode];
+        if (v?.pinType === 'ac-2pin' && v.cableExit.dirY === 0 && v.boxes.filter((b) => b.part === 'cable').length === 1) {
+          sawSideExit = true;
+        }
+        if (v?.pinType === 'ac-2pin' && v.cableExit.dirY === 0 && v.boxes.filter((b) => b.part === 'cable').length === 2) {
+          sawLPlug = true;
+        }
+        if (v?.pinType === 'usb-a' && v.cableExit.dirY === 0) {
+          sawLUsbA = true;
+        }
+        if (v?.pinType === 'usb-c' && v.cableExit.dirY === 0) {
+          sawLUsbC = true;
+        }
+      }
+      if (saw3PinExt && sawSingleUsb && sawSideExit && sawLPlug && sawLUsbA && sawLUsbC) {
+        break;
+      }
+    }
+
+    expect(saw3PinExt).toBe(true);
+    expect(sawSingleUsb).toBe(true);
+    expect(sawSideExit).toBe(true);
+    expect(sawLPlug).toBe(true);
+    expect(sawLUsbA).toBe(true);
+    expect(sawLUsbC).toBe(true);
+  }, 20_000);
 });
