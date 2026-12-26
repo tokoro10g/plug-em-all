@@ -395,11 +395,17 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
   };
 
   const dispose = (): void => {
+    const disposeMaterial = (m: THREE.Material): void => {
+      if (m instanceof THREE.MeshStandardMaterial && m.userData?.ownsMap && m.map) {
+        m.map.dispose();
+      }
+      m.dispose();
+    };
     root.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         obj.geometry.dispose();
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach(disposeMaterial);
+        else disposeMaterial(obj.material);
       }
     });
   };
@@ -948,11 +954,17 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
   };
 
   const dispose = (): void => {
+    const disposeMaterial = (m: THREE.Material): void => {
+      if (m instanceof THREE.MeshStandardMaterial && m.userData?.ownsMap && m.map) {
+        m.map.dispose();
+      }
+      m.dispose();
+    };
     root.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         obj.geometry.dispose();
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach(disposeMaterial);
+        else disposeMaterial(obj.material);
       }
     });
   };
