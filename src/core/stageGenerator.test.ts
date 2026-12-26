@@ -115,10 +115,15 @@ describe('daily challenge generator', () => {
     expect(v2.patterns).toBe(0);
 
     const fallbackSeed = 'rand-v2:fallback-prefix-check';
+    const fallbackPrefix = getGeneratorProfile('v2').fallbackRngPrefix;
+    expect(fallbackPrefix).toBe('plug-em-all-v3');
+    if (!fallbackPrefix) {
+      throw new Error('Expected v2 fallbackRngPrefix');
+    }
     const expectedFallback = generateDailyStage(
       fallbackSeed,
       'cube-compact',
-      getGeneratorProfile('v2').fallbackRngPrefix
+      fallbackPrefix
     );
     const spy = vi.spyOn(solver, 'analyzeStageSolutions').mockReturnValue({
       validSolutionCount: 0,
