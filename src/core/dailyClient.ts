@@ -7,14 +7,6 @@ export type DailyArchetype =
   | 'dual-side-wing'
   | 'twin-tower-3';
 
-export const ARCHETYPE_LABELS: Record<DailyArchetype, { ja: string; en: string }> = {
-  'wide-end': { ja: '中央スイッチ', en: 'Mid-Switch' },
-  'mixed-rot-4': { ja: '縦横4口+C', en: 'Mix-Rot 4+C' },
-  'cube-compact': { ja: 'キューブ3面', en: '3-Face Cube' },
-  'dual-side-wing': { ja: '両側面ウィング', en: 'Winged 3-Face' },
-  'twin-tower-3': { ja: '縦長2段タワー', en: 'Tall Tower' },
-};
-
 export interface DailyIndexEntry {
   dateKey: string;
   archetype: DailyArchetype;

@@ -202,42 +202,4 @@ export function orientationToQuaternion(m: Orientation3D, out = new THREE.Quater
   return out.setFromRotationMatrix(mat4);
 }
 
-/**
- * Given a camera's world basis (right, up, forward-toward-camera), snap each to the nearest
- * unique world cardinal axis (±X, ±Y, ±Z) so gizmo arrows always match the current camera view!
- */
-export function snapCameraAxesToCardinal(camera: THREE.Camera): {
-  right: { axis: CardinalAxis; sign: 1 | -1 };
-  up: { axis: CardinalAxis; sign: 1 | -1 };
-  viewOut: { axis: CardinalAxis; sign: 1 | -1 };
-} {
-  const mat = camera.matrixWorld;
-  const camRight = new THREE.Vector3().setFromMatrixColumn(mat, 0).normalize();
-  const camUp = new THREE.Vector3().setFromMatrixColumn(mat, 1).normalize();
-  const camViewOut = new THREE.Vector3().setFromMatrixColumn(mat, 2).normalize(); // points toward camera (+Z in cam space)
 
-  const pickAxis = (
-    vec: THREE.Vector3,
-    excluded: Set<CardinalAxis>
-  ): { axis: CardinalAxis; sign: 1 | -1 } => {
-    const raw: { axis: CardinalAxis; val: number }[] = [
-      { axis: 'x', val: vec.x },
-      { axis: 'y', val: vec.y },
-      { axis: 'z', val: vec.z },
-    ];
-    const candidates = raw.filter((c) => !excluded.has(c.axis));
-    candidates.sort((a, b) => Math.abs(b.val) - Math.abs(a.val));
-    const best = candidates[0];
-    return { axis: best.axis, sign: best.val >= 0 ? 1 : -1 };
-  };
-
-  const used = new Set<CardinalAxis>();
-  // Prioritize horizontal screen-right and vertical screen-up for intuitive gizmo feel
-  const right = pickAxis(camRight, used);
-  used.add(right.axis);
-  const up = pickAxis(camUp, used);
-  used.add(up.axis);
-  const viewOut = pickAxis(camViewOut, used);
-
-  return { right, up, viewOut };
-}

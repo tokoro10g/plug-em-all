@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCHETYPE_LABELS,
   formatDateKey,
   generateDailyStage,
   generateRandomStageFast,
@@ -35,7 +34,6 @@ describe('daily challenge generator', () => {
       const res = generateDailyStage(dk);
       expect(res.validCount).toBeGreaterThan(0);
       expect(res.patterns).toBeGreaterThan(0);
-      expect(ARCHETYPE_LABELS[res.archetype]).toBeDefined();
       expect(res.stage.number).toBe(0);
       expect(res.stage.strip.sockets.length).toBeGreaterThan(0);
       expect(res.stage.devices.length).toBeGreaterThan(0);

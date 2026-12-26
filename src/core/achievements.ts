@@ -239,18 +239,6 @@ export function evaluateClearAchievements(snap: GameSnapshot): string[] {
 }
 
 /**
- * Evaluate which registered special achievements a solver `StageSolution` satisfies.
- */
-export function evaluateSolutionAchievements(
-  stage: StageDefinition,
-  solution: StageSolution
-): string[] {
-  return SPECIAL_ACHIEVEMENTS.filter((ach) => ach.checkSolution(stage, solution)).map(
-    (ach) => ach.id
-  );
-}
-
-/**
  * Count how many solutions in `solutions` satisfy each registered special achievement.
  */
 export function summarizeStageAchievements(

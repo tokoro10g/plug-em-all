@@ -25,7 +25,7 @@ import type {
   StageDefinition,
 } from './types';
 
-import { ARCHETYPE_LABELS, type DailyArchetype } from './dailyClient';
+import type { DailyArchetype } from './dailyClient';
 import {
   createRng,
   formatDateKey,
@@ -45,7 +45,7 @@ import {
   SURFACE_THEMES,
 } from './stageThemes';
 
-export { ARCHETYPE_LABELS, formatDateKey, getTodayDateKey, shiftDateKey, type DailyArchetype };
+export { formatDateKey, getTodayDateKey, shiftDateKey, type DailyArchetype };
 
 export interface GeneratedDailyResult {
   dateKey: string;
