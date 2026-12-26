@@ -41,6 +41,59 @@ body.title-screen-active {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Sleek, unobtrusive scrollbars across cards and modals */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(15, 23, 42, 0.5) transparent;
+  }
+
+  html:has(body.title-screen-active),
+  body.title-screen-active {
+    scrollbar-color: rgba(248, 250, 252, 0.45) transparent;
+  }
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(15, 23, 42, 0.5);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(15, 23, 42, 0.65);
+}
+
+html:has(body.title-screen-active)::-webkit-scrollbar-thumb,
+body.title-screen-active::-webkit-scrollbar-thumb {
+  background-color: rgba(248, 250, 252, 0.45);
+}
+
+html:has(body.title-screen-active)::-webkit-scrollbar-thumb:hover,
+body.title-screen-active::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(248, 250, 252, 0.65);
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 body.title-screen-active .title-overlay {
   overscroll-behavior-y: auto;
   touch-action: pan-y;
@@ -1756,6 +1809,10 @@ textarea {
   gap: 10px;
   transform: rotate(0.05deg);
   animation: pop-up 0.24s ease-out;
+}
+
+.result-card::-webkit-scrollbar-track {
+  margin: 14px 0;
 }
 
 .result-card.slam {
