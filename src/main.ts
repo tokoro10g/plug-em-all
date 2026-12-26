@@ -198,10 +198,14 @@ const resultFx = new ResultEffects(resultFxCanvasEl);
 let lang: Language = loadLanguage();
 let screen: AppScreen = 'title';
 
+/** True while the result modal is hidden so the player can look at the cleared board (View board). */
+const isInspectingBoard = (): boolean =>
+  screen === 'cleared' && !btnReturnResult.classList.contains('hidden');
+
 // Browser Back (Android button / iOS edge swipe) must not leave the page mid-stage
 const backGuard = createBackGuard({
-  isGuardedScreen: () => screen === 'countdown' || screen === 'playing',
-  onBackBlocked: () => btnHome.click(),
+  isGuardedScreen: () => screen === 'countdown' || screen === 'playing' || isInspectingBoard(),
+  onBackBlocked: () => (isInspectingBoard() ? btnReturnResult.click() : btnHome.click()),
 });
 window.addEventListener('popstate', () => {
   backGuard.handlePopState();
@@ -1332,6 +1336,7 @@ btnRetry.addEventListener('click', () => {
 });
 
 btnInspect.addEventListener('click', () => {
+  backGuard.arm(); // Back returns to the result card
   resultOverlayEl.classList.add('hidden');
   btnReturnResult.classList.remove('hidden');
 });
