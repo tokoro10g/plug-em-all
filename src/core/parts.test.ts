@@ -87,7 +87,7 @@ describe('part catalog & stage invariants', () => {
     const ref3P = createGrounded3PinPlug({ id: 'ref-3p', homePosition: { x: 0, y: 0, z: 0 } });
     const ref3PBody = ref3P.variants.ac!.boxes.find((b) => b.part === 'body')!;
     const ext3P = create3PinExtension({ id: 'ext-3p', homePosition: { x: 0, y: 0, z: 0 } });
-    const ext3PMale = ext3P.boxes.find((b) => b.part === 'body' && b.cz === 0)!;
+    const ext3PMale = ext3P.boxes.find((b) => b.part === 'body' && b.cz < 0.2)!;
     const ext3PFemale = ext3P.boxes.find((b) => b.part === 'body' && b.cz > 0.8)!;
 
     expect(ext3P.pinType).toBe('ac-3pin');
