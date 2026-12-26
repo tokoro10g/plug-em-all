@@ -39,7 +39,7 @@ export interface OpeningControllerDeps {
   appRootEl: HTMLElement | null;
   renderTitleScreen: () => void;
   showTitleScreen: () => void;
-  onEnterTitleReveal: () => void;
+  onEnterTitleReveal: (stayInPeek?: boolean) => void;
 }
 
 function orientationsEqual(a: Orientation3D, b: Orientation3D): boolean {
@@ -100,6 +100,7 @@ export class OpeningController {
   private startedAtMs = 0;
   private preparedSetup: OpeningSetup | null = null;
   private pendingLandingAction: (() => void) | null = null;
+  private activeStayInPeek = false;
 
   constructor(deps: OpeningControllerDeps) {
     this.deps = deps;
@@ -133,8 +134,16 @@ export class OpeningController {
     return this.deps.getScreen() === 'opening_gate';
   }
 
+  public isPeekRerollActive(): boolean {
+    return this.activeStayInPeek;
+  }
+
   public canSkipOnPointerDown(now = performance.now()): boolean {
-    return this.deps.getScreen() === 'opening' && now - this.startedAtMs > 180;
+    return (
+      !this.activeStayInPeek &&
+      this.deps.getScreen() === 'opening' &&
+      now - this.startedAtMs > 180
+    );
   }
 
   public syncViewportCamera(): void {
@@ -149,8 +158,9 @@ export class OpeningController {
     }
   }
 
-  public finishToTitle(keepPluggedScene = false): void {
+  public finishToTitle(keepPluggedScene = false, stayInPeek = false): void {
     this.clear();
+    this.activeStayInPeek = false;
     const game = this.deps.getGame();
     game?.setClearSuppressed(false);
     if (keepPluggedScene) {
@@ -158,14 +168,17 @@ export class OpeningController {
       this.deps.setScreen('title');
       scene.setInteractionLocked(true);
       scene.setOpeningZoom(1.0);
-      scene.setTitleOrbit(true);
+      scene.setTitleOrbit(!stayInPeek);
+      scene.setCameraLocked(false);
       this.deps.renderTitleScreen();
-      if (this.deps.sfx.isRunning()) {
+      if (!stayInPeek && this.deps.sfx.isRunning()) {
         this.deps.sfx.playClear();
       }
-      this.deps.titleOverlayEl.classList.add('opening-reveal');
-      this.deps.titleOverlayEl.classList.remove('hidden');
-      this.deps.onEnterTitleReveal();
+      if (!stayInPeek) {
+        this.deps.titleOverlayEl.classList.add('opening-reveal');
+        this.deps.titleOverlayEl.classList.remove('hidden');
+      }
+      this.deps.onEnterTitleReveal(stayInPeek);
       return;
     }
     this.deps.showTitleScreen();
@@ -262,8 +275,13 @@ export class OpeningController {
     this.deps.appRootEl?.classList.add('ready');
   }
 
-  public playOpeningAnimation(precomputed?: OpeningSetup): void {
+  public playOpeningAnimation(
+    precomputed?: OpeningSetup,
+    options?: { stayInPeek?: boolean }
+  ): void {
+    const stayInPeek = Boolean(options?.stayInPeek);
     this.clear();
+    this.activeStayInPeek = stayInPeek;
     this.gateOverlayEl?.classList.add('hidden');
     this.deps.setScreen('opening');
     this.deps.hudTopEl.classList.add('hidden');
@@ -337,7 +355,7 @@ export class OpeningController {
       }
 
       if (holdStartTime !== null && now - holdStartTime >= holdMs) {
-        this.finishToTitle(true);
+        this.finishToTitle(true, stayInPeek);
         return;
       }
       this.rafId = window.requestAnimationFrame(tickOpening);
