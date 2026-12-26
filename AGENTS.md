@@ -98,7 +98,12 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 11. **Git / Branching Hygiene:**
     * Windows LF/CRLF is normalized by `.gitattributes` (`* text=auto eol=lf`).
     * After changing `src/core/`, stages, or achievements, run `npm test`, `npm run build`, and `npm run verify-stages`.
-    * Do not push to `origin/main` unless the user explicitly asks (pushing triggers GitHub Pages deploy).
+    * `main` is branch-protected — always create feature branches from `origin/main` and open PRs (never push directly to `main`).
+12. **PR Workflow & Review Loop Tips:**
+    * Write PR titles and bodies in **English** to avoid Windows PowerShell 5.1 encoding/mojibake issues; when using `gh api`, pass a UTF-8 JSON file with `--input`.
+    * Keep `gh pr ...` / `gh api ...` commands standalone (avoid chaining with `;`) so prefix-based command allow rules match cleanly.
+    * After opening a PR, spawn one dedicated `Gemini Helium (Medium)` subagent per PR with an isolated worktree (`Workspace: "share"` or `git worktree`). Have it loop: check `reviewThreads` → fix valid issues → `npm test` & `npm run build` → commit/push → reply to each thread with the commit SHA → `resolveReviewThread` → `gh event listen --resource <PR_URL> --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1 --timeout 30m` until merged, closed, or approved with zero open issues.
+    * Always use the `tokoro10g` GitHub CLI account.
 
 ---
 
