@@ -482,20 +482,16 @@ export class GameStateManager {
     );
   }
 
-  private getMismatchInfoForBase(
+  private getMismatchIssueCode(
     expectedBaseOri: Orientation3D,
     pinType: PinType,
     supports3Pin: boolean,
-    orientation: Orientation3D,
-    targetLabel: string
-  ): { issueCode: IssueCode; reason: string } {
+    orientation: Orientation3D
+  ): IssueCode {
     const expectedAxes = getOrientationAxes(expectedBaseOri);
     const axes = getOrientationAxes(orientation);
     if (!vec3Equal(axes.up, expectedAxes.up)) {
-      return {
-        issueCode: 'wrong_orientation_plug',
-        reason: `ピンの向きが${targetLabel}と合いません！回転してください`,
-      };
+      return 'wrong_orientation_plug';
     }
 
     const oppositeRight: Vec3 = {
@@ -505,30 +501,14 @@ export class GameStateManager {
     };
 
     if (pinType === 'usb-a') {
-      const isFlipped = vec3Equal(axes.right, oppositeRight);
-      return {
-        issueCode: isFlipped ? 'wrong_orientation_usb_a' : 'wrong_orientation_plug',
-        reason: isFlipped
-          ? `USB-Aの裏表が${targetLabel}と逆です！タップで回転してください`
-          : `USB-Aの向きが${targetLabel}と合いません！タップで回転してください`,
-      };
+      return vec3Equal(axes.right, oppositeRight)
+        ? 'wrong_orientation_usb_a'
+        : 'wrong_orientation_plug';
     }
     if (pinType === 'ac-3pin') {
-      if (!supports3Pin) {
-        return {
-          issueCode: 'no_ground_hole',
-          reason: `この${targetLabel}にはアース穴がありません（2ピン専用）`,
-        };
-      }
-      return {
-        issueCode: 'wrong_orientation_3p',
-        reason: `3ピンの向きが${targetLabel}と合いません！アース穴に合わせて回転してください`,
-      };
+      return supports3Pin ? 'wrong_orientation_3p' : 'no_ground_hole';
     }
-    return {
-      issueCode: 'wrong_orientation_plug',
-      reason: `プラグの向きが${targetLabel}と合いません！タップで回転してください`,
-    };
+    return 'wrong_orientation_plug';
   }
 
   /** Rotate all nested adapters and devices hosted inside `adapterId` by `deltaOri`. */
@@ -1218,8 +1198,8 @@ export class GameStateManager {
         this.isOrientationAccepted3D(sock, pinType, orientation),
       isOrientationAcceptedByAdapterPort: (port, hostOri, pinType, orientation) =>
         this.isOrientationAcceptedByAdapterPort(port, hostOri, pinType, orientation),
-      getMismatchInfoForBase: (expectedBase, pinType, supports3Pin, actualOri, hostLabel) =>
-        this.getMismatchInfoForBase(expectedBase, pinType, supports3Pin, actualOri, hostLabel),
+      getMismatchIssueCode: (expectedBase, pinType, supports3Pin, actualOri) =>
+        this.getMismatchIssueCode(expectedBase, pinType, supports3Pin, actualOri),
     });
   }
 
