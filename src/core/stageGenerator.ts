@@ -25,6 +25,27 @@ import type {
   StageDefinition,
 } from './types';
 
+import {
+  createRng,
+  formatDateKey,
+  getTodayDateKey,
+  pick,
+  randRange,
+  shiftDateKey,
+  shuffle,
+} from './seededRandom';
+import {
+  applyCosmeticUsbFinishes,
+  BRICK_COLORS_LARGE,
+  BRICK_COLORS_SMALL,
+  BRICK_COLORS_THIRD,
+  CHARGER_COLORS,
+  STRIP_PALETTES,
+  SURFACE_THEMES,
+} from './stageThemes';
+
+export { formatDateKey, getTodayDateKey, shiftDateKey };
+
 export type DailyArchetype =
   | 'wide-end'
   | 'mixed-rot-4'
@@ -48,58 +69,6 @@ export interface GeneratedDailyResult {
   patterns: number;
   solutionRate: number;
   tries: number;
-}
-
-/** Format a local Date as YYYY-MM-DD. */
-export function formatDateKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-export function getTodayDateKey(): string {
-  return formatDateKey(new Date());
-}
-
-export function shiftDateKey(dateKey: string, deltaDays: number): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1);
-  dt.setDate(dt.getDate() + deltaDays);
-  return formatDateKey(dt);
-}
-
-/** Deterministic seeded PRNG (Mulberry32 with FNV-1a string hash). */
-function createRng(seedStr: string): () => number {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < seedStr.length; i++) {
-    h ^= seedStr.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  let a = h >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function pick<T>(rng: () => number, arr: readonly T[]): T {
-  return arr[Math.floor(rng() * arr.length)];
-}
-
-function randRange(rng: () => number, min: number, max: number): number {
-  return Number((min + rng() * (max - min)).toFixed(2));
-}
-
-function shuffle<T>(rng: () => number, items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
 }
 
 /** Shuffle resting items along X and pack them edge-to-edge using exact body widths so zero overlap occurs. */
@@ -131,40 +100,6 @@ export const ARCHETYPE_LIST: readonly DailyArchetype[] = [
   'dual-side-wing',
   'twin-tower-3',
 ];
-
-// Weighted so the crisp classic cool themes appear most often, while dark/warm moods are rarer treats
-const SURFACE_THEMES = [
-  'desk-light',
-  'desk-light',
-  'desk-wood',
-  'desk-wood',
-  'desk-slate',
-  'desk-slate',
-  'floor-tile',
-  'warehouse',
-  'desk-sage',
-  'desk-linen',
-  'desk-walnut',
-  'desk-charcoal',
-  'floor-grass',
-] as const;
-
-const STRIP_PALETTES = [
-  { body: '#e2e8f0', seam: '#94a3b8', plate: '#f8fafc', cord: '#334155' },
-  { body: '#1f2937', seam: '#111827', plate: '#e5e7eb', cord: '#111827' },
-  { body: '#d6d3d1', seam: '#78716c', plate: '#fafaf9', cord: '#44403c' },
-  { body: '#334155', seam: '#0f172a', plate: '#f1f5f9', cord: '#1e293b' },
-  { body: '#f5f5f4', seam: '#a8a29e', plate: '#e7e5e4', cord: '#292524' },
-  // Real-world white/beige strips with dark charcoal sockets
-  { body: '#f8fafc', seam: '#cbd5e1', plate: '#27272a', cord: '#27272a' },
-  { body: '#e7e0d2', seam: '#a89f8d', plate: '#27272a', cord: '#44403c' },
-  { body: '#f5f5f4', seam: '#a8a29e', plate: '#1f2937', cord: '#1f2937' },
-] as const;
-
-const BRICK_COLORS_LARGE = ['#1e293b', '#27272a', '#1f2937'] as const;
-const BRICK_COLORS_SMALL = ['#9ca3af', '#94a3b8', '#a8a29e'] as const;
-const BRICK_COLORS_THIRD = ['#b45309', '#64748b', '#57534e'] as const;
-const CHARGER_COLORS = ['#334155', '#0f172a', '#475569', '#52525b', '#e2e8f0'] as const;
 
 type DailyMood = 'balanced' | 'brick-heavy' | 'usb-party' | 'plug-crowd';
 const MOOD_LIST: readonly DailyMood[] = ['balanced', 'brick-heavy', 'usb-party', 'plug-crowd'];
@@ -794,42 +729,6 @@ export function generateRandomStageFast(
   const fallback = generateDailyStage(seedKey, forcedArch);
   dailyCache.set(cacheKey, fallback);
   return fallback;
-}
-
-/**
- * Apply cosmetic USB cable finishes (red / dull-silver braided) using an independent PRNG
- * so existing v1/v2 shared-link RNG sequences and collision box dimensions remain unchanged.
- */
-function applyCosmeticUsbFinishes(seedKey: string, stage: StageDefinition): void {
-  const finishRng = createRng(`plug-em-all-usb-finish:${seedKey}`);
-  for (const dev of stage.devices) {
-    if (dev.defaultMode !== 'usb-a' && dev.defaultMode !== 'usb-c') continue;
-    const roll = finishRng();
-    let nextCableColor: string | null = null;
-    if (roll < 0.1) {
-      dev.color = '#d95b1e';
-      dev.accentColor = '#fb923c';
-      dev.cableColor = '#c2410c';
-      dev.cableStyle = 'smooth';
-      nextCableColor = '#c2410c';
-    } else if (roll < 0.34) {
-      dev.color = '#7d8590';
-      dev.accentColor = '#cbd5e1';
-      dev.cableColor = '#949ca6';
-      dev.cableStyle = 'braided';
-      nextCableColor = '#949ca6';
-    }
-    if (nextCableColor) {
-      const variant = dev.variants[dev.defaultMode];
-      if (variant) {
-        for (const box of variant.boxes) {
-          if (box.part === 'cable') {
-            box.color = nextCableColor;
-          }
-        }
-      }
-    }
-  }
 }
 
 /**
