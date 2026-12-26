@@ -343,23 +343,55 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
       const shellW = 0.14;
       const shellH = 0.34;
       const shellD = 0.34;
-      const shroud = new THREE.Mesh(new THREE.BoxGeometry(shellW, shellH, shellD), metalMat);
-      shroud.position.set(0, -shellH / 2, 0);
-      shroud.userData = ownerData;
-      prongsGroup.add(shroud);
-
-      for (const zOff of [-0.085, 0.085]) {
-        const hole = new THREE.Mesh(new THREE.BoxGeometry(shellW + 0.014, 0.076, 0.076), holeDarkMat);
-        hole.position.set(0, -0.16, zOff);
-        hole.userData = ownerData;
-        prongsGroup.add(hole);
+      const frameRail = 0.052;
+      for (const zOff of [-shellD / 2 + frameRail / 2, shellD / 2 - frameRail / 2]) {
+        const sideRail = new THREE.Mesh(
+          new THREE.BoxGeometry(shellW, shellH, frameRail),
+          metalMat
+        );
+        sideRail.position.set(0, -shellH / 2, zOff);
+        sideRail.userData = ownerData;
+        prongsGroup.add(sideRail);
+      }
+      for (const xOff of [-shellW / 2 + frameRail / 2, shellW / 2 - frameRail / 2]) {
+        const endRail = new THREE.Mesh(
+          new THREE.BoxGeometry(frameRail, shellH, shellD - frameRail * 2),
+          metalMat
+        );
+        endRail.position.set(xOff, -shellH / 2, 0);
+        endRail.userData = ownerData;
+        prongsGroup.add(endRail);
       }
 
+      const cavity = new THREE.Mesh(
+        new THREE.BoxGeometry(shellW - 0.01, 0.012, shellD - 0.02),
+        holeDarkMat
+      );
+      cavity.position.set(0, -shellH - 0.006, 0);
+      cavity.userData = ownerData;
+      prongsGroup.add(cavity);
+
       const tongueMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
-      const plugTongue = new THREE.Mesh(new THREE.BoxGeometry(0.055, shellH - 0.03, 0.28), tongueMat);
-      plugTongue.position.set(0.042, -shellH / 2 - 0.006, 0);
+      const plugTongue = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.14, 0.28), tongueMat);
+      plugTongue.position.set(0.042, -shellH - 0.07, 0);
       plugTongue.userData = ownerData;
       prongsGroup.add(plugTongue);
+
+      // USB-A contacts sit on the tongue face opposite the female tongue/key offset.
+      const terminalMat = new THREE.MeshStandardMaterial({
+        color: 0xd4dbe4,
+        roughness: 0.38,
+        metalness: 0.38,
+      });
+      for (const zOff of [-0.085, 0.085]) {
+        const terminal = new THREE.Mesh(
+          new THREE.BoxGeometry(0.008, 0.058, 0.055),
+          terminalMat
+        );
+        terminal.position.set(0.073, -shellH - 0.07, zOff);
+        terminal.userData = ownerData;
+        prongsGroup.add(terminal);
+      }
     } else {
       // Rounded stadium/capsule metal shell for USB-C plug tip
       const usbCTip = new THREE.Mesh(createStadiumPrismGeometry(0.11, 0.22, 0.23), metalMat);
@@ -514,6 +546,21 @@ function buildAdapterPortVisual(
     tongue.position.set(-0.048, 0.013, 0);
     tongue.userData = ownerData;
     portGroup.add(tongue);
+
+    const terminalMat = new THREE.MeshStandardMaterial({
+      color: 0xd4dbe4,
+      roughness: 0.38,
+      metalness: 0.38,
+    });
+    for (const zOff of [-0.09, 0.09]) {
+      const terminal = new THREE.Mesh(
+        new THREE.BoxGeometry(0.055, 0.006, 0.055),
+        terminalMat
+      );
+      terminal.position.set(-0.048, 0.035, zOff);
+      terminal.userData = ownerData;
+      portGroup.add(terminal);
+    }
   } else if (port.type === 'usb-c') {
     const rimMat = new THREE.MeshStandardMaterial({
       color: 0x94a3b8,
