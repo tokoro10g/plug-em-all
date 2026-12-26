@@ -236,6 +236,7 @@ const titlePeek = new TitlePeekController({
   reapplyTitleFraming: () => opening.reapplyTitleFraming(),
   onPlayUiClick: () => sfx.playUiClick(),
   onPeekEnter: () => backGuard.arm(),
+  onPeekExit: () => backGuard.disarm(),
   onReroll: () => {
     sfx.tryResume();
     if (forceMegaMode) {
@@ -796,6 +797,7 @@ function showTitleScreen(): void {
   hideResultModal();
   clearLastResultData();
   screen = 'title';
+  backGuard.disarm();
   syncTitlePullToRefreshState();
   hudTopEl.classList.add('hidden');
   zoomControlsEl.classList.add('hidden');
@@ -1003,6 +1005,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         break;
       case 'cleared': {
         screen = 'cleared';
+        backGuard.disarm();
         zoomControlsEl.classList.add('hidden');
         stageScene.setInteractionLocked(true);
         sfx.playClear();
@@ -1348,6 +1351,7 @@ btnInspect.addEventListener('click', () => {
 });
 
 btnReturnResult.addEventListener('click', () => {
+  backGuard.disarm();
   btnReturnResult.classList.add('hidden');
   resultOverlayEl.classList.remove('hidden');
 });
