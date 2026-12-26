@@ -445,8 +445,8 @@ function launchDailyStage(dateKey: string, requireTapToStart = false): void {
     window.history.replaceState(null, '', `${window.location.href.split('#')[0]}${hash}`);
     const stars = formatDifficultyStars(solutionRateToStars(data.solutionRate));
     const pct = (data.solutionRate * 100).toFixed(1);
-    const difficultyLabelJa = `難易度: ${stars} (${pct}%)`;
-    const difficultyLabelEn = `Difficulty: ${stars} (${pct}%)`;
+    const difficultyLabelJa = getStrings('ja').difficultyLabel(stars, ` (${pct}%)`);
+    const difficultyLabelEn = getStrings('en').difficultyLabel(stars, ` (${pct}%)`);
     const dailyStage = {
       ...data.stage,
       introLineJa: `📅 ${dateKey}\n${difficultyLabelJa}`,

@@ -187,6 +187,9 @@ export interface UIStrings {
   pinBlocked: string;
   pinOverlap: string;
   pinIssue: string;
+  // Shared stage metadata formatters
+  difficultyLabel: (stars: string, suffix?: string) => string;
+  randomStageTitle: (seed: string) => string;
 }
 
 const STRINGS: Record<Language, UIStrings> = {
@@ -336,6 +339,8 @@ const STRINGS: Record<Language, UIStrings> = {
     pinBlocked: '障害物干渉',
     pinOverlap: '隣と干渉',
     pinIssue: '干渉',
+    difficultyLabel: (stars, suffix = '') => `難易度: ${stars}${suffix}`,
+    randomStageTitle: (seed) => `ランダム #${seed}`,
   },
   en: {
     pageTitle: "Plug 'Em All! — 3D Power Strip Puzzle",
@@ -483,6 +488,8 @@ const STRINGS: Record<Language, UIStrings> = {
     pinBlocked: 'Blocked!',
     pinOverlap: 'Overlap',
     pinIssue: 'Issue',
+    difficultyLabel: (stars, suffix = '') => `Difficulty: ${stars}${suffix}`,
+    randomStageTitle: (seed) => `Random #${seed}`,
   },
 };
 
