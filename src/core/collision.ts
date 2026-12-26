@@ -64,7 +64,7 @@ export function resolveCableMetrics(cableExit: CableExit): {
 }
 
 /** Build the local-space axis-aligned box for the solid collidable portion of a straight cable. */
-function getCableLocalBox(cableExit: CableExit): LocalBox | null {
+export function getCableLocalBox(cableExit: CableExit): LocalBox | null {
   const { solidLength, radius, collidable } = resolveCableMetrics(cableExit);
   if (!collidable) return null;
 
