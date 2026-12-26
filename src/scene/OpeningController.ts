@@ -160,6 +160,12 @@ export class OpeningController {
     }
   }
 
+  public reapplyTitleFraming(): void {
+    const scene = this.deps.getScene();
+    if (!scene || (this.lastEndZoom <= 1.01 && !this.lastEndTarget)) return;
+    scene.setOpeningZoom(this.lastEndZoom, false, 0, this.lastEndTarget);
+  }
+
   public finishToTitle(
     keepPluggedScene = false,
     stayInPeek = false,

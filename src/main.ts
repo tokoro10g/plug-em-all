@@ -244,6 +244,9 @@ function setTitlePeek(active: boolean): void {
     zoomControlsEl.classList.toggle('hidden', !titlePeekActive);
     if (stageScene) {
       stageScene.setTitleOrbit(!titlePeekActive);
+      if (titlePeekActive) {
+        opening.reapplyTitleFraming();
+      }
       stageScene.setCameraLocked(false);
     }
   }
@@ -1741,8 +1744,9 @@ const syncViewportAfterLoad = (): void => {
   appRootEl?.classList.add('ready');
 };
 
-const initialSharedRandom = parseRandomHash(window.location.hash);
-const initialSharedDaily = parseDailyHash(window.location.hash);
+const forceMegaMode = isDev && new URLSearchParams(window.location.search).has('mega');
+const initialSharedRandom = forceMegaMode ? null : parseRandomHash(window.location.hash);
+const initialSharedDaily = forceMegaMode ? null : parseDailyHash(window.location.hash);
 
 btnTitlePeek?.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -1752,7 +1756,6 @@ btnTitlePeek?.addEventListener('click', (e) => {
   setTitlePeek(!titlePeekActive);
 });
 
-const forceMegaMode = isDev && new URLSearchParams(window.location.search).has('mega');
 let megaTargetParts = 100;
 let megaLabelEl: HTMLSpanElement | null = null;
 
@@ -1778,7 +1781,7 @@ if (forceMegaMode) {
     if (megaLabelEl) megaLabelEl.textContent = `MEGA ${megaTargetParts}`;
   });
   slider.addEventListener('change', () => {
-    if (screen !== 'title' && screen !== 'opening' && screen !== 'opening_gate') return;
+    if (screen !== 'title' && screen !== 'opening') return;
     sfx.tryResume();
     launchMegaSandbox();
   });
