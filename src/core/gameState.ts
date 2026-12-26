@@ -11,6 +11,7 @@ import {
   getAdapterPortWorldNormal,
   getAdapterWorldBoxes,
   getAllStripObstacles,
+  getInitialRotation,
   getPlugWorldBoxes,
   getSocketSeatedAnchor,
 } from './collision';
@@ -156,7 +157,7 @@ export class GameStateManager {
       const variant = getActiveVariant(dev, dev.defaultMode);
       const orientation = host
         ? getAdapterPortExpectedOrientation(host.port, this.adapters[host.adapter.id].orientation)
-        : orientationFromYStep(variant.initialRotation ?? variant.allowedRotations[0] ?? 0);
+        : orientationFromYStep(getInitialRotation(variant));
 
       this.placements[dev.id] = {
         deviceId: dev.id,

@@ -18,6 +18,7 @@ import type {
   PlugVariant,
   PortType,
   PowerStripDefinition,
+  RotationStep,
   SocketDefinition,
   Vec3,
 } from './types';
@@ -278,6 +279,16 @@ export function getActiveVariant(device: DeviceDefinition, mode: PortType): Plug
     return fallback;
   }
   return variant;
+}
+
+/**
+ * Starting rotation of a loose plug. L-shaped USB cables (horizontal +Z exit) always start at 0 so the
+ * cable end points up on the desk, including in pre-generated stages that stored another value.
+ */
+export function getInitialRotation(variant: PlugVariant): RotationStep {
+  const isLShapedUsb =
+    (variant.pinType === 'usb-a' || variant.pinType === 'usb-c') && variant.cableExit.dirZ === 1;
+  return isLShapedUsb ? 0 : variant.initialRotation ?? variant.allowedRotations[0] ?? 0;
 }
 
 /**
