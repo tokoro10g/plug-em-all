@@ -132,12 +132,21 @@ export const ARCHETYPE_LIST: readonly DailyArchetype[] = [
   'twin-tower-3',
 ];
 
+// Weighted so the crisp classic cool themes appear most often, while dark/warm moods are rarer treats
 const SURFACE_THEMES = [
   'desk-light',
+  'desk-light',
   'desk-wood',
+  'desk-wood',
+  'desk-slate',
   'desk-slate',
   'floor-tile',
   'warehouse',
+  'desk-sage',
+  'desk-linen',
+  'desk-walnut',
+  'desk-charcoal',
+  'floor-grass',
 ] as const;
 
 const STRIP_PALETTES = [

@@ -118,7 +118,17 @@ export interface PowerStripDefinition {
   /** Optional supply cord color override (defaults to #27272a). */
   cordColor?: string;
   /** Optional lightweight procedural surface theme for the desk/floor background. */
-  surfaceTheme?: 'desk-light' | 'desk-wood' | 'desk-slate' | 'floor-tile' | 'warehouse';
+  surfaceTheme?:
+    | 'desk-light'
+    | 'desk-wood'
+    | 'desk-walnut'
+    | 'desk-linen'
+    | 'desk-sage'
+    | 'desk-charcoal'
+    | 'desk-slate'
+    | 'floor-tile'
+    | 'floor-grass'
+    | 'warehouse';
   /** Y coordinate of the desk surface supporting the strip (defaults to -height). */
   deskY?: number;
   sockets: SocketDefinition[];
