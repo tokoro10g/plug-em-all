@@ -32,7 +32,12 @@ import type {
 } from './types';
 
 import type { DailyArchetype } from './dailyClient';
-import { getGeneratorProfile, type GeneratorPartPool, type GeneratorVersion } from './generatorProfiles';
+import {
+  CLASSIC_GENERATOR_FEATURES,
+  getGeneratorProfile,
+  type GeneratorFeatures,
+  type GeneratorVersion,
+} from './generatorProfiles';
 import { getStrings } from './i18n';
 import {
   createRng,
@@ -104,7 +109,7 @@ function buildCandidate(
   rng: () => number,
   dateKey: string,
   forcedArch?: DailyArchetype,
-  expandedParts = false
+  features: GeneratorFeatures = CLASSIC_GENERATOR_FEATURES
 ): { archetype: DailyArchetype; stage: StageDefinition } {
   const archetype = forcedArch ?? pick(rng, ARCHETYPE_LIST);
   const stripZ = 0.0;
@@ -147,7 +152,7 @@ function buildCandidate(
   };
 
   const makeExtension = (x: number, z: number, allowInitialRot = false): AdapterDefinition => {
-    if (expandedParts && sockets.some((s) => s.supports3Pin) && rng() < 0.34) {
+    if (features.include3PinExtension && sockets.some((s) => s.supports3Pin) && rng() < 0.34) {
       return create3PinExtension({
         id: 'ext-3p',
         color: pick(rng, ['#27272a', '#f4f4f5']),
@@ -178,17 +183,18 @@ function buildCandidate(
 
   const make2PinDevice = (id: string, x: number, color?: string): DeviceDefinition => {
     const c = color ?? pick(rng, ['#f4f4f5', '#27272a']);
-    if (!expandedParts) {
-      return createPlain2PinPlug({ id, homePosition: { x, y: stripDeskY, z: devicesZ }, color: c });
+    const homePosition = { x, y: stripDeskY, z: devicesZ };
+    const pool: (() => DeviceDefinition)[] = [
+      () => createPlain2PinPlug({ id, homePosition, color: c }),
+    ];
+    if (features.includeSideExitPlug) {
+      pool.push(() => createSideExitPlug({ id, homePosition, color: c }));
     }
-    const roll = rng();
-    if (roll < 0.34) {
-      return createSideExitPlug({ id, homePosition: { x, y: stripDeskY, z: devicesZ }, color: c });
+    if (features.includeLShapedPlug) {
+      pool.push(() => createLShapedPlug({ id, homePosition, color: c }));
     }
-    if (roll < 0.67) {
-      return createLShapedPlug({ id, homePosition: { x, y: stripDeskY, z: devicesZ }, color: c });
-    }
-    return createPlain2PinPlug({ id, homePosition: { x, y: stripDeskY, z: devicesZ }, color: c });
+    // Avoid extra RNG calls when only the classic plug is enabled (keeps v1/v2 frozen).
+    return pool.length === 1 ? pool[0]() : pick(rng, pool)();
   };
 
   const makeTripleTap = (x: number, z: number): AdapterDefinition =>
@@ -206,7 +212,7 @@ function buildCandidate(
 
   const makeUsbCharger = (x: number, z: number): AdapterDefinition => {
     const roll = rng();
-    if (expandedParts && roll < 0.16) {
+    if (features.includeSingleUsbCharger && roll < 0.16) {
       return createSingleUsbACharger({
         id: 'single-usb',
         homePosition: { x, y: stripDeskY, z },
@@ -240,7 +246,7 @@ function buildCandidate(
   const makeUsbADevice = (id: string, name: string, shortName: string, x: number): DeviceDefinition => {
     const variant = pick(rng, ['white', 'black'] as const);
     const initialRotation = pick(rng, [0, 2] as const);
-    if (expandedParts && rng() < 0.45) {
+    if (features.includeLShapedUsb && rng() < 0.45) {
       return createLShapedUsbACable({
         id,
         name,
@@ -262,7 +268,7 @@ function buildCandidate(
 
   const makeUsbCDevice = (id: string, name: string, shortName: string, x: number): DeviceDefinition => {
     const variant = pick(rng, ['teal', 'silver', 'dark'] as const);
-    if (expandedParts && rng() < 0.45) {
+    if (features.includeLShapedUsb && rng() < 0.45) {
       return createLShapedUsbCCable({
         id,
         name,
@@ -608,9 +614,8 @@ export function generateDailyStage(
   dateKey: string,
   forcedArch?: DailyArchetype,
   rngPrefix: string = getGeneratorProfile('v1').rngPrefix,
-  partPool: GeneratorPartPool = 'classic'
+  features: GeneratorFeatures = CLASSIC_GENERATOR_FEATURES
 ): GeneratedDailyResult {
-  const expandedParts = partPool === 'expanded';
   const defaultPrefix = getGeneratorProfile('v1').rngPrefix;
   const baseKey = forcedArch ? `${dateKey}:${forcedArch}` : dateKey;
   const cacheKey = rngPrefix === defaultPrefix ? baseKey : `${rngPrefix}:${baseKey}`;
@@ -627,7 +632,7 @@ export function generateDailyStage(
       : tries <= 8
         ? initialArch
         : pick(rng, ARCHETYPE_LIST);
-    const { archetype, stage } = buildCandidate(rng, dateKey, arch, expandedParts);
+    const { archetype, stage } = buildCandidate(rng, dateKey, arch, features);
     const res = analyzeStageSolutions(stage, { sampleCount: 0, maxSolutionsToStore: 0 });
     if (res.validSolutionCount > 0) {
       const candidate: GeneratedDailyResult = {
@@ -643,7 +648,7 @@ export function generateDailyStage(
         fallback = candidate;
       }
       if (res.uniqueSocketAssignmentCount >= 4 && res.solutionRate <= 0.18) {
-        attachOptionalDecoyAdapters(rng, candidate.stage, expandedParts);
+        attachOptionalDecoyAdapters(rng, candidate.stage, features);
         applyCosmeticUsbFinishes(dateKey, candidate.stage);
         dailyCache.set(cacheKey, candidate);
         return candidate;
@@ -652,7 +657,7 @@ export function generateDailyStage(
   }
 
   if (fallback) {
-    attachOptionalDecoyAdapters(rng, fallback.stage, expandedParts);
+    attachOptionalDecoyAdapters(rng, fallback.stage, features);
     applyCosmeticUsbFinishes(dateKey, fallback.stage);
     dailyCache.set(cacheKey, fallback);
     return fallback;
@@ -661,7 +666,7 @@ export function generateDailyStage(
   // Deterministic guaranteed-solvable safety fallback
   const safePrefix = rngPrefix === defaultPrefix ? 'safe-v3' : `safe-${rngPrefix}`;
   const safeRng = createRng(`${safePrefix}:${dateKey}`);
-  const { archetype, stage } = buildCandidate(safeRng, dateKey, forcedArch ?? 'mixed-rot-4', expandedParts);
+  const { archetype, stage } = buildCandidate(safeRng, dateKey, forcedArch ?? 'mixed-rot-4', features);
   const res = analyzeStageSolutions(stage, { sampleCount: 0, maxSolutionsToStore: 0 });
   const result: GeneratedDailyResult = {
     dateKey,
@@ -672,14 +677,14 @@ export function generateDailyStage(
     solutionRate: res.solutionRate,
     tries: 25,
   };
-  attachOptionalDecoyAdapters(safeRng, result.stage, expandedParts);
+  attachOptionalDecoyAdapters(safeRng, result.stage, features);
   applyCosmeticUsbFinishes(dateKey, result.stage);
   dailyCache.set(cacheKey, result);
   return result;
 }
 
 /**
- * Fast browser-friendly random stage generator (`#r=v2-...`, `#r=v3-...`).
+ * Fast browser-friendly random stage generator (`#r=v2-...`, `#r=v3-...`, future versions).
  * Uses early-exit solvability checking (`stopAfterSolutions: 1`) so weak PCs & phones
  * generate guaranteed-solvable stages in tens of milliseconds instead of several seconds.
  */
@@ -690,9 +695,8 @@ export function generateRandomStageFast(
   fallbackRngPrefix: string = rngPrefix === getGeneratorProfile('v2').rngPrefix
     ? (getGeneratorProfile('v2').fallbackRngPrefix ?? rngPrefix)
     : rngPrefix,
-  partPool: GeneratorPartPool = 'classic'
+  features: GeneratorFeatures = CLASSIC_GENERATOR_FEATURES
 ): GeneratedDailyResult {
-  const expandedParts = partPool === 'expanded';
   const defaultPrefix = getGeneratorProfile('v2').rngPrefix;
   const baseKey = `fast:${forcedArch ?? 'auto'}:${seedKey}`;
   const cacheKey = rngPrefix === defaultPrefix ? baseKey : `${rngPrefix}:${baseKey}`;
@@ -708,7 +712,7 @@ export function generateRandomStageFast(
       : tries <= 4
         ? initialArch
         : pick(rng, ARCHETYPE_LIST);
-    const { archetype, stage } = buildCandidate(rng, seedKey, arch, expandedParts);
+    const { archetype, stage } = buildCandidate(rng, seedKey, arch, features);
     const res = analyzeStageSolutions(stage, {
       sampleCount: 0,
       maxSolutionsToStore: 0,
@@ -716,7 +720,7 @@ export function generateRandomStageFast(
       stopAfterSolutions: 1,
     });
     if (res.validSolutionCount > 0) {
-      attachOptionalDecoyAdapters(rng, stage, expandedParts);
+      attachOptionalDecoyAdapters(rng, stage, features);
       applyCosmeticUsbFinishes(seedKey, stage);
       const result: GeneratedDailyResult = {
         dateKey: seedKey,
@@ -733,14 +737,14 @@ export function generateRandomStageFast(
   }
 
   // Fallback to guaranteed-solvable path using the profile's fallback RNG prefix
-  const fallback = generateDailyStage(seedKey, forcedArch, fallbackRngPrefix, partPool);
+  const fallback = generateDailyStage(seedKey, forcedArch, fallbackRngPrefix, features);
   dailyCache.set(cacheKey, fallback);
   return fallback;
 }
 
 /**
  * Dispatch stage generation using the registered profile for `version`
- * (`profile.useFastPath`, `profile.rngPrefix`, `profile.fallbackRngPrefix`, and `profile.partPool`).
+ * (`profile.useFastPath`, `profile.rngPrefix`, `profile.fallbackRngPrefix`, and `profile.features`).
  */
 export function generateStageForVersion(
   version: GeneratorVersion,
@@ -748,16 +752,15 @@ export function generateStageForVersion(
   forcedArch?: DailyArchetype
 ): GeneratedDailyResult {
   const profile = getGeneratorProfile(version);
-  const partPool = profile.partPool ?? 'classic';
   return profile.useFastPath
     ? generateRandomStageFast(
         seedKey,
         forcedArch,
         profile.rngPrefix,
         profile.fallbackRngPrefix ?? profile.rngPrefix,
-        partPool
+        profile.features
       )
-    : generateDailyStage(seedKey, forcedArch, profile.rngPrefix, partPool);
+    : generateDailyStage(seedKey, forcedArch, profile.rngPrefix, profile.features);
 }
 
 /**
@@ -768,7 +771,7 @@ export function generateStageForVersion(
 function attachOptionalDecoyAdapters(
   rng: () => number,
   stage: StageDefinition,
-  expandedParts = false
+  features: GeneratorFeatures = CLASSIC_GENERATOR_FEATURES
 ): void {
   if (rng() >= 0.55) return;
   const deskY = stage.strip.deskY ?? -stage.strip.height;
@@ -812,7 +815,7 @@ function attachOptionalDecoyAdapters(
       })
     );
   }
-  if (expandedParts && !existingIds.has('ext-3p')) {
+  if (features.include3PinExtension && !existingIds.has('ext-3p')) {
     candidates.push(() =>
       create3PinExtension({
         id: 'ext-3p',
@@ -821,7 +824,7 @@ function attachOptionalDecoyAdapters(
       })
     );
   }
-  if (expandedParts && !existingIds.has('single-usb')) {
+  if (features.includeSingleUsbCharger && !existingIds.has('single-usb')) {
     candidates.push(() =>
       createSingleUsbACharger({
         id: 'single-usb',
