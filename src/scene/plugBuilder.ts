@@ -488,6 +488,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     bodyMaterials.push(mat);
 
     let geo: THREE.BufferGeometry;
+    let meshY = box.cy;
     let meshZ = box.cz;
     if (isExtensionCord && box.part === 'body') {
       const isMalePlug = Math.abs(box.cx) < 0.05 && Math.abs(box.cz) < 0.05;
@@ -501,7 +502,9 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
         }
       } else if (isFemaleHead) {
         if (isExtension3Pin) {
-          geo = createRoundedBoxGeometry(box.w, box.h, box.d, 0.12, 0.036);
+          geo = createGrounded3PinBaseGeometry(box.w, box.d, box.h);
+          geo.rotateX(-Math.PI / 2);
+          meshY = box.cy + AC_3PIN_BLADE_SLOT_Z;
         } else {
           geo = createTapered2PinBodyGeometry(box.w, box.d, box.h);
           geo.rotateX(-Math.PI / 2);
@@ -515,7 +518,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       geo = createRoundedBoxGeometry(box.w, box.h, box.d, 0.14, 0.045);
     }
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(box.cx, box.cy, meshZ);
+    mesh.position.set(box.cx, meshY, meshZ);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.userData = ownerData;
@@ -545,12 +548,43 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       outRidge.userData = { isOutline: true };
       outlineGroup.add(outRidge);
       outlineEntries.push({ mesh: outRidge });
+    } else if (isExtension3Pin && box.part === 'body' && box.cz > 0.6) {
+      // Match the male 3-pin grounded cross-section rotated -90° around X onto the female socket head
+      const ridgeRadius = 0.135;
+      const ridgeLen = box.d * 0.64;
+      const ridgeGeo = createGroundPinRidgeGeometry(ridgeRadius, ridgeLen);
+      ridgeGeo.rotateX(-Math.PI / 2);
+      const ridge = new THREE.Mesh(ridgeGeo, mat);
+      ridge.position.set(box.cx, box.cy + 0.16, box.cz + box.d / 2);
+      ridge.castShadow = false;
+      ridge.receiveShadow = false;
+      ridge.userData = ownerData;
+      root.add(ridge);
+
+      const bridgeGeo = new THREE.BoxGeometry(ridgeRadius * 1.98, ridgeLen - ridgeRadius, 0.18);
+      bridgeGeo.rotateX(-Math.PI / 2);
+      const bridge = new THREE.Mesh(bridgeGeo, mat);
+      bridge.position.set(
+        box.cx,
+        box.cy + 0.07,
+        box.cz + box.d / 2 - (ridgeLen - ridgeRadius) / 2
+      );
+      bridge.castShadow = false;
+      bridge.userData = ownerData;
+      root.add(bridge);
+
+      const outRidge = new THREE.Mesh(ridgeGeo.clone(), outlineMaterial);
+      outRidge.position.copy(ridge.position);
+      outRidge.scale.setScalar(OUTLINE_SCALE_SELECTED);
+      outRidge.userData = { isOutline: true };
+      outlineGroup.add(outRidge);
+      outlineEntries.push({ mesh: outRidge });
     }
 
     maxHalfDepth = Math.max(maxHalfDepth, Math.abs(box.cz) + box.d / 2);
 
     const outMesh = new THREE.Mesh(geo.clone(), outlineMaterial);
-    outMesh.position.set(box.cx, box.cy, meshZ);
+    outMesh.position.set(box.cx, meshY, meshZ);
     outMesh.scale.setScalar(OUTLINE_SCALE_SELECTED);
     outMesh.userData = { isOutline: true };
     outlineGroup.add(outMesh);
