@@ -25,7 +25,15 @@ try {
   page.on('pageerror', (e) => console.warn('pageerror:', e.message));
   await page.goto(`${base}#d=${dateKey}`, { waitUntil: 'networkidle' });
   await page.click('#btn-shared-gate-play', { timeout: 30000 });
-  // Wait for the daily JSON fetch + countdown to finish (HUD shown, countdown hidden), then let the camera settle\n  await page.waitForFunction(\n    () =>\n      !document.getElementById('hud-top')?.classList.contains('hidden') &&\n      document.getElementById('countdown-overlay')?.classList.contains('hidden'),\n    undefined,\n    { timeout: 60000 }\n  );\n  await page.waitForTimeout(1500);
+  // Wait for the daily JSON fetch + countdown to finish (HUD shown, countdown hidden), then let the camera settle
+  await page.waitForFunction(
+    () =>
+      !document.getElementById('hud-top')?.classList.contains('hidden') &&
+      document.getElementById('countdown-overlay')?.classList.contains('hidden'),
+    undefined,
+    { timeout: 60000 }
+  );
+  await page.waitForTimeout(1500);
 
   await page.evaluate(
     ({ iconB64, dateKey, difficulty }) => {
