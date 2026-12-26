@@ -624,7 +624,8 @@ export function generateDailyStage(
   }
 
   // Deterministic guaranteed-solvable safety fallback
-  const safeRng = createRng(`safe-v3:${dateKey}`);
+  const safePrefix = rngPrefix === defaultPrefix ? 'safe-v3' : `safe-${rngPrefix}`;
+  const safeRng = createRng(`${safePrefix}:${dateKey}`);
   const { archetype, stage } = buildCandidate(safeRng, dateKey, forcedArch ?? 'mixed-rot-4');
   const res = analyzeStageSolutions(stage, { sampleCount: 0, maxSolutionsToStore: 0 });
   const result: GeneratedDailyResult = {
