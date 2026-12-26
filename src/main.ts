@@ -48,6 +48,7 @@ import {
 import type { StageDefinition } from './core/types';
 import { ResultEffects } from './scene/ResultEffects';
 import { OpeningController } from './scene/OpeningController';
+import { buildPartsGalleryStage, type GalleryFilter } from './scene/partsGallery';
 import { renderResultCardDataUrl } from './scene/resultCardRenderer';
 import { StageScene } from './scene/StageScene';
 import { TUTORIAL_STEP_COUNT, TutorialController } from './scene/TutorialController';
@@ -57,6 +58,7 @@ import {
 } from './ui/dailyBar';
 import { IssuePinOverlay } from './ui/issuePins';
 import { MegaSandboxController } from './ui/megaSandbox';
+import { mountPartsGalleryBar } from './ui/partsGalleryBar';
 import {
   computeResultBonuses,
   populateResultTexts as populateResultTextViews,
@@ -1441,8 +1443,35 @@ const syncViewportAfterLoad = (): void => {
 };
 
 const forceMegaMode = isDev && new URLSearchParams(window.location.search).has('mega');
-const initialSharedRandom = forceMegaMode ? null : parseRandomHash(window.location.hash);
-const initialSharedDaily = forceMegaMode ? null : parseDailyHash(window.location.hash);
+const forceGalleryMode = isDev && new URLSearchParams(window.location.search).has('gallery');
+const initialSharedRandom =
+  forceMegaMode || forceGalleryMode ? null : parseRandomHash(window.location.hash);
+const initialSharedDaily =
+  forceMegaMode || forceGalleryMode ? null : parseDailyHash(window.location.hash);
+
+const mountGalleryFilter = (filter: GalleryFilter): void => {
+  const stage = buildPartsGalleryStage(filter);
+  screen = 'playing';
+  syncTitlePullToRefreshState();
+  hudTopEl.classList.add('hidden');
+  titleOverlayEl.classList.add('hidden');
+  statusBannerEl.classList.add('hidden');
+  zoomControlsEl.classList.remove('hidden');
+  mountStage(stage);
+  game.setClearSuppressed(true);
+  stageScene.setCameraLocked(false);
+  stageScene.setInteractionLocked(false);
+  if (filter === 'new') {
+    game.placeAdapter('gal-ext-3p', 'g-3p', false);
+    game.placeDevice('gal-side-plug', 'g-side', false);
+    game.placeDevice('gal-l-plug', 'g-l', false);
+    stageScene.zoomBy(-0.8);
+  } else {
+    stageScene.setSandboxZoomRange(40);
+    stageScene.zoomBy(3.8);
+  }
+  appRootEl?.classList.add('ready');
+};
 
 titlePeek.bindEvents();
 
@@ -1481,7 +1510,10 @@ const prefersReducedMotion =
 const isSharedDailyBoot = Boolean(
   initialSharedDaily && (isDev || initialSharedDaily <= getMaxSharedDailyDateKey())
 );
-if (forceMegaMode) {
+if (forceGalleryMode) {
+  mountGalleryFilter('new');
+  mountPartsGalleryBar('new', mountGalleryFilter);
+} else if (forceMegaMode) {
   mountStage(STAGES[0]);
   setTitlePeek(true);
   launchMegaSandbox();
