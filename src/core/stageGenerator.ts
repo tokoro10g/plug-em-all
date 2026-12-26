@@ -293,6 +293,15 @@ function buildCandidate(
     makeUsbADevice('ua-1', 'USB-A', 'USB-A', uaX),
   ];
 
+  const makeUsbDevicesForCharger = (
+    charger: AdapterDefinition,
+    ucX: number,
+    uaX: number
+  ): DeviceDefinition[] =>
+    charger.id === 'single-usb'
+      ? [makeUsbADevice('ua-1', 'USB-A', 'USB-A', uaX)]
+      : makeUsbPair(ucX, uaX, charger.id !== 'gan-ca');
+
   if (archetype === 'wide-end') {
     // 4 AC split by a central red rocker switch + wide-pitch right end + built-in USB-C port
     const tightPitch = randRange(rng, 0.78, 0.88);
@@ -442,7 +451,7 @@ function buildCandidate(
         homePosition: { x: 0.2, y: stripDeskY, z: devicesZ },
       }),
       make2PinDevice('p-1', 1.0, pick(rng, ['#27272a', '#f4f4f5'])),
-      ...makeUsbPair(1.75, 2.45, cubeUsbCh.id !== 'gan-ca')
+      ...makeUsbDevicesForCharger(cubeUsbCh, 1.75, 2.45)
     );
     parMoves = 11;
     rankThresholds = { S: 32_000, A: 50_000, B: 72_000 };
@@ -462,7 +471,6 @@ function buildCandidate(
       { id: 'd-l1', label: 'L1', type: 'ac', x: Number((pitch * 0.55).toFixed(2)), y: sideY, z: depth / 2, normal: { x: 0, y: 0, z: 1 }, baseRotation: 0, supports3Pin: false }
     );
     const usbCh = makeUsbCharger(-1.15, chargersZ + 0.35);
-    const isDualUsbA = usbCh.id !== 'gan-ca';
     adapters.push(
       usbCh,
       makeTripleTap(0.25, chargersZ + 0.35),
@@ -477,7 +485,7 @@ function buildCandidate(
       }),
       make2PinDevice('p-1', 0.9, '#f4f4f5'),
       make2PinDevice('p-2', 1.65, '#27272a'),
-      ...makeUsbPair(2.35, 3.0, isDualUsbA)
+      ...makeUsbDevicesForCharger(usbCh, 2.35, 3.0)
     );
     parMoves = 11;
     rankThresholds = { S: 28_000, A: 44_000, B: 66_000 };
@@ -508,7 +516,7 @@ function buildCandidate(
       }),
       make2PinDevice('p-1', 0.95, '#f4f4f5'),
       make2PinDevice('p-2', 1.68, '#27272a'),
-      ...makeUsbPair(2.38, 3.05, towerUsbCh.id !== 'gan-ca')
+      ...makeUsbDevicesForCharger(towerUsbCh, 2.38, 3.05)
     );
     parMoves = 11;
     rankThresholds = { S: 30_000, A: 48_000, B: 68_000 };
@@ -606,6 +614,13 @@ function buildCandidate(
   };
 }
 
+function getFeaturesCacheKey(features: GeneratorFeatures): string {
+  return Object.keys(features)
+    .sort()
+    .filter((k) => features[k as keyof GeneratorFeatures])
+    .join(',');
+}
+
 /**
  * Deterministically generate and solver-verify a hard Daily Challenge stage for `dateKey` (YYYY-MM-DD).
  * Cached in memory so switching dates is instant.
@@ -618,7 +633,9 @@ export function generateDailyStage(
 ): GeneratedDailyResult {
   const defaultPrefix = getGeneratorProfile('v1').rngPrefix;
   const baseKey = forcedArch ? `${dateKey}:${forcedArch}` : dateKey;
-  const cacheKey = rngPrefix === defaultPrefix ? baseKey : `${rngPrefix}:${baseKey}`;
+  const prefixKey = rngPrefix === defaultPrefix ? baseKey : `${rngPrefix}:${baseKey}`;
+  const featuresKey = getFeaturesCacheKey(features);
+  const cacheKey = featuresKey ? `${prefixKey}:f=${featuresKey}` : prefixKey;
   const cached = dailyCache.get(cacheKey);
   if (cached) return cached;
 
@@ -699,7 +716,9 @@ export function generateRandomStageFast(
 ): GeneratedDailyResult {
   const defaultPrefix = getGeneratorProfile('v2').rngPrefix;
   const baseKey = `fast:${forcedArch ?? 'auto'}:${seedKey}`;
-  const cacheKey = rngPrefix === defaultPrefix ? baseKey : `${rngPrefix}:${baseKey}`;
+  const prefixKey = rngPrefix === defaultPrefix ? baseKey : `${rngPrefix}:${baseKey}`;
+  const featuresKey = getFeaturesCacheKey(features);
+  const cacheKey = featuresKey ? `${prefixKey}:f=${featuresKey}` : prefixKey;
   const cached = dailyCache.get(cacheKey);
   if (cached) return cached;
 

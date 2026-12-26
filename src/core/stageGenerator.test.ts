@@ -7,7 +7,7 @@ import {
   shiftDateKey,
 } from './stageGenerator';
 import { getAdapterRestingDownAxis, getRestingXSpan } from './collision';
-import { getGeneratorProfile } from './generatorProfiles';
+import { CLASSIC_GENERATOR_FEATURES, getGeneratorProfile } from './generatorProfiles';
 import { orientationFromYStep } from './orientation';
 import { FAST_RANDOM_ARCHETYPES } from './randomLink';
 import * as solver from './solver';
@@ -186,4 +186,72 @@ describe('daily challenge generator', () => {
     expect(sawLUsbA).toBe(true);
     expect(sawLUsbC).toBe(true);
   }, 20_000);
+
+  it('isolates daily cache entries by feature flags when rngPrefix is shared', () => {
+    const spy = vi.spyOn(solver, 'analyzeStageSolutions').mockReturnValue({
+      validSolutionCount: 1,
+      uniqueSocketAssignmentCount: 4,
+      solutionRate: 0.1,
+      totalChecked: 10,
+      solutionsByRoute: {},
+      sampleSolutions: [],
+      specialAchievements: {},
+      elapsedMs: 0,
+    } as unknown as ReturnType<typeof analyzeStageSolutions>);
+    try {
+      const prefix = getGeneratorProfile('v1').rngPrefix;
+      const classic = generateDailyStage(
+        '2026-12-03',
+        'mixed-rot-4',
+        prefix,
+        CLASSIC_GENERATOR_FEATURES
+      );
+      const v3Features = generateDailyStage(
+        '2026-12-03',
+        'mixed-rot-4',
+        prefix,
+        getGeneratorProfile('v3').features
+      );
+      expect(v3Features).not.toBe(classic);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(
+        generateDailyStage('2026-12-03', 'mixed-rot-4', prefix, CLASSIC_GENERATOR_FEATURES)
+      ).toBe(classic);
+      expect(
+        generateDailyStage('2026-12-03', 'mixed-rot-4', prefix, getGeneratorProfile('v3').features)
+      ).toBe(v3Features);
+      expect(spy).toHaveBeenCalledTimes(2);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('allows single-usb as primary charger in solvable dual-device layouts', () => {
+    const archs = ['cube-compact', 'dual-side-wing', 'twin-tower-3'] as const;
+    let sawSingleUsbPrimary = false;
+    for (const arch of archs) {
+      for (let i = 0; i < 40; i++) {
+        const res = generateStageForVersion('v3', `single-usb-${arch}-${i}`, arch);
+        expect(res.validCount).toBeGreaterThan(0);
+        const usbCharger = res.stage.adapters.find((a) => a.id === 'single-usb');
+        const hasOtherUsbPort =
+          res.stage.strip.sockets.some((s) => s.type === 'usb-a' || s.type === 'usb-c') ||
+          res.stage.adapters.some(
+            (a) =>
+              a.id !== 'single-usb' && a.ports.some((p) => p.type === 'usb-a' || p.type === 'usb-c')
+          );
+        if (usbCharger && !hasOtherUsbPort) {
+          const usbDevices = res.stage.devices.filter(
+            (d) => d.defaultMode === 'usb-a' || d.defaultMode === 'usb-c'
+          );
+          expect(usbDevices.length).toBe(1);
+          expect(usbDevices[0].defaultMode).toBe('usb-a');
+          sawSingleUsbPrimary = true;
+          break;
+        }
+      }
+      if (sawSingleUsbPrimary) break;
+    }
+    expect(sawSingleUsbPrimary).toBe(true);
+  }, 60_000);
 });
