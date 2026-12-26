@@ -212,8 +212,6 @@ function createMultiPortAndChainTestStage(): StageDefinition {
     id: 'test-multi-chain',
     number: 99,
     title: 'Test Multi-Port & Chain',
-    subtitle: '',
-    hint: '',
     parMoves: 5,
     rankThresholds: { S: 15000, A: 30000, B: 45000 },
     strip: {
@@ -467,8 +465,6 @@ describe('Multi-port adapters, daisy-chaining, cable/desk/strip collisions & pre
       id: 'ext-3pin-regression',
       number: 0,
       title: 'Test',
-      subtitle: '',
-      hint: '',
       parMoves: 2,
       rankThresholds: { S: 1000, A: 2000, B: 3000 },
       strip: {

@@ -190,8 +190,6 @@ export interface StageDefinition {
   /** Optional localized difficulty label shown on Daily/Random clear screens & SNS shares. */
   difficultyLabelJa?: string;
   difficultyLabelEn?: string;
-  subtitle: string;
-  hint: string;
   strip: PowerStripDefinition;
   devices: DeviceDefinition[];
   /** Reusable physical adapters (e.g. detachable AC-to-USB wall chargers, multi-taps, 2P-3P converters). */

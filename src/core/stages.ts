@@ -22,8 +22,6 @@ export const STAGE_1: StageDefinition = {
   number: 1,
   title: 'STAGE 1: はじまりのタップ',
   titleEn: 'STAGE 1: Hello, Outlet!',
-  subtitle: '標準プラグ・大型ACアダプター・USB-Aを組み合わせて全5台を給電しよう',
-  hint: 'ドラッグで移動・タップで90°回転！USBケーブルは引き抜いて他の充電器やタップへ挿せます。',
   rankThresholds: {
     S: 5_000,
     A: 9_000,
@@ -127,8 +125,6 @@ export const STAGE_2: StageDefinition = {
   titleEn: "STAGE 2: Wait, There's More!",
   introLineJa: '…あれ、横にも穴あるじゃん',
   introLineEn: 'Wait... outlets on the side too?',
-  subtitle: '上面と側面の2面タップ！机へのめり込みを避けて2口USB充電器を活かそう',
-  hint: '側面ソケットは2ピン専用＆高さに注意！大型アダプターや2口充電器は上面へ。',
   rankThresholds: {
     S: 8_000,
     A: 14_000,
@@ -259,8 +255,6 @@ export const STAGE_3: StageDefinition = {
   titleEn: 'Choose Your Fighter',
   introLineJa: 'おいおい、どれを使えばいいんだ…',
   introLineEn: 'Wait, which brick do I even use...?',
-  subtitle: 'AC4口・USBなし。5つの充電器から収まる組み合わせを選べ！',
-  hint: '5種類の充電器から干渉しない組み合わせを選んで、USB3本を全部給電しよう',
   parMoves: 7,
   rankThresholds: { S: 12000, A: 20000, B: 32000 },
   strip: {
@@ -394,8 +388,6 @@ export const STAGE_4: StageDefinition = {
   titleEn: 'STAGE 4: Stay Grounded',
   introLineJa: 'アースは…取らなくていいか',
   introLineEn: "Ground wire? I'll probably be fine...",
-  subtitle: '2列タップ＋2P専用穴。2P-3P変換と向き違いの穴を活かして全部挿そう',
-  hint: '対向列に干渉しないよう向きを工夫し、3Pプラグは変換アダプター経由で挿そう',
   parMoves: 8,
   rankThresholds: { S: 20_000, A: 35_000, B: 55_000 },
   strip: {
@@ -518,8 +510,6 @@ export const STAGE_6: StageDefinition = {
   titleEn: "STAGE 5: It's fine",
   introLineJa: 'こんなタップ買ったやつ誰だよ…私か…',
   introLineEn: 'Who even bought this strip... oh, right.',
-  subtitle: '上と横に1口ずつ！全アダプター総動員で7台すべてを挿しきれ！',
-  hint: '上面と側面の2口から立体的にタコ足を伸ばして、床や隣への干渉を避けよう！',
   parMoves: 12,
   rankThresholds: { S: 38_000, A: 58_000, B: 80_000 },
   strip: {

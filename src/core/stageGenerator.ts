@@ -555,8 +555,6 @@ function buildCandidate(
       titleEn: `Daily ${dateKey}`,
       introLineJa: `📅 ${dateKey}`,
       introLineEn: `📅 ${dateKey}`,
-      subtitle: '',
-      hint: '',
       parMoves,
       rankThresholds,
       strip: {
