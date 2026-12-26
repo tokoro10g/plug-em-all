@@ -338,6 +338,7 @@ export function buildStraightFadingCable(
       roughness: isBraided ? 0.84 : 0.72,
       metalness: isBraided ? 0.22 : 0.03,
     });
+    if (solidBraidMap) solidMat.userData.ownsMap = true;
     bodyMaterials.push(solidMat);
 
     const solidMesh = new THREE.Mesh(solidGeo, solidMat);
@@ -370,6 +371,7 @@ export function buildStraightFadingCable(
       alphaMap: getCableFadeAlphaMap(),
       depthWrite: false,
     });
+    if (fadeBraidMap) fadeMat.userData.ownsMap = true;
     const fadeMesh = new THREE.Mesh(fadeGeo, fadeMat);
     fadeMesh.renderOrder = 2;
     fadeMesh.userData = ownerData;
