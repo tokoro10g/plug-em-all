@@ -274,7 +274,7 @@ function buildCandidate(
           name: 'USB-A(2)',
           shortName: 'USB2',
           homePosition: { x: ucX, y: stripDeskY, z: devicesZ },
-          variant: pick(rng, ['white', 'black', 'red', 'silver-braid']),
+          variant: pick(rng, ['white', 'black']),
           initialRotation: pick(rng, [0, 2]),
         })
       : createUsbCCable({
@@ -282,14 +282,14 @@ function buildCandidate(
           name: 'USB-C',
           shortName: 'USB-C',
           homePosition: { x: ucX, y: stripDeskY, z: devicesZ },
-          variant: pick(rng, ['teal', 'silver', 'dark', 'red', 'silver-braid']),
+          variant: pick(rng, ['teal', 'silver', 'dark']),
         }),
     createUsbACable({
       id: 'ua-1',
       name: 'USB-A',
       shortName: 'USB-A',
       homePosition: { x: uaX, y: stripDeskY, z: devicesZ },
-      variant: pick(rng, ['white', 'black', 'red', 'silver-braid']),
+      variant: pick(rng, ['white', 'black']),
       initialRotation: pick(rng, [0, 2]),
     }),
   ];
@@ -592,7 +592,7 @@ function buildCandidate(
           name: 'USB-C(2)',
           shortName: 'C2',
           homePosition: devices[pIdx].homePosition,
-          variant: pick(rng, ['teal', 'silver', 'dark', 'red', 'silver-braid']),
+          variant: pick(rng, ['teal', 'silver', 'dark']),
         });
       }
     }
@@ -728,6 +728,7 @@ export function generateDailyStage(
     tries: 25,
   };
   attachOptionalDecoyAdapters(safeRng, result.stage);
+  applyCosmeticUsbFinishes(dateKey, result.stage);
   dailyCache.set(cacheKey, result);
   return result;
 }
@@ -763,6 +764,7 @@ export function generateRandomStageFast(
     });
     if (res.validSolutionCount > 0) {
       attachOptionalDecoyAdapters(rng, stage);
+      applyCosmeticUsbFinishes(seedKey, stage);
       const result: GeneratedDailyResult = {
         dateKey: seedKey,
         archetype,
@@ -781,6 +783,29 @@ export function generateRandomStageFast(
   const fallback = generateDailyStage(seedKey, forcedArch);
   dailyCache.set(cacheKey, fallback);
   return fallback;
+}
+
+/**
+ * Apply cosmetic USB cable finishes (red / dull-silver braided) using an independent PRNG
+ * so existing v1/v2 shared-link RNG sequences and collision box dimensions remain unchanged.
+ */
+function applyCosmeticUsbFinishes(seedKey: string, stage: StageDefinition): void {
+  const finishRng = createRng(`plug-em-all-usb-finish:${seedKey}`);
+  for (const dev of stage.devices) {
+    if (dev.defaultMode !== 'usb-a' && dev.defaultMode !== 'usb-c') continue;
+    const roll = finishRng();
+    if (roll < 0.22) {
+      dev.color = '#c81e2f';
+      dev.accentColor = '#f87171';
+      dev.cableColor = '#b91c2b';
+      dev.cableStyle = 'smooth';
+    } else if (roll < 0.44) {
+      dev.color = '#7d8590';
+      dev.accentColor = '#cbd5e1';
+      dev.cableColor = '#949ca6';
+      dev.cableStyle = 'braided';
+    }
+  }
 }
 
 /**

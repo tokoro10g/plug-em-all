@@ -254,7 +254,7 @@ export function createGroundPinRidgeGeometry(ridgeRadius: number, ridgeLength: n
 
 let cachedBraidedCableTex: THREE.CanvasTexture | null = null;
 
-/** Shared seamless 64x64 diagonal braided-nylon texture for braided USB cables. */
+/** Shared seamless 64x64 neutral grayscale braided-nylon texture tinted by `cordColor`. */
 function getBraidedCableTexture(): THREE.CanvasTexture {
   if (cachedBraidedCableTex) return cachedBraidedCableTex;
   const size = 64;
@@ -263,19 +263,19 @@ function getBraidedCableTexture(): THREE.CanvasTexture {
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#8b929c';
+  ctx.fillStyle = '#cfcfcf';
   ctx.fillRect(0, 0, size, size);
 
   const step = 8;
   for (let i = -size; i < size * 2; i += step) {
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.42)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(i, 0);
     ctx.lineTo(i + size, size);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.34)';
+    ctx.strokeStyle = 'rgba(64, 64, 64, 0.42)';
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(i + step / 2, 0);
@@ -284,6 +284,7 @@ function getBraidedCableTexture(): THREE.CanvasTexture {
   }
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(3, 18);
@@ -324,7 +325,7 @@ export function buildStraightFadingCable(
     solidGeo.translate(0, solidLength / 2, 0);
 
     const solidMat = new THREE.MeshStandardMaterial({
-      color: isBraided ? 0xffffff : cordColor,
+      color: cordColor,
       map: braidMap,
       roughness: isBraided ? 0.84 : 0.72,
       metalness: isBraided ? 0.22 : 0.03,
@@ -345,7 +346,7 @@ export function buildStraightFadingCable(
     fadeGeo.translate(0, solidLength + fadeLength / 2, 0);
 
     const fadeMat = new THREE.MeshStandardMaterial({
-      color: isBraided ? 0xffffff : cordColor,
+      color: cordColor,
       map: braidMap,
       roughness: isBraided ? 0.84 : 0.72,
       metalness: isBraided ? 0.22 : 0.03,
