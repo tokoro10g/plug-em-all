@@ -111,6 +111,91 @@ export function createSurfaceTexture(
     return { texture: tex, color: 0xffffff, repeat: 6 };
   }
 
+  if (theme === 'desk-walnut') {
+    const planks = 4;
+    const plankH = size / planks;
+    const baseTones = ['#5c3d28', '#523522', '#65432c', '#4b301e'];
+
+    for (let p = 0; p < planks; p++) {
+      const y0 = p * plankH;
+      ctx.fillStyle = baseTones[p % baseTones.length];
+      ctx.fillRect(0, y0, size, plankH);
+
+      for (let i = 0; i < 32; i++) {
+        const gy = y0 + (i / 32) * plankH;
+        const alpha = 0.08 + ((i * 19 + p * 11) % 10) * 0.012;
+        ctx.strokeStyle =
+          i % 3 === 0
+            ? `rgba(24, 14, 8, ${alpha.toFixed(3)})`
+            : `rgba(148, 98, 60, ${(alpha * 0.65).toFixed(3)})`;
+        ctx.lineWidth = i % 5 === 0 ? 2.2 : 1;
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        const wave = ((i + p) % 2 === 0 ? 1 : -1) * 3.5;
+        ctx.bezierCurveTo(size * 0.33, gy + wave, size * 0.66, gy - wave, size, gy);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(20, 12, 6, 0.36)';
+      ctx.fillRect(0, y0 + plankH - 1.5, size, 1.5);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(9, 9);
+    return { texture: tex, color: 0xffffff, repeat: 9 };
+  }
+
+  if (theme === 'desk-charcoal') {
+    ctx.fillStyle = '#323842';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 520; i++) {
+      const x = (i * 83 + 7) % size;
+      const y = (i * 47 + 19) % size;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.032)' : 'rgba(15, 23, 42, 0.09)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(8, 8);
+    return { texture: tex, color: 0xffffff, repeat: 8 };
+  }
+
+  if (theme === 'desk-linen') {
+    ctx.fillStyle = '#ede0d2';
+    ctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 4) {
+      ctx.fillStyle = y % 8 === 0 ? 'rgba(166, 130, 98, 0.045)' : 'rgba(255, 250, 244, 0.08)';
+      ctx.fillRect(0, y, size, 2);
+    }
+    for (let x = 0; x < size; x += 6) {
+      ctx.fillStyle = 'rgba(140, 108, 80, 0.032)';
+      ctx.fillRect(x, 0, 1.5, size);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(10, 10);
+    return { texture: tex, color: 0xffffff, repeat: 10 };
+  }
+
+  if (theme === 'desk-sage') {
+    ctx.fillStyle = '#cdd6c9';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 420; i++) {
+      const x = (i * 67 + 11) % size;
+      const y = (i * 43 + 23) % size;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(63, 82, 60, 0.04)' : 'rgba(255, 255, 250, 0.06)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(8, 8);
+    return { texture: tex, color: 0xffffff, repeat: 8 };
+  }
+
   if (theme === 'desk-slate') {
     ctx.fillStyle = '#dbe1e8';
     ctx.fillRect(0, 0, size, size);
@@ -125,6 +210,40 @@ export function createSurfaceTexture(
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(10, 10);
     return { texture: tex, color: 0xffffff, repeat: 10 };
+  }
+
+  if (theme === 'floor-grass') {
+    ctx.fillStyle = '#4e8436';
+    ctx.fillRect(0, 0, size, size);
+    // Soft dappled lawn variation patches
+    for (let i = 0; i < 42; i++) {
+      const px = (i * 79 + 17) % size;
+      const py = (i * 53 + 29) % size;
+      const r = 14 + (i % 5) * 6;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(104, 162, 68, 0.24)' : 'rgba(46, 88, 32, 0.24)';
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Crisp layered grass blades
+    const bladeColors = ['#3f702b', '#5a943e', '#6daa4d', '#345e23', '#7fbc5a'];
+    for (let i = 0; i < 950; i++) {
+      const bx = (i * 67 + (i % 13) * 19) % size;
+      const by = (i * 41 + (i % 7) * 29) % size;
+      const len = 5 + (i % 6) * 2;
+      const lean = ((i % 7) - 3) * 1.4;
+      ctx.strokeStyle = bladeColors[i % bladeColors.length];
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + lean, by - len);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(12, 12);
+    return { texture: tex, color: 0xffffff, repeat: 12 };
   }
 
   if (theme === 'floor-tile') {
