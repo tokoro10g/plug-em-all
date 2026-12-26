@@ -544,7 +544,7 @@ export function localizeIssue(
         return isJa ? 'スイッチに干渉しています' : 'Colliding with the power switch!';
       }
       if (fallbackReason && isJa) {
-        return fallbackReason.includes('干渉') ? fallbackReason : `${fallbackReason}に干渉しています`;
+        return `${fallbackReason}に干渉しています`;
       }
       return isJa ? '障害物に干渉しています' : 'Colliding with an obstacle!';
     case 'entity_overlap':

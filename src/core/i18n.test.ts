@@ -120,6 +120,9 @@ describe('JP/EN localization and SNS share intent builders', () => {
     expect(localizeIssue('obstacle_collision', 'switch-window', '小窓', 'ja')).toBe(
       '小窓に干渉しています'
     );
+    expect(localizeIssue('obstacle_collision', 'custom-zone', '干渉ゾーン', 'ja')).toBe(
+      '干渉ゾーンに干渉しています'
+    );
     expect(localizeIssue('obstacle_collision', 'switch-window', 'Switch Window', 'en')).toBe(
       'Colliding with an obstacle!'
     );
