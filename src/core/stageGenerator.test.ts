@@ -1,13 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   formatDateKey,
   generateDailyStage,
   generateRandomStageFast,
+  generateStageForVersion,
   shiftDateKey,
 } from './stageGenerator';
 import { getAdapterRestingDownAxis, getRestingXSpan } from './collision';
+import { getGeneratorProfile } from './generatorProfiles';
 import { orientationFromYStep } from './orientation';
 import { FAST_RANDOM_ARCHETYPES } from './randomLink';
+import * as solver from './solver';
 import { analyzeStageSolutions, formatStageAnalysis } from './solver';
 
 describe('daily challenge generator', () => {
@@ -101,4 +104,38 @@ describe('daily challenge generator', () => {
       expect(formatStageAnalysis(check)).not.toContain('解法なし');
     }
   });
+
+  it('dispatches v1 and v2 through generateStageForVersion and preserves v2 legacy fallback prefix', () => {
+    const v1 = generateStageForVersion('v1', '2026-12-01');
+    expect(v1).toBe(generateDailyStage('2026-12-01'));
+    expect(v1.patterns).toBeGreaterThan(0);
+
+    const v2 = generateStageForVersion('v2', 'rand-v2:fixed-cube-compact', 'cube-compact');
+    expect(v2).toBe(generateRandomStageFast('rand-v2:fixed-cube-compact', 'cube-compact'));
+    expect(v2.patterns).toBe(0);
+
+    const fallbackSeed = 'rand-v2:fallback-prefix-check';
+    const expectedFallback = generateDailyStage(
+      fallbackSeed,
+      'cube-compact',
+      getGeneratorProfile('v2').fallbackRngPrefix
+    );
+    const spy = vi.spyOn(solver, 'analyzeStageSolutions').mockReturnValue({
+      validSolutionCount: 0,
+      uniqueSocketAssignmentCount: 0,
+      solutionRate: 0,
+      totalChecked: 0,
+      solutionsByRoute: {},
+      sampleSolutions: [],
+      specialAchievements: {},
+      elapsedMs: 0,
+    } as unknown as ReturnType<typeof analyzeStageSolutions>);
+    try {
+      const actualFallback = generateStageForVersion('v2', fallbackSeed, 'cube-compact');
+      expect(spy).toHaveBeenCalledTimes(12);
+      expect(actualFallback).toBe(expectedFallback);
+    } finally {
+      spy.mockRestore();
+    }
+  }, 15_000);
 });

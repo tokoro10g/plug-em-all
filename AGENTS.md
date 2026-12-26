@@ -104,6 +104,14 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
     * Keep `gh pr ...` / `gh api ...` commands standalone (avoid chaining with `;`) so prefix-based command allow rules match cleanly.
     * After opening a PR, spawn one dedicated `Gemini Helium (Medium)` subagent per PR with an isolated worktree (`Workspace: "share"` or `git worktree`). Have it loop: check `reviewThreads` → fix valid issues → `npm test` & `npm run build` → commit/push → reply to each thread with the commit SHA → `resolveReviewThread` → `gh event listen --resource <PR_URL> --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1 --timeout 30m` until merged, closed, or approved with zero open issues.
     * Always use the `tokoro10g` GitHub CLI account.
+    * For 3D visual/geometry tweaks, confirm locally in `?gallery=1` (or dev server) before pushing so Copilot review isn't triggered prematurely on WIP visuals.
+13. **Proactive Review Checklist (Lessons Learned):**
+    * **i18n & Dead Literals:** Put all user-facing UI strings in `src/core/i18n.ts` (`UIStrings`) — avoid inline `lang === 'ja' ? ... : ...` ternaries in UI/scene modules. Use typed `issueCode` and explicit ID checks (`isSwitchObstacleId()`) instead of substring matching (`includes('switch')`) or unreachable fallback `reason` strings. Keep `src/core/parts.ts` as the single source of truth for part catalog names.
+    * **3D Mesh & Cable Continuity:** Keep 3P ground-pin enclosures/ridges concentric with the actual pin & D-hole (`z = 0.21`), orient cable cylinders along each box's dominant axis, and match curved neck radius/cross-section/material with `buildStraightFadingCable()` (use `CubicBezierCurve3` for exact C1-continuous end tangents).
+    * **Generator Versioning & Determinism:** Never mutate existing `GENERATOR_PROFILES` (`v1` / `v2`) RNG prefixes, `fallbackRngPrefix`, or RNG call order — add a new version key (e.g. `'v3'`) when changing part pools or layout rules, and keep profiles deep-frozen.
+    * **Accessibility & Contrast:** Verify contrast on both light card surfaces and dark title-screen backgrounds (e.g. custom scrollbars, highlights, badges).
+    * **CI Test Speed:** GitHub Actions 2-vCPU runners are 3–5× slower than local dev machines — avoid exceeding Vitest's default 5s timeout on exhaustive-solver tests (keep fixtures small or set an explicit timeout).
+    * **Dead Export Hygiene:** Before deleting exports flagged by `knip`, always check `scripts/*.mjs` as well as `src/`.
 
 ---
 

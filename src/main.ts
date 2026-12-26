@@ -14,6 +14,10 @@ import {
   type DailyIndexEntry,
 } from './core/dailyClient';
 import {
+  LATEST_GENERATOR_VERSION,
+  type GeneratorVersion,
+} from './core/generatorProfiles';
+import {
   generateRandomSeed,
   parseRandomHash,
   pickRandomArchetype,
@@ -387,7 +391,7 @@ let randomRequestSeq = 0;
 function launchRandomStage(
   archetype: DailyArchetype,
   seed: string,
-  version: 'v1' | 'v2' = 'v2',
+  version: GeneratorVersion = LATEST_GENERATOR_VERSION,
   requireTapToStart = false
 ): void {
   if (!randomWorker) {

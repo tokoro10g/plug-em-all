@@ -1,4 +1,4 @@
-import { generateDailyStage, generateRandomStageFast } from '../core/stageGenerator';
+import { generateStageForVersion } from '../core/stageGenerator';
 import { getStrings } from '../core/i18n';
 import type { DailyArchetype } from '../core/dailyClient';
 import {
@@ -7,18 +7,23 @@ import {
   formatDifficultyStars,
   solutionRateToStars,
 } from '../core/difficulty';
+import {
+  getGeneratorProfile,
+  LATEST_GENERATOR_VERSION,
+  type GeneratorVersion,
+} from '../core/generatorProfiles';
 import { encodeRandomHash } from '../core/randomLink';
 
 export interface RandomWorkerRequest {
   requestId: number;
   archetype: DailyArchetype;
   seed: string;
-  version?: 'v1' | 'v2';
+  version?: GeneratorVersion;
 }
 
 export interface RandomWorkerResponse {
   requestId: number;
-  stage: ReturnType<typeof generateDailyStage>['stage'];
+  stage: ReturnType<typeof generateStageForVersion>['stage'];
   archetype: DailyArchetype;
   seed: string;
   hash: string;
@@ -27,13 +32,11 @@ export interface RandomWorkerResponse {
 }
 
 self.onmessage = (event: MessageEvent<RandomWorkerRequest>) => {
-  const { requestId, archetype, seed, version = 'v2' } = event.data;
-  const result =
-    version === 'v1'
-      ? generateDailyStage(`rand-v1:${seed}`, archetype)
-      : generateRandomStageFast(`rand-v2:${seed}`, archetype);
+  const { requestId, archetype, seed, version = LATEST_GENERATOR_VERSION } = event.data;
+  const profile = getGeneratorProfile(version);
+  const result = generateStageForVersion(version, `rand-${version}:${seed}`, archetype);
   const hash = encodeRandomHash(archetype, seed, version);
-  const hasExactRate = version === 'v1' && result.solutionRate > 0;
+  const hasExactRate = !profile.useFastPath && result.solutionRate > 0;
   const rate = hasExactRate
     ? result.solutionRate
     : estimateStageDifficultyRate(result.stage, `${version}:${seed}`, 240);
@@ -45,7 +48,7 @@ self.onmessage = (event: MessageEvent<RandomWorkerRequest>) => {
   const difficultyLabelEn = getStrings('en').difficultyLabel(stars, diffSuffix);
   const stage = {
     ...result.stage,
-    id: version === 'v1' ? `random-${seed}` : `random-v2-${archetype}-${seed}`,
+    id: profile.useFastPath ? `random-${version}-${archetype}-${seed}` : `random-${seed}`,
     number: 0,
     title: getStrings('ja').randomStageTitle(seed),
     titleEn: getStrings('en').randomStageTitle(seed),

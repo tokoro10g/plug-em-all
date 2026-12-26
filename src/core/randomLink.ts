@@ -1,4 +1,9 @@
 import type { DailyArchetype } from './dailyClient';
+import {
+  isGeneratorVersion,
+  LATEST_GENERATOR_VERSION,
+  type GeneratorVersion,
+} from './generatorProfiles';
 
 /** Fast browser-friendly archetypes (excludes mixed-rot-4 which can take 10–30s on some seeds). */
 export const FAST_RANDOM_ARCHETYPES: readonly DailyArchetype[] = [
@@ -25,7 +30,7 @@ const CODE_TO_ARCH: Record<string, DailyArchetype> = {
 };
 
 export interface ParsedRandomLink {
-  version: 'v1' | 'v2';
+  version: GeneratorVersion;
   archetype: DailyArchetype;
   code: string;
   seed: string;
@@ -49,22 +54,24 @@ export function pickRandomArchetype(randomFn: () => number = Math.random): Daily
 export function encodeRandomHash(
   archetype: DailyArchetype,
   seed: string,
-  version: 'v1' | 'v2' = 'v2'
+  version: GeneratorVersion = LATEST_GENERATOR_VERSION
 ): string {
   const code = ARCH_TO_CODE[archetype] ?? 'cube';
   return `#r=${version}-${code}-${seed.toLowerCase()}`;
 }
 
-/** Parse a shareable `#r=v1|v2-<code>-<seed>` hash (returns null if invalid or absent). */
+/** Parse a shareable `#r=v<N>-<code>-<seed>` hash (returns null if invalid or unsupported). */
 export function parseRandomHash(hash: string): ParsedRandomLink | null {
   const clean = hash.replace(/^#/, '');
-  const match = /^r=(v1|v2)-([a-z0-9]+)-([a-z0-9]{4,12})$/i.exec(clean);
+  const match = /^r=(v\d+)-([a-z0-9]+)-([a-z0-9]{4,12})$/i.exec(clean);
   if (!match) return null;
+  const version = match[1].toLowerCase();
+  if (!isGeneratorVersion(version)) return null;
   const code = match[2].toLowerCase();
   const archetype = CODE_TO_ARCH[code];
   if (!archetype) return null;
   return {
-    version: match[1].toLowerCase() as 'v1' | 'v2',
+    version,
     archetype,
     code,
     seed: match[3].toLowerCase(),
