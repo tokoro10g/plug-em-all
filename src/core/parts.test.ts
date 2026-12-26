@@ -49,6 +49,60 @@ describe('part catalog & stage invariants', () => {
     expect(ySplit.ports).toHaveLength(2);
   });
 
+  it('connects Y-splitter arm collision boxes at generated reach and spread extremes', () => {
+    const boxesOverlap3D = (
+      a: { cx: number; cy: number; cz: number; w: number; h: number; d: number },
+      b: { cx: number; cy: number; cz: number; w: number; h: number; d: number },
+    ) =>
+      Math.abs(a.cx - b.cx) <= (a.w + b.w) / 2 + 1e-6 &&
+      Math.abs(a.cy - b.cy) <= (a.h + b.h) / 2 + 1e-6 &&
+      Math.abs(a.cz - b.cz) <= (a.d + b.d) / 2 + 1e-6;
+
+    const cases = [
+      { reach: undefined, spread: undefined },
+      { reach: 1.18, spread: 0.52 },
+      { reach: 1.18, spread: 0.64 },
+      { reach: 1.42, spread: 0.52 },
+      { reach: 1.42, spread: 0.64 },
+    ];
+
+    for (const { reach, spread } of cases) {
+      const ySplit = createYSplitterExtension({
+        id: 'y-ext',
+        homePosition: { x: 0, y: 0, z: 0 },
+        reach,
+        spread,
+      });
+      const expectedReach = reach ?? 1.38;
+      const expectedSpread = spread ?? 0.56;
+      const hub = ySplit.boxes.find(
+        (b) => b.part === 'body' && Math.abs(b.cz - expectedReach * 0.4) < 1e-6,
+      )!;
+      expect(hub).toBeDefined();
+
+      for (const sign of [-1, 1] as const) {
+        const armBoxes = ySplit.boxes.filter(
+          (b) => b.part === 'cable' && (sign < 0 ? b.cx < 0 : b.cx > 0),
+        );
+        expect(armBoxes).toHaveLength(3);
+        const [horiz, corner, forward] = armBoxes;
+        const head = ySplit.boxes.find(
+          (b) =>
+            b.part === 'body' &&
+            Math.abs(b.cz - expectedReach) < 1e-6 &&
+            Math.abs(b.cx - sign * expectedSpread) < 1e-6,
+        )!;
+        expect(head).toBeDefined();
+
+        expect(boxesOverlap3D(hub, horiz)).toBe(true);
+        expect(boxesOverlap3D(horiz, corner)).toBe(true);
+        expect(boxesOverlap3D(corner, forward)).toBe(true);
+        expect(boxesOverlap3D(horiz, forward)).toBe(true);
+        expect(boxesOverlap3D(forward, head)).toBe(true);
+      }
+    }
+  });
+
   it('defines Daily-exclusive USB-C, combo charger, and 90°-rotated top triple tap correctly', () => {
     const usbc = createUsbCCable({ id: 'uc', homePosition: { x: 0, y: 0, z: 0 } });
     expect(usbc.defaultMode).toBe('usb-c');
@@ -87,7 +141,7 @@ describe('part catalog & stage invariants', () => {
     const ref3P = createGrounded3PinPlug({ id: 'ref-3p', homePosition: { x: 0, y: 0, z: 0 } });
     const ref3PBody = ref3P.variants.ac!.boxes.find((b) => b.part === 'body')!;
     const ext3P = create3PinExtension({ id: 'ext-3p', homePosition: { x: 0, y: 0, z: 0 } });
-    const ext3PMale = ext3P.boxes.find((b) => b.part === 'body' && b.cz === 0)!;
+    const ext3PMale = ext3P.boxes.find((b) => b.part === 'body' && b.cz < 0.2)!;
     const ext3PFemale = ext3P.boxes.find((b) => b.part === 'body' && b.cz > 0.8)!;
 
     expect(ext3P.pinType).toBe('ac-3pin');

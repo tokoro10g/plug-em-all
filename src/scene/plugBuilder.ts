@@ -240,16 +240,24 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
       variant.cableExit.y,
       variant.cableExit.z
     );
-    const riseSpan = Math.max(0.18, endPt.y - plugTopY);
-    const reachSpan = Math.max(0.18, endPt.z - bodyBoxDef.cz);
-    // Cubic Bezier ensures strictly vertical start tangent (0,1,0) and strictly horizontal
-    // end tangent (0,0,1) for exact C1 continuity with buildStraightFadingCable.
-    const curve = new THREE.CubicBezierCurve3(
-      startPt,
-      new THREE.Vector3(bodyBoxDef.cx, plugTopY + riseSpan * 0.85, bodyBoxDef.cz),
-      new THREE.Vector3(bodyBoxDef.cx, endPt.y, endPt.z - reachSpan * 0.55),
-      endPt
+    const riseSpan = Math.max(0.16, endPt.y - plugTopY);
+    const reachSpan = Math.max(0.16, endPt.z - bodyBoxDef.cz);
+    // Match extension cords: tight Cubic Bezier bend (vertical → horizontal) followed by straight
+    // +Z run for exact C1 continuity with buildStraightFadingCable and tight fit to L-shaped AABBs.
+    const bendSpan = Math.max(0.14, Math.min(0.24, riseSpan * 0.55, reachSpan * 0.72));
+    const bendEnd = new THREE.Vector3(bodyBoxDef.cx, endPt.y, bodyBoxDef.cz + bendSpan);
+    const curve = new THREE.CurvePath<THREE.Vector3>();
+    curve.add(
+      new THREE.CubicBezierCurve3(
+        startPt,
+        new THREE.Vector3(bodyBoxDef.cx, startPt.y + (endPt.y - startPt.y) * 0.78, bodyBoxDef.cz),
+        new THREE.Vector3(bodyBoxDef.cx, endPt.y, bodyBoxDef.cz + bendSpan * 0.22),
+        bendEnd
+      )
     );
+    if (endPt.z > bendEnd.z + 0.01) {
+      curve.add(new THREE.LineCurve3(bendEnd, endPt));
+    }
     const visRadius = Math.max(
       resolveCableMetrics(variant.cableExit).radius * 0.86,
       mode === 'ac' ? 0.044 : 0.032
@@ -612,21 +620,22 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     let meshY = box.cy;
     let meshZ = box.cz;
     if (isExtensionCord && box.part === 'body') {
-      const isMalePlug = Math.abs(box.cx) < 0.05 && Math.abs(box.cz) < 0.05;
+      const isMalePlug = Math.abs(box.cx) < 0.05 && Math.abs(box.cz) < 0.12;
       const isFemaleHead = box.cz > 0.6;
       if (isMalePlug) {
         if (isExtension3Pin) {
-          geo = createGrounded3PinBaseGeometry(box.w, box.h, box.d);
+          geo = createGrounded3PinBaseGeometry(box.w, box.h, 0.66);
           meshZ = AC_3PIN_BLADE_SLOT_Z;
         } else {
           geo = createTapered2PinBodyGeometry(box.w, box.h, box.d);
         }
       } else if (isFemaleHead) {
         if (isExtension3Pin) {
-          geo = createGrounded3PinBaseGeometry(box.w, box.d, box.h);
+          const portY = adapter.ports[0]?.localOffset.y ?? box.cy;
+          geo = createGrounded3PinBaseGeometry(box.w, box.d, 0.66);
           geo.rotateX(-Math.PI / 2);
           geo.rotateZ(Math.PI);
-          meshY = box.cy - AC_3PIN_BLADE_SLOT_Z;
+          meshY = portY - AC_3PIN_BLADE_SLOT_Z;
         } else {
           geo = createTapered2PinBodyGeometry(box.w, box.d, box.h);
           geo.rotateX(-Math.PI / 2);
@@ -646,7 +655,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     mesh.userData = ownerData;
     root.add(mesh);
 
-    if (isExtension3Pin && box.part === 'body' && Math.abs(box.cx) < 0.05 && Math.abs(box.cz) < 0.05) {
+    if (isExtension3Pin && box.part === 'body' && Math.abs(box.cx) < 0.05 && Math.abs(box.cz) < 0.12) {
       const ridgeRadius = 0.135;
       const ridgeLen = box.h * 0.64;
       const ridgeGeo = createGroundPinRidgeGeometry(ridgeRadius, ridgeLen);
@@ -673,13 +682,14 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       outlineEntries.push({ mesh: outRidge });
     } else if (isExtension3Pin && box.part === 'body' && box.cz > 0.6) {
       // Match the male 3-pin grounded cross-section rotated onto the female socket head (ground ridge downward, concentric at 0.21)
+      const portY = adapter.ports[0]?.localOffset.y ?? box.cy;
       const ridgeRadius = 0.135;
       const ridgeLen = box.d * 0.64;
       const ridgeGeo = createGroundPinRidgeGeometry(ridgeRadius, ridgeLen);
       ridgeGeo.rotateX(-Math.PI / 2);
       ridgeGeo.rotateZ(Math.PI);
       const ridge = new THREE.Mesh(ridgeGeo, mat);
-      ridge.position.set(box.cx, box.cy - 0.21, box.cz + box.d / 2);
+      ridge.position.set(box.cx, portY - 0.21, box.cz + box.d / 2);
       ridge.castShadow = false;
       ridge.receiveShadow = false;
       ridge.userData = ownerData;
@@ -691,7 +701,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       const bridge = new THREE.Mesh(bridgeGeo, mat);
       bridge.position.set(
         box.cx,
-        box.cy - 0.095,
+        portY - 0.095,
         box.cz + box.d / 2 - (ridgeLen - ridgeRadius) / 2
       );
       bridge.castShadow = false;
@@ -725,9 +735,8 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     });
     bodyMaterials.push(cordMat);
 
-    const addCordTube = (points: THREE.Vector3[], radius: number): THREE.CatmullRomCurve3 => {
-      const curve = new THREE.CatmullRomCurve3(points);
-      const tubeGeo = new THREE.TubeGeometry(curve, 20, radius, 10, false);
+    const addCordCurve = (curve: THREE.Curve<THREE.Vector3>, radius: number): THREE.Curve<THREE.Vector3> => {
+      const tubeGeo = new THREE.TubeGeometry(curve, 24, radius, 10, false);
       const tube = new THREE.Mesh(tubeGeo, cordMat);
       tube.castShadow = true;
       tube.receiveShadow = true;
@@ -748,7 +757,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       roughness: 0.65,
     });
     const addRibsOnCurve = (
-      curve: THREE.CatmullRomCurve3,
+      curve: THREE.Curve<THREE.Vector3>,
       startDist: number,
       count: number,
       fromEnd: boolean
@@ -770,41 +779,48 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       }
     };
 
-    const plugBox = adapter.boxes.find((b) => b.part === 'body' && Math.abs(b.cx) < 0.05 && Math.abs(b.cz) < 0.05);
+    const plugBox = adapter.boxes.find((b) => b.part === 'body' && Math.abs(b.cx) < 0.05 && Math.abs(b.cz) < 0.12);
     const plugTopY = plugBox ? plugBox.cy + plugBox.h / 2 : 0.6;
     const plugTop = new THREE.Vector3(0, plugTopY - 0.02, isExtension3Pin ? AC_3PIN_BLADE_SLOT_Z : 0);
+
+    const buildBentStemPath = (targetY: number, endX: number, endZ: number): THREE.CurvePath<THREE.Vector3> => {
+      const bendSpan = Math.max(0.18, Math.min(0.28, (targetY - plugTopY) * 0.55));
+      const bendEndZ = Math.min(endZ - 0.04, plugTop.z + bendSpan);
+      const bendEnd = new THREE.Vector3(0, targetY, bendEndZ);
+      const path = new THREE.CurvePath<THREE.Vector3>();
+      path.add(
+        new THREE.CubicBezierCurve3(
+          plugTop,
+          new THREE.Vector3(0, plugTop.y + (targetY - plugTop.y) * 0.78, plugTop.z),
+          new THREE.Vector3(0, targetY, plugTop.z + (bendEndZ - plugTop.z) * 0.22),
+          bendEnd
+        )
+      );
+      const target = new THREE.Vector3(endX, targetY, endZ);
+      if (target.z > bendEnd.z + 0.01) {
+        path.add(new THREE.LineCurve3(bendEnd, target));
+      }
+      return path;
+    };
 
     if (adapter.ports.length === 1) {
       const p = adapter.ports[0].localOffset;
       const headBox = adapter.boxes.find((b) => b.part === 'body' && b.cz > 0.6);
       const headDepth = headBox ? headBox.d : 0.6;
       const headBackZ = p.z - headDepth;
-      const pts = [
-        plugTop,
-        new THREE.Vector3(0, Math.max(plugTopY + 0.08, p.y * 0.85), isExtension3Pin ? AC_3PIN_BLADE_SLOT_Z + 0.04 : 0.04),
-        new THREE.Vector3(0, p.y, Math.max(0.22, headBackZ * 0.45)),
-        new THREE.Vector3(p.x, p.y, headBackZ + 0.04),
-      ];
-      const cordCurve = addCordTube(pts, 0.068);
+      const cordCurve = addCordCurve(buildBentStemPath(p.y, p.x, headBackZ + 0.04), 0.068);
       addRibsOnCurve(cordCurve, 0.05, 3, false);
       addRibsOnCurve(cordCurve, 0.07, 3, true);
     } else {
-      // Y-splitter: stem from male plug to hub, then two curved arms to each female head
+      // Y-splitter: stem from male plug to hub, then two arms exiting ±X with tight 90° bends into +Z
       const hubBox = adapter.boxes.find((b) => b.part === 'body' && b.cz > 0.1 && Math.abs(b.cx) < 0.05);
       const hub = hubBox
         ? new THREE.Vector3(hubBox.cx, hubBox.cy, hubBox.cz)
         : new THREE.Vector3(0, adapter.ports[0].localOffset.y, 0.55);
+      const hubHalfW = hubBox ? hubBox.w / 2 : 0.21;
       const hubBackZ = hubBox ? hub.z - hubBox.d / 2 : hub.z - 0.2;
-      const hubFrontZ = hubBox ? hub.z + hubBox.d / 2 : hub.z + 0.2;
 
-      const stemCurve = addCordTube(
-        [
-          plugTop,
-          new THREE.Vector3(0, Math.max(plugTopY + 0.08, hub.y * 0.85), hubBackZ * 0.35),
-          new THREE.Vector3(0, hub.y, hubBackZ + 0.03),
-        ],
-        0.068
-      );
+      const stemCurve = addCordCurve(buildBentStemPath(hub.y, 0, hubBackZ + 0.03), 0.068);
       addRibsOnCurve(stemCurve, 0.05, 3, false);
 
       for (const port of adapter.ports) {
@@ -815,14 +831,31 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
         const headDepth = headBox ? headBox.d : 0.6;
         const headBackZ = p.z - headDepth;
         const sx = Math.sign(p.x) || 1;
-        const armCurve = addCordTube(
-          [
-            new THREE.Vector3(sx * 0.09, hub.y, hubFrontZ - 0.02),
-            new THREE.Vector3(p.x * 0.55, p.y, (hubFrontZ + headBackZ) * 0.5),
-            new THREE.Vector3(p.x, p.y, headBackZ + 0.04),
-          ],
-          0.062
+        const startX = sx * (hubHalfW - 0.02);
+        const xSpan = Math.abs(p.x - startX);
+        const zSpan = Math.max(0.1, headBackZ + 0.04 - hub.z);
+        const bendSpan = Math.max(0.12, Math.min(0.22, xSpan * 0.72, zSpan * 0.5));
+        const armStart = new THREE.Vector3(startX, hub.y, hub.z);
+        const bendStart = new THREE.Vector3(p.x - sx * bendSpan, hub.y, hub.z);
+        const bendEnd = new THREE.Vector3(p.x, p.y, hub.z + bendSpan);
+        const socketEntry = new THREE.Vector3(p.x, p.y, headBackZ + 0.04);
+
+        const armPath = new THREE.CurvePath<THREE.Vector3>();
+        if (Math.abs(bendStart.x - armStart.x) > 0.01) {
+          armPath.add(new THREE.LineCurve3(armStart, bendStart));
+        }
+        armPath.add(
+          new THREE.CubicBezierCurve3(
+            bendStart,
+            new THREE.Vector3(bendStart.x + sx * bendSpan * 0.72, hub.y, hub.z),
+            new THREE.Vector3(p.x, p.y, hub.z + bendSpan * 0.28),
+            bendEnd
+          )
         );
+        if (socketEntry.z > bendEnd.z + 0.01) {
+          armPath.add(new THREE.LineCurve3(bendEnd, socketEntry));
+        }
+        const armCurve = addCordCurve(armPath, 0.062);
         addRibsOnCurve(armCurve, 0.07, 3, true);
       }
     }

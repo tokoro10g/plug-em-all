@@ -417,7 +417,7 @@ export function createPartGeometry(
 ): THREE.BufferGeometry {
   if (box.part === 'body') {
     if (pinType === 'ac-3pin') {
-      return createGrounded3PinBaseGeometry(box.w, box.h, box.d);
+      return createGrounded3PinBaseGeometry(box.w, box.h, Math.max(box.d, 0.66));
     }
     if (pinType === 'usb-a') {
       return createRoundedBoxGeometry(box.w, box.h, box.d, 0.055, 0.02);

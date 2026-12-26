@@ -140,7 +140,8 @@ export function createGrounded3PinPlug(
         allowedRotations: [0, 1, 2, 3],
         initialRotation: opts.initialRotation ?? 0,
         boxes: [
-          { cx: 0, cy: 0.46, cz: 0.05, w: 0.66, h: 0.92, d: 0.66, part: 'body' },
+          // Exact visual bounds along blade↔ground axis: slab reaches -0.22, ridge tip reaches +0.345
+          { cx: 0, cy: 0.46, cz: 0.062, w: 0.66, h: 0.92, d: 0.566, part: 'body' },
           {
             cx: 0,
             cy: 1.07,
@@ -681,6 +682,7 @@ export function createShortBentExtension(opts: {
     boxes: [
       { cx: 0, cy: plugH / 2, cz: 0, w: plugW, h: plugH, d: plugD, part: 'body' },
       { cx: 0, cy: plugH + vertLen / 2, cz: 0, w: 0.15, h: vertLen, d: 0.15, part: 'cable', color, collidable: true },
+      { cx: 0, cy: rise - 0.09, cz: 0.09, w: 0.15, h: 0.1, d: 0.1, part: 'cable', color, collidable: true },
       { cx: 0, cy: rise, cz: horizLen / 2, w: 0.15, h: 0.15, d: horizLen, part: 'cable', color, collidable: true },
       { cx: 0, cy: rise, cz: headCenterZ, w: headW, h: headH, d: headD, part: 'body' },
     ],
@@ -699,7 +701,7 @@ export function createShortBentExtension(opts: {
 
 /**
  * Daily-exclusive 2-outlet Y-splitter extension cord adapter.
- * Rises from the male plug to a compact splitter hub, then branches smoothly into two spaced 2-pin sockets facing +Z.
+ * Rises from the male plug to a compact splitter hub, then branches outward (±X) with tight 90° bends into two 2-pin sockets facing +Z.
  */
 export function createYSplitterExtension(opts: {
   id: string;
@@ -725,8 +727,19 @@ export function createYSplitterExtension(opts: {
   const headW = 0.44;
   const headH = 0.4;
   const headD = 0.6;
-  const armLen = Math.max(0.24, reach - headD / 2 - (hubZ + hubD / 2));
-  const armCenterZ = hubZ + hubD / 2 + armLen / 2;
+  const hubBackZ = hubZ - hubD / 2;
+  const headBackZ = reach - headD / 2;
+
+  // Match the tight bent stem and orthogonal 90°-bent arms in src/scene/plugBuilder.ts
+  // Leave the outer bend corners chamfered and fill the inner curve corners for tight coverage.
+  const stemVertLen = Math.max(0.18, rise - plugH);
+  const stemHorizLen = Math.max(0.1, hubBackZ + 0.03);
+  const armThick = 0.124; // matches visual tube radius 0.062
+  const armStartX = hubW / 2 - 0.02;
+  const armHorizXLen = Math.max(0.1, spread - armStartX);
+  const armHorizXCenter = armStartX + armHorizXLen / 2;
+  const armHorizZLen = Math.max(0.1, headBackZ + 0.04 - hubZ);
+  const armHorizZCenter = hubZ + armHorizZLen / 2;
   return {
     id: opts.id,
     name: '二股延長コード',
@@ -737,10 +750,16 @@ export function createYSplitterExtension(opts: {
     homePosition: opts.homePosition,
     boxes: [
       { cx: 0, cy: plugH / 2, cz: 0, w: plugW, h: plugH, d: plugD, part: 'body' },
-      { cx: 0, cy: plugH + (rise - plugH) / 2, cz: hubZ * 0.28, w: 0.15, h: Math.max(0.18, rise - plugH), d: 0.15, part: 'cable', color, collidable: true },
+      { cx: 0, cy: plugH + stemVertLen / 2, cz: 0, w: 0.15, h: stemVertLen, d: 0.15, part: 'cable', color, collidable: true },
+      { cx: 0, cy: rise - 0.09, cz: 0.09, w: 0.15, h: 0.1, d: 0.1, part: 'cable', color, collidable: true },
+      { cx: 0, cy: rise, cz: stemHorizLen / 2, w: 0.15, h: 0.15, d: stemHorizLen, part: 'cable', color, collidable: true },
       { cx: 0, cy: rise, cz: hubZ, w: hubW, h: hubH, d: hubD, part: 'body' },
-      { cx: -spread * 0.72, cy: rise, cz: armCenterZ, w: 0.15, h: 0.15, d: armLen, part: 'cable', color, collidable: true },
-      { cx: spread * 0.72, cy: rise, cz: armCenterZ, w: 0.15, h: 0.15, d: armLen, part: 'cable', color, collidable: true },
+      { cx: -armHorizXCenter, cy: rise, cz: hubZ, w: armHorizXLen, h: armThick, d: armThick, part: 'cable', color, collidable: true },
+      { cx: -(spread - 0.075), cy: rise, cz: hubZ + 0.075, w: 0.085, h: armThick, d: 0.085, part: 'cable', color, collidable: true },
+      { cx: -spread, cy: rise, cz: armHorizZCenter, w: armThick, h: armThick, d: armHorizZLen, part: 'cable', color, collidable: true },
+      { cx: armHorizXCenter, cy: rise, cz: hubZ, w: armHorizXLen, h: armThick, d: armThick, part: 'cable', color, collidable: true },
+      { cx: spread - 0.075, cy: rise, cz: hubZ + 0.075, w: 0.085, h: armThick, d: 0.085, part: 'cable', color, collidable: true },
+      { cx: spread, cy: rise, cz: armHorizZCenter, w: armThick, h: armThick, d: armHorizZLen, part: 'cable', color, collidable: true },
       { cx: -spread, cy: rise, cz: reach, w: headW, h: headH, d: headD, part: 'body' },
       { cx: spread, cy: rise, cz: reach, w: headW, h: headH, d: headD, part: 'body' },
     ],
@@ -783,12 +802,13 @@ export function create3PinExtension(opts: {
   // Exact dimensions matching createGrounded3PinPlug (w: 0.66, h: 0.92, d: 0.66)
   const plugW = 0.66;
   const plugH = 0.92;
-  const plugD = 0.66;
   const headW = 0.66;
-  const headH = 0.66;
   const headD = 0.92;
+  const z0 = -0.06; // matches AC_3PIN_BLADE_SLOT_Z
+  const cableThick = 0.15; // matches visual tube radius 0.068
   const vertLen = Math.max(0.22, rise - plugH);
-  const horizLen = Math.max(0.28, reach - headD / 2);
+  const horizEndZ = reach - headD / 2 + 0.04;
+  const horizLen = Math.max(0.28, horizEndZ - z0);
   return {
     id: opts.id,
     name: '3P延長コード',
@@ -798,10 +818,12 @@ export function create3PinExtension(opts: {
     initialRotation: opts.initialRotation ?? 0,
     homePosition: opts.homePosition,
     boxes: [
-      { cx: 0, cy: plugH / 2, cz: 0, w: plugW, h: plugH, d: plugD, part: 'body' },
-      { cx: 0, cy: plugH + vertLen / 2, cz: 0, w: 0.19, h: vertLen, d: 0.19, part: 'cable', color, collidable: true },
-      { cx: 0, cy: rise, cz: horizLen / 2, w: 0.19, h: 0.19, d: horizLen, part: 'cable', color, collidable: true },
-      { cx: 0, cy: rise, cz: reach, w: headW, h: headH, d: headD, part: 'body' },
+      // Exact visual bounds along the blade↔ground axis: slab reaches -0.22, ridge tip reaches +0.345
+      { cx: 0, cy: plugH / 2, cz: 0.062, w: plugW, h: plugH, d: 0.566, part: 'body' },
+      { cx: 0, cy: plugH + vertLen / 2, cz: z0, w: cableThick, h: vertLen, d: cableThick, part: 'cable', color, collidable: true },
+      { cx: 0, cy: rise - 0.09, cz: z0 + 0.09, w: cableThick, h: 0.1, d: 0.1, part: 'cable', color, collidable: true },
+      { cx: 0, cy: rise, cz: (z0 + horizEndZ) / 2, w: cableThick, h: cableThick, d: horizLen, part: 'cable', color, collidable: true },
+      { cx: 0, cy: rise - 0.062, cz: reach, w: headW, h: 0.566, d: headD, part: 'body' },
     ],
     ports: [
       {
