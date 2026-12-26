@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   filterAvailableDailyEntries,
   getLocalDateKey,
+  getMaxSharedDailyDateKey,
   loadDailyStage,
   type DailyIndexEntry,
 } from './dailyClient';
@@ -14,6 +15,11 @@ describe('dailyClient local date filtering', () => {
   it('formats local date keys as YYYY-MM-DD', () => {
     expect(getLocalDateKey(new Date(2026, 11, 25, 23, 59))).toBe('2026-12-25');
     expect(getLocalDateKey(new Date(2027, 0, 1, 0, 1))).toBe('2027-01-01');
+  });
+
+  it('allows up to one day ahead for direct shared daily links (month/year rollover safe)', () => {
+    expect(getMaxSharedDailyDateKey(new Date(2026, 11, 25, 16, 45))).toBe('2026-12-26');
+    expect(getMaxSharedDailyDateKey(new Date(2026, 11, 31, 23, 59))).toBe('2027-01-01');
   });
 
   it('hides future daily entries strictly after local today', () => {
