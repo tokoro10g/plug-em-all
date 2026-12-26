@@ -25,4 +25,16 @@ describe('generatorProfiles', () => {
     expect(new Set(prefixes).size).toBe(prefixes.length);
     expect(isGeneratorVersion(LATEST_GENERATOR_VERSION)).toBe(true);
   });
+
+  it('deep-freezes the registry and every profile entry at runtime', () => {
+    expect(Object.isFrozen(GENERATOR_PROFILES)).toBe(true);
+    for (const profile of Object.values(GENERATOR_PROFILES)) {
+      expect(Object.isFrozen(profile)).toBe(true);
+      expect(() => {
+        (profile as { rngPrefix: string }).rngPrefix = 'tampered';
+      }).toThrow(TypeError);
+    }
+    expect(getGeneratorProfile('v1').rngPrefix).toBe('plug-em-all-v3');
+    expect(getGeneratorProfile('v2').rngPrefix).toBe('plug-em-all-fast-v2');
+  });
 });
