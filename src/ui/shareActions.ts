@@ -7,7 +7,7 @@ import {
   SharePlatform,
 } from '../core/i18n';
 
-export async function dataUrlToPngBlob(dataUrl: string): Promise<Blob | null> {
+async function dataUrlToPngBlob(dataUrl: string): Promise<Blob | null> {
   if (!dataUrl) return null;
   try {
     const res = await fetch(dataUrl);

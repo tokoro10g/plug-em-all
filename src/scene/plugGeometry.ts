@@ -14,7 +14,7 @@ export function isLightColor(hex: string): boolean {
   return c.r * 0.299 + c.g * 0.587 + c.b * 0.114 > 0.65;
 }
 
-export function getCableFadeAlphaMap(): THREE.CanvasTexture {
+function getCableFadeAlphaMap(): THREE.CanvasTexture {
   if (cachedFadeAlphaTexture) return cachedFadeAlphaTexture;
 
   const canvas = document.createElement('canvas');
@@ -35,7 +35,7 @@ export function getCableFadeAlphaMap(): THREE.CanvasTexture {
 }
 
 /** Draw the crisp USB-IF trident symbol onto a transparent CanvasTexture for one side of USB-A housings. */
-export function getUsbTridentTexture(strokeColor: string): THREE.CanvasTexture {
+function getUsbTridentTexture(strokeColor: string): THREE.CanvasTexture {
   const cached = usbMarkTextureCache.get(strokeColor);
   if (cached) return cached;
 
@@ -179,7 +179,7 @@ export function createTapered2PinBodyGeometry(w: number, h: number, d: number): 
   return geo;
 }
 
-export function createGrounded3PinBaseGeometry(w: number, h: number, d: number): THREE.BufferGeometry {
+function createGrounded3PinBaseGeometry(w: number, h: number, d: number): THREE.BufferGeometry {
   const slabD = Math.min(d * 0.48, 0.32);
   const b = Math.min(0.026, w * 0.07, h * 0.07, slabD * 0.14);
   const innerW = Math.max(0.02, w - 2 * b);

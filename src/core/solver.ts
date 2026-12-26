@@ -43,13 +43,13 @@ import { decodeRouteCode, formatStageAnalysis } from './solverFormat';
 
 export { formatStageAnalysis };
 
-export interface AdapterChainLink {
+interface AdapterChainLink {
   adapterId: string;
   portId: string;
   orientation: Orientation3D;
 }
 
-export interface CandidateMeta {
+interface CandidateMeta {
   deviceIndex: number;
   deviceId: string;
   mode: PortType;
@@ -78,7 +78,7 @@ export interface PreparedStageModel {
   totalRawRotationCombinations: number;
 }
 
-export interface SolutionEntry {
+interface SolutionEntry {
   deviceId: string;
   mode: PortType;
   socketId: string;

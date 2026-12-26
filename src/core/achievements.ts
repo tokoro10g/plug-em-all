@@ -3,8 +3,8 @@ import type { StageDefinition } from './types';
 import type { StageSolution } from './solver';
 
 export const ACHIEVEMENT_MONOCHROME_FACES = 'monochrome-faces';
-export const ACHIEVEMENT_FULL_SOCKETS = 'full-sockets';
-export const ACHIEVEMENT_NO_MISTAKE = 'no-mistake';
+const ACHIEVEMENT_FULL_SOCKETS = 'full-sockets';
+const ACHIEVEMENT_NO_MISTAKE = 'no-mistake';
 
 export interface AchievementDefinition {
   id: string;
@@ -84,7 +84,7 @@ function checkMonochromeFacesSnapshot(snap: GameSnapshot): boolean {
 /**
  * Check whether a solver `StageSolution` satisfies the `monochrome-faces` secret achievement.
  */
-export function isSolutionMonochromeFaces(
+function isSolutionMonochromeFaces(
   stage: StageDefinition,
   solution: StageSolution
 ): boolean {
