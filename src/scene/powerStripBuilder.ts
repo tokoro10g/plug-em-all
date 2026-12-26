@@ -196,6 +196,14 @@ export function buildPowerStripVisual(
     roughness: isDarkPlate ? 0.62 : 0.75,
     flatShading: true,
   });
+  const slotRimMat = isDarkPlate
+    ? new THREE.MeshStandardMaterial({
+        color: 0x94a3b8,
+        roughness: 0.48,
+        metalness: 0.12,
+        flatShading: true,
+      })
+    : null;
   const usbMetalMat = new THREE.MeshStandardMaterial({
     color: 0x94a3b8,
     roughness: 0.3,
@@ -227,17 +235,31 @@ export function buildPowerStripVisual(
       plate.receiveShadow = true;
       sockGroup.add(plate);
 
+      if (slotRimMat) {
+        for (const xPos of [-0.14, 0.14]) {
+          const zSize = xPos < 0 ? 0.25 : 0.21;
+          const slotRim = new THREE.Mesh(new THREE.BoxGeometry(0.089, 0.028, zSize + 0.04), slotRimMat);
+          slotRim.position.set(xPos, 0.014, slotZ);
+          sockGroup.add(slotRim);
+        }
+      }
+
       const slotL = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.026, 0.25), slotMat);
-      slotL.position.set(-0.14, 0.014, slotZ);
+      slotL.position.set(-0.14, 0.017, slotZ);
       sockGroup.add(slotL);
 
       const slotR = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.026, 0.21), slotMat);
-      slotR.position.set(0.14, 0.014, slotZ);
+      slotR.position.set(0.14, 0.017, slotZ);
       sockGroup.add(slotR);
 
       if (hasGround) {
+        if (slotRimMat) {
+          const groundRim = new THREE.Mesh(createDShapeGroundHoleGeometry(0.068, 0.028), slotRimMat);
+          groundRim.position.set(0, 0.014, 0.21);
+          sockGroup.add(groundRim);
+        }
         const groundHole = new THREE.Mesh(createDShapeGroundHoleGeometry(0.06, 0.026), slotMat);
-        groundHole.position.set(0, 0.014, 0.21);
+        groundHole.position.set(0, 0.017, 0.21);
         sockGroup.add(groundHole);
       }
 
