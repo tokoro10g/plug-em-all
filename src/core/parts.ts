@@ -957,9 +957,9 @@ export function createLShapedUsbACable(
   const bodyW = isWhite ? 0.22 : 0.21;
   const bodyH = isWhite ? 0.72 : 0.68;
   const bodyD = isWhite ? 0.38 : 0.36;
-  const rise = opts.rise ?? (isWhite ? 1.04 : 1.0);
+  const rise = Math.max(bodyH + 0.16, opts.rise ?? (isWhite ? 1.04 : 1.0));
   const reach = opts.reach ?? 0.68;
-  const vertLen = Math.max(0.16, rise - bodyH);
+  const vertLen = rise - bodyH;
   const horizLen = Math.max(0.24, reach);
   const cableW = isWhite ? 0.12 : 0.11;
   return {
@@ -1035,9 +1035,9 @@ export function createLShapedUsbCCable(
   const v = opts.variant ?? 'teal';
   const style = USB_C_CABLE_STYLES[v];
   const bodyH = 0.56;
-  const rise = opts.rise ?? 0.88;
+  const rise = Math.max(bodyH + 0.16, opts.rise ?? 0.88);
   const reach = opts.reach ?? 0.62;
-  const vertLen = Math.max(0.16, rise - bodyH);
+  const vertLen = rise - bodyH;
   const horizLen = Math.max(0.24, reach);
   return {
     id: opts.id,

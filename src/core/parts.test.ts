@@ -127,6 +127,18 @@ describe('part catalog & stage invariants', () => {
     expect(lUsbC.variants['usb-c']?.boxes.filter((b) => b.part === 'body')).toHaveLength(1);
     expect(lUsbC.variants['usb-c']?.boxes.filter((b) => b.part === 'cable')).toHaveLength(2);
     expect(lUsbC.variants['usb-c']?.cableExit.dirZ).toBe(1);
+
+    const lowRiseA = createLShapedUsbACable({ id: 'low-a', homePosition: { x: 0, y: 0, z: 0 }, rise: 0.2 });
+    const lowRiseABody = lowRiseA.variants['usb-a']!.boxes.find((b) => b.part === 'body')!;
+    const lowRiseAVert = lowRiseA.variants['usb-a']!.boxes.filter((b) => b.part === 'cable')[0];
+    expect(lowRiseA.variants['usb-a']!.cableExit.y).toBeCloseTo(lowRiseABody.h + 0.16);
+    expect(lowRiseAVert.cy + lowRiseAVert.h / 2).toBeCloseTo(lowRiseA.variants['usb-a']!.cableExit.y);
+
+    const lowRiseC = createLShapedUsbCCable({ id: 'low-c', homePosition: { x: 0, y: 0, z: 0 }, rise: 0.2 });
+    const lowRiseCBody = lowRiseC.variants['usb-c']!.boxes.find((b) => b.part === 'body')!;
+    const lowRiseCVert = lowRiseC.variants['usb-c']!.boxes.filter((b) => b.part === 'cable')[0];
+    expect(lowRiseC.variants['usb-c']!.cableExit.y).toBeCloseTo(lowRiseCBody.h + 0.16);
+    expect(lowRiseCVert.cy + lowRiseCVert.h / 2).toBeCloseTo(lowRiseC.variants['usb-c']!.cableExit.y);
   });
 
   it('keeps all main stages internally consistent with unique IDs and distinct wall-wart colors', () => {
