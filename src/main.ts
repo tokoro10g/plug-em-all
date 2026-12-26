@@ -24,8 +24,6 @@ import type {
 } from './workers/randomGenerator.worker';
 import { formatTimeMs, GameStateManager, type GameEvent, type GameSnapshot } from './core/gameState';
 import {
-  buildClipboardShareText,
-  buildShareIntentUrl,
   getStageDisplayTitle,
   getStrings,
   loadLanguage,
@@ -33,7 +31,6 @@ import {
   saveLanguage,
   type Language,
   type SharePayload,
-  type SharePlatform,
 } from './core/i18n';
 import { STAGES } from './core/stages';
 import {
@@ -56,7 +53,9 @@ import { renderResultCardDataUrl } from './scene/resultCardRenderer';
 import { StageScene } from './scene/StageScene';
 import { TUTORIAL_STEP_COUNT, TutorialController } from './scene/TutorialController';
 import { IssuePinOverlay } from './ui/issuePins';
+import { ShareActionsController } from './ui/shareActions';
 import { renderStatsModalContent } from './ui/statsRenderer';
+import { TitlePeekController } from './ui/titlePeek';
 
 type AppScreen = 'opening_gate' | 'opening' | 'title' | 'tutorial' | 'countdown' | 'playing' | 'cleared';
 
@@ -191,85 +190,30 @@ let stageScene: StageScene;
 let unsubscribeGame: (() => void) | null = null;
 let countdownTimers: number[] = [];
 const appRootEl = document.getElementById('app');
-const btnTitlePeek = document.getElementById('btn-title-peek') as HTMLButtonElement | null;
-const btnTitleReroll = document.getElementById('btn-title-reroll') as HTMLButtonElement | null;
-const btnTitleShot = document.getElementById('btn-title-shot') as HTMLButtonElement | null;
-let titlePeekActive = false;
-
-const EYE_OPEN_SVG =
-  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
-const EYE_OFF_SVG =
-  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
-
-function refreshTitlePeekLabels(): void {
-  if (btnTitlePeek) {
-    const label = titlePeekActive
-      ? lang === 'ja'
-        ? 'タイトルに戻る'
-        : 'Show title'
-      : lang === 'ja'
-        ? '背景の盤面を見る'
-        : 'Peek board';
-    btnTitlePeek.title = label;
-    btnTitlePeek.setAttribute('aria-label', label);
-  }
-  if (btnTitleReroll) {
-    const label = lang === 'ja' ? 'ランダムに組み直す' : 'Reroll & assemble';
-    btnTitleReroll.title = label;
-    btnTitleReroll.setAttribute('aria-label', label);
-  }
-  if (btnTitleShot) {
-    const label = lang === 'ja' ? '高画質画像を保存' : 'Save hi-res PNG';
-    btnTitleShot.title = label;
-    btnTitleShot.setAttribute('aria-label', label);
-  }
-}
-
-function setTitlePeek(active: boolean): void {
-  titlePeekActive = active && screen === 'title';
-  if (btnTitlePeek) {
-    btnTitlePeek.classList.toggle('active', titlePeekActive);
-    btnTitlePeek.setAttribute('aria-pressed', String(titlePeekActive));
-    btnTitlePeek.innerHTML = titlePeekActive ? EYE_OFF_SVG : EYE_OPEN_SVG;
-  }
-  if (btnTitleReroll) {
-    btnTitleReroll.classList.toggle('hidden', !titlePeekActive);
-  }
-  if (btnTitleShot) {
-    btnTitleShot.classList.toggle('hidden', !titlePeekActive);
-  }
-  refreshTitlePeekLabels();
-  if (screen === 'title') {
-    titleOverlayEl.classList.toggle('hidden', titlePeekActive);
-    zoomControlsEl.classList.toggle('hidden', !titlePeekActive);
-    if (stageScene) {
-      stageScene.setTitleOrbit(!titlePeekActive);
-      if (titlePeekActive) {
-        opening.reapplyTitleFraming();
-      }
-      stageScene.setCameraLocked(false);
+const titlePeek = new TitlePeekController({
+  btnPeek: document.getElementById('btn-title-peek') as HTMLButtonElement | null,
+  btnReroll: document.getElementById('btn-title-reroll') as HTMLButtonElement | null,
+  btnShot: document.getElementById('btn-title-shot') as HTMLButtonElement | null,
+  titleOverlayEl,
+  zoomControlsEl,
+  getLang: () => lang,
+  isOnTitle: () => screen === 'title',
+  getScene: () => stageScene,
+  reapplyTitleFraming: () => opening.reapplyTitleFraming(),
+  onPlayUiClick: () => sfx.playUiClick(),
+  onReroll: () => {
+    sfx.tryResume();
+    if (forceMegaMode) {
+      launchMegaSandbox();
+      return;
     }
-  }
-}
+    opening.playOpeningAnimation(undefined, { stayInPeek: true });
+  },
+});
 
-function syncTitlePullToRefreshState(): void {
-  const onTitle = screen === 'title';
-  document.body.classList.toggle('title-screen-active', onTitle);
-  btnTitlePeek?.classList.toggle('hidden', !onTitle);
-  if (!onTitle && titlePeekActive) {
-    titlePeekActive = false;
-    btnTitlePeek?.classList.remove('active');
-    btnTitlePeek?.setAttribute('aria-pressed', 'false');
-    if (btnTitlePeek) btnTitlePeek.innerHTML = EYE_OPEN_SVG;
-  }
-  if (!onTitle || !titlePeekActive) {
-    btnTitleReroll?.classList.add('hidden');
-    btnTitleShot?.classList.add('hidden');
-  }
-  if (onTitle) {
-    zoomControlsEl.classList.toggle('hidden', !titlePeekActive);
-  }
-}
+const refreshTitlePeekLabels = (): void => titlePeek.refreshLabels();
+const setTitlePeek = (active: boolean): void => titlePeek.setActive(active);
+const syncTitlePullToRefreshState = (): void => titlePeek.syncScreenState();
 
 const opening = new OpeningController({
   getGame: () => game,
@@ -299,8 +243,6 @@ const opening = new OpeningController({
 let resultAnimTimers: number[] = [];
 let resultRollRafId = 0;
 let resultSafetyTimer = 0;
-let copyResetTimer = 0;
-let shareImageResetTimer = 0;
 let comboCount = 0;
 let comboHideTimer = 0;
 let confirmModalMode: 'data' | 'board' | 'home' = 'data';
@@ -834,10 +776,7 @@ function clearLastResultData(): void {
 }
 
 function clearShareTimers(): void {
-  window.clearTimeout(copyResetTimer);
-  copyResetTimer = 0;
-  window.clearTimeout(shareImageResetTimer);
-  shareImageResetTimer = 0;
+  shareActions.resetTimers();
 }
 
 const issuePinOverlay = new IssuePinOverlay(issuePinsLayerEl, viewportEl);
@@ -1319,117 +1258,15 @@ function getCurrentSharePayload(): SharePayload | null {
   };
 }
 
-async function dataUrlToPngBlob(dataUrl: string): Promise<Blob | null> {
-  if (!dataUrl) return null;
-  try {
-    const res = await fetch(dataUrl);
-    return await res.blob();
-  } catch {
-    return null;
-  }
-}
-
-async function copyScreenshotImageToClipboard(): Promise<boolean> {
-  if (!lastSnapshotDataUrl || typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
-    return false;
-  }
-  try {
-    const cardUrl = await ensureResultCardDataUrl();
-    const blob = await dataUrlToPngBlob(cardUrl);
-    if (!blob) return false;
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function openSnsShare(platform: SharePlatform): void {
-  const payload = getCurrentSharePayload();
-  if (!payload) return;
-  // Best-effort: copy the 3D clear screenshot to clipboard on PC so user can Ctrl+V right into the post!
-  void copyScreenshotImageToClipboard();
-  const intentUrl = buildShareIntentUrl(platform, payload);
-  window.open(intentUrl, '_blank', 'noopener,noreferrer');
-}
-
-async function shareWithScreenshot(): Promise<void> {
-  const payload = getCurrentSharePayload();
-  if (!payload) return;
-  const text = buildClipboardShareText(payload);
-  const cardUrl = await ensureResultCardDataUrl();
-  const blob = await dataUrlToPngBlob(cardUrl);
-
-  // 1. Mobile / iPad / supported browsers: native Web Share API with PNG screenshot attached!
-  if (blob && typeof navigator.share === 'function') {
-    const file = new File([blob], `plug-em-all-${payload.stage.id}.png`, { type: 'image/png' });
-    const shareData: ShareData = {
-      title: "Plug 'Em All",
-      text,
-      files: [file],
-    };
-    if (typeof navigator.canShare !== 'function' || navigator.canShare(shareData)) {
-      try {
-        await navigator.share(shareData);
-        return;
-      } catch (err) {
-        if ((err as { name?: string })?.name === 'AbortError') return;
-      }
-    }
-  }
-
-  // 2. Desktop fallback: copy PNG image directly to clipboard for instant Ctrl+V paste!
-  const copied = await copyScreenshotImageToClipboard();
-  if (copied) {
-    btnShareImage.textContent = getStrings(lang).shareImageCopied;
-    btnShareImage.classList.add('copied');
-    window.clearTimeout(shareImageResetTimer);
-    shareImageResetTimer = window.setTimeout(() => {
-      btnShareImage.textContent = getStrings(lang).shareWithImageBtn;
-      btnShareImage.classList.remove('copied');
-    }, 2400);
-    return;
-  }
-
-  // 3. Final fallback: download the PNG result card
-  if (cardUrl) {
-    const link = document.createElement('a');
-    link.download = `plug-em-all-${activeStage.id}-${Date.now()}.png`;
-    link.href = cardUrl;
-    link.click();
-  }
-}
-
-async function copyShareText(): Promise<void> {
-  const payload = getCurrentSharePayload();
-  if (!payload) return;
-  const text = buildClipboardShareText(payload);
-
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
-    const t = getStrings(lang);
-    btnShareCopy.textContent = t.copiedLabel;
-    btnShareCopy.classList.add('copied');
-    window.clearTimeout(copyResetTimer);
-    copyResetTimer = window.setTimeout(() => {
-      btnShareCopy.textContent = getStrings(lang).copyLabel;
-      btnShareCopy.classList.remove('copied');
-    }, 1800);
-  } catch {
-    // Ignore clipboard rejection
-  }
-}
+const shareActions = new ShareActionsController({
+  getPayload: getCurrentSharePayload,
+  getLang: () => lang,
+  getStageId: () => activeStage.id,
+  hasSnapshot: () => Boolean(lastSnapshotDataUrl),
+  ensureResultCardDataUrl,
+  btnShareImage,
+  btnShareCopy,
+});
 
 // Language toggle buttons
 btnLangJa.addEventListener('click', () => setLanguage('ja'));
@@ -1598,14 +1435,14 @@ btnHome.addEventListener('click', () => {
 
 // 1-Click Share buttons
 btnShareImage.addEventListener('click', () => {
-  void shareWithScreenshot();
+  void shareActions.shareWithScreenshot();
 });
-btnShareX.addEventListener('click', () => openSnsShare('x'));
-btnShareBsky.addEventListener('click', () => openSnsShare('bluesky'));
-btnShareThreads.addEventListener('click', () => openSnsShare('threads'));
-btnShareLine.addEventListener('click', () => openSnsShare('line'));
+btnShareX.addEventListener('click', () => shareActions.openSnsShare('x'));
+btnShareBsky.addEventListener('click', () => shareActions.openSnsShare('bluesky'));
+btnShareThreads.addEventListener('click', () => shareActions.openSnsShare('threads'));
+btnShareLine.addEventListener('click', () => shareActions.openSnsShare('line'));
 btnShareCopy.addEventListener('click', () => {
-  void copyShareText();
+  void shareActions.copyShareText();
 });
 
 // Result modal buttons
@@ -1669,7 +1506,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (screen === 'title') {
     const target = e.target as HTMLElement | null;
-    if (titlePeekActive) {
+    if (titlePeek.isActive()) {
       if (e.key === 'Escape') {
         e.preventDefault();
         setTitlePeek(false);
@@ -1750,13 +1587,7 @@ const forceMegaMode = isDev && new URLSearchParams(window.location.search).has('
 const initialSharedRandom = forceMegaMode ? null : parseRandomHash(window.location.hash);
 const initialSharedDaily = forceMegaMode ? null : parseDailyHash(window.location.hash);
 
-btnTitlePeek?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (screen !== 'title') return;
-  // Pointer presses already play a click in the capturing pointerdown listener.
-  if (e.detail === 0) sfx.playUiClick();
-  setTitlePeek(!titlePeekActive);
-});
+titlePeek.bindEvents();
 
 let megaTargetParts = 100;
 let megaLabelEl: HTMLSpanElement | null = null;
@@ -1823,30 +1654,6 @@ const launchMegaSandbox = (): void => {
     onMounted: (scene) => scene.setSandboxZoomRange(Math.max(90, Math.ceil(endZoom * 26))),
   });
 };
-
-btnTitleShot?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (screen !== 'title' || !titlePeekActive || !stageScene) return;
-  if (e.detail === 0) sfx.playUiClick();
-  const dataUrl = stageScene.captureHiResScreenshot(2, 3200);
-  const link = document.createElement('a');
-  link.download = `plug-em-all-view-${Date.now()}.png`;
-  link.href = dataUrl;
-  link.click();
-});
-
-btnTitleReroll?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (screen !== 'title' || !titlePeekActive) return;
-  sfx.tryResume();
-  btnTitleReroll.classList.add('hidden');
-  btnTitleShot?.classList.add('hidden');
-  if (forceMegaMode) {
-    launchMegaSandbox();
-    return;
-  }
-  opening.playOpeningAnimation(undefined, { stayInPeek: true });
-});
 
 window.addEventListener('keydown', (e) => {
   if (opening.isOpeningGateActive() && (e.key === 'Enter' || e.key === ' ')) {
