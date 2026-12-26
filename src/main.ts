@@ -51,6 +51,7 @@ import {
 import type { StageDefinition } from './core/types';
 import { ResultEffects } from './scene/ResultEffects';
 import { OpeningController } from './scene/OpeningController';
+import { generateMegaOpeningSetup } from './scene/megaAssembly';
 import { renderResultCardDataUrl } from './scene/resultCardRenderer';
 import { StageScene } from './scene/StageScene';
 import { TUTORIAL_STEP_COUNT, TutorialController } from './scene/TutorialController';
@@ -1751,6 +1752,69 @@ btnTitlePeek?.addEventListener('click', (e) => {
   setTitlePeek(!titlePeekActive);
 });
 
+const forceMegaMode = isDev && new URLSearchParams(window.location.search).has('mega');
+let megaTargetParts = 100;
+let megaLabelEl: HTMLSpanElement | null = null;
+
+if (forceMegaMode) {
+  const panel = document.createElement('div');
+  panel.style.cssText =
+    'position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:rgba(15,23,42,0.84);color:#f8fafc;font:700 13px/1 var(--font-main);box-shadow:0 8px 24px rgba(15,23,42,0.28);';
+
+  megaLabelEl = document.createElement('span');
+  megaLabelEl.textContent = `MEGA ${megaTargetParts}`;
+  megaLabelEl.style.minWidth = '74px';
+
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = '10';
+  slider.max = '200';
+  slider.step = '10';
+  slider.value = String(megaTargetParts);
+  slider.style.cssText = 'width:130px;accent-color:#38bdf8;cursor:pointer;';
+  slider.addEventListener('input', () => {
+    megaTargetParts = Number(slider.value);
+    if (megaLabelEl) megaLabelEl.textContent = `MEGA ${megaTargetParts}`;
+  });
+  slider.addEventListener('change', () => {
+    sfx.tryResume();
+    launchMegaSandbox();
+  });
+
+  panel.append(megaLabelEl, slider);
+  document.body.appendChild(panel);
+}
+
+const launchMegaSandbox = (): void => {
+  const minAccepted = Math.floor(megaTargetParts * 0.8);
+  let mega = generateMegaOpeningSetup(() => game, megaTargetParts);
+  let bestActual = mega.adapterCount + mega.deviceCount;
+  for (let retry = 0; retry < 8 && bestActual < minAccepted; retry++) {
+    const candidate = generateMegaOpeningSetup(() => game, megaTargetParts);
+    const candActual = candidate.adapterCount + candidate.deviceCount;
+    if (candActual > bestActual) {
+      mega = candidate;
+      bestActual = candActual;
+    }
+  }
+  const actual = bestActual;
+  if (megaLabelEl) megaLabelEl.textContent = `MEGA ${actual}/${megaTargetParts}`;
+  console.info(
+    `[MEGA TAKO-ASHI] Generated ${mega.adapterCount} adapters + ${mega.deviceCount} devices (${actual}/${megaTargetParts} parts, ${mega.steps.length} steps, endZoom=${mega.suggestedEndZoom.toFixed(2)})`
+  );
+  const stepIntervalMs = actual >= 150 ? 12 : actual >= 80 ? 14 : actual >= 50 ? 20 : 28;
+  const stepsPerTick = actual >= 500 ? 8 : actual >= 250 ? 5 : actual >= 120 ? 3 : 1;
+  const endZoom = mega.suggestedEndZoom;
+  opening.playOpeningAnimation(mega, {
+    stayInPeek: true,
+    stepIntervalMs,
+    stepsPerTick,
+    endZoom,
+    endTarget: mega.suggestedCenter,
+    onMounted: (scene) => scene.setSandboxZoomRange(Math.max(90, Math.ceil(endZoom * 26))),
+  });
+};
+
 btnTitleShot?.addEventListener('click', (e) => {
   e.stopPropagation();
   if (screen !== 'title' || !titlePeekActive || !stageScene) return;
@@ -1768,6 +1832,10 @@ btnTitleReroll?.addEventListener('click', (e) => {
   sfx.tryResume();
   btnTitleReroll.classList.add('hidden');
   btnTitleShot?.classList.add('hidden');
+  if (forceMegaMode) {
+    launchMegaSandbox();
+    return;
+  }
   opening.playOpeningAnimation(undefined, { stayInPeek: true });
 });
 
@@ -1792,7 +1860,11 @@ const prefersReducedMotion =
 const isSharedDailyBoot = Boolean(
   initialSharedDaily && (isDev || initialSharedDaily <= getMaxSharedDailyDateKey())
 );
-if (initialSharedRandom || isSharedDailyBoot) {
+if (forceMegaMode) {
+  mountStage(STAGES[0]);
+  setTitlePeek(true);
+  launchMegaSandbox();
+} else if (initialSharedRandom || isSharedDailyBoot) {
   // Keep URL hash intact and avoid mounting/flashing STAGES[0] while the shared stage loads
   hudTopEl.classList.add('hidden');
   zoomControlsEl.classList.add('hidden');

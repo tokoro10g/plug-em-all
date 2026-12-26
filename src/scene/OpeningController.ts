@@ -97,6 +97,8 @@ export class OpeningController {
   private rafId = 0;
   private startZoom = 0.24;
   private startAzimuth = -0.68;
+  private lastEndZoom = 1.0;
+  private lastEndTarget: { x: number; y: number; z: number } | undefined = undefined;
   private startedAtMs = 0;
   private preparedSetup: OpeningSetup | null = null;
   private pendingLandingAction: (() => void) | null = null;
@@ -153,12 +155,17 @@ export class OpeningController {
     scene.resize();
     if (screen === 'opening_gate' && !this.pendingLandingAction) {
       scene.setOpeningZoom(this.startZoom, true, this.startAzimuth);
-    } else if (screen !== 'opening') {
+    } else if (screen !== 'opening' && this.lastEndZoom <= 1.01) {
       scene.resetCamera();
     }
   }
 
-  public finishToTitle(keepPluggedScene = false, stayInPeek = false): void {
+  public finishToTitle(
+    keepPluggedScene = false,
+    stayInPeek = false,
+    endZoom = this.lastEndZoom,
+    endTarget = this.lastEndTarget
+  ): void {
     this.clear();
     this.activeStayInPeek = false;
     const game = this.deps.getGame();
@@ -168,7 +175,7 @@ export class OpeningController {
       this.deps.setScreen('title');
       scene.setInteractionLocked(true);
       scene.setTitleOrbit(!stayInPeek);
-      scene.setOpeningZoom(1.0);
+      scene.setOpeningZoom(endZoom, false, 0, endTarget);
       scene.setCameraLocked(false);
       this.deps.renderTitleScreen();
       if (!stayInPeek && this.deps.sfx.isRunning()) {
@@ -200,6 +207,7 @@ export class OpeningController {
 
   public showOpeningGate(): void {
     this.clear();
+    this.lastEndZoom = 1.0;
     this.deps.setScreen('opening_gate');
     this.deps.hudTopEl.classList.add('hidden');
     this.deps.zoomControlsEl.classList.add('hidden');
@@ -236,6 +244,7 @@ export class OpeningController {
     onStart: () => void
   ): void {
     this.clear();
+    this.lastEndZoom = 1.0;
     this.deps.setScreen('opening_gate');
     this.deps.hudTopEl.classList.add('hidden');
     this.deps.zoomControlsEl.classList.add('hidden');
@@ -277,9 +286,21 @@ export class OpeningController {
 
   public playOpeningAnimation(
     precomputed?: OpeningSetup,
-    options?: { stayInPeek?: boolean }
+    options?: {
+      stayInPeek?: boolean;
+      stepIntervalMs?: number;
+      stepsPerTick?: number;
+      endZoom?: number;
+      endTarget?: { x: number; y: number; z: number };
+      onMounted?: (scene: StageScene) => void;
+    }
   ): void {
     const stayInPeek = Boolean(options?.stayInPeek);
+    const stepsPerTick = Math.max(1, options?.stepsPerTick ?? 1);
+    const endZoom = options?.endZoom ?? 1.0;
+    const endTarget = options?.endTarget;
+    this.lastEndZoom = endZoom;
+    this.lastEndTarget = endTarget;
     this.clear();
     this.activeStayInPeek = stayInPeek;
     this.gateOverlayEl?.classList.add('hidden');
@@ -291,20 +312,23 @@ export class OpeningController {
 
     const chosen = precomputed ?? this.generateOpeningSetup();
     this.preparedSetup = null;
-    if (!precomputed) {
+    if (!precomputed || stayInPeek) {
       this.deps.mountStage(chosen.stage);
       this.deps.getGame().restartFresh();
       const scene = this.deps.getScene();
+      options?.onMounted?.(scene);
       scene.setInteractionLocked(true);
       scene.setTitleOrbit(false);
       scene.resetCamera();
       this.startZoom = 0.22 + Math.random() * 0.05;
       this.startAzimuth = (Math.random() < 0.5 ? -1 : 1) * (0.58 + Math.random() * 0.22);
       scene.setOpeningZoom(this.startZoom, true, this.startAzimuth);
+    } else {
+      options?.onMounted?.(this.deps.getScene());
     }
 
     const initialPauseMs = 180;
-    const stepIntervalMs = 55;
+    const stepIntervalMs = options?.stepIntervalMs ?? 55;
     const holdMs = 320;
     // Unlock/resume AudioContext synchronously from the start gesture so SFX always play on time.
     this.deps.sfx.tryResume();
@@ -329,16 +353,22 @@ export class OpeningController {
           Math.floor((elapsed - initialPauseMs) / stepIntervalMs)
         );
         if (targetIdx >= nextStepIdx) {
-          const step = chosen.steps[nextStepIdx];
-          step.run();
+          let playedPop = false;
+          let playedClick = false;
+          for (let batch = 0; batch < stepsPerTick && nextStepIdx < totalSteps; batch++) {
+            const step = chosen.steps[nextStepIdx];
+            step.run();
+            if (step.kind === 'place') playedPop = true;
+            else playedClick = true;
+            nextStepIdx += 1;
+          }
           if (this.deps.sfx.isRunning()) {
-            if (step.kind === 'place') {
+            if (playedPop) {
               this.deps.sfx.playOpeningPop(nextStepIdx);
-            } else {
+            } else if (playedClick) {
               this.deps.sfx.playUiClick();
             }
           }
-          nextStepIdx += 1;
           if (nextStepIdx >= totalSteps) {
             holdStartTime = now;
           }
@@ -346,16 +376,17 @@ export class OpeningController {
         const p = Math.min(1, nextStepIdx / Math.max(1, totalSteps));
         const eased = 1 - Math.pow(1 - p, 2);
         scene.setOpeningZoom(
-          this.startZoom + (1.0 - this.startZoom) * eased,
+          this.startZoom + (endZoom - this.startZoom) * eased,
           false,
-          this.startAzimuth * (1 - eased)
+          this.startAzimuth * (1 - eased),
+          endTarget
         );
       } else if (nextStepIdx >= totalSteps) {
-        scene.setOpeningZoom(1.0, false, 0);
+        scene.setOpeningZoom(endZoom, false, 0, endTarget);
       }
 
       if (holdStartTime !== null && now - holdStartTime >= holdMs) {
-        this.finishToTitle(true, stayInPeek);
+        this.finishToTitle(true, stayInPeek, endZoom, endTarget);
         return;
       }
       this.rafId = window.requestAnimationFrame(tickOpening);

@@ -101,6 +101,7 @@ export class StageScene {
   private readonly defaultAzimuth = 1.82;
   private readonly defaultPolar = 0.84;
   private baseDistance = 11.4;
+  private maxZoomDistance = 24.0;
   private targetAzimuth = this.defaultAzimuth;
   private targetPolar = this.defaultPolar;
   private targetDistance = 11.4;
@@ -291,20 +292,31 @@ export class StageScene {
   }
 
   /** Set opening camera zoom (ratio of baseDistance) and optional azimuth orbit offset (radians). */
-  public setOpeningZoom(distanceFactor: number, immediate = false, azimuthOffset = 0): void {
-    const active = distanceFactor < 0.999 || Math.abs(azimuthOffset) > 0.001;
+  public setOpeningZoom(
+    distanceFactor: number,
+    immediate = false,
+    azimuthOffset = 0,
+    endTarget?: { x: number; y: number; z: number }
+  ): void {
+    const active = Math.abs(distanceFactor - 1.0) > 0.001 || Math.abs(azimuthOffset) > 0.001;
     this.cameraOpeningSpeed = active;
     const dist = Math.max(1.8, this.baseDistance * distanceFactor);
     this.targetDistance = dist;
     this.targetAzimuth = this.defaultAzimuth + azimuthOffset;
 
+    const finalTarget = endTarget
+      ? new THREE.Vector3(endTarget.x, endTarget.y, endTarget.z)
+      : this.defaultCameraTarget;
+
     if (active) {
       const strip = this.game.getStage().strip;
       const stripCenter = new THREE.Vector3(strip.centerX, -strip.height * 0.35, strip.centerZ);
-      const t = THREE.MathUtils.clamp((distanceFactor - 0.24) / (1 - 0.24), 0, 1);
-      this.targetCameraTarget.lerpVectors(stripCenter, this.defaultCameraTarget, t);
+      const t = endTarget
+        ? THREE.MathUtils.clamp((distanceFactor - 0.24) / Math.max(0.01, 1.0 - 0.24), 0, 1)
+        : THREE.MathUtils.clamp((distanceFactor - 0.24) / (1 - 0.24), 0, 1);
+      this.targetCameraTarget.lerpVectors(stripCenter, finalTarget, t);
     } else {
-      this.targetCameraTarget.copy(this.defaultCameraTarget);
+      this.targetCameraTarget.copy(finalTarget);
     }
 
     if (immediate) {
@@ -424,12 +436,23 @@ export class StageScene {
     };
   }
 
+  /** Allow wider zoom-out and farther fog/clipping for local dev sandbox previews. */
+  public setSandboxZoomRange(maxDist: number): void {
+    this.maxZoomDistance = maxDist;
+    this.camera.far = Math.max(80, maxDist * 2.5);
+    this.camera.updateProjectionMatrix();
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near = Math.max(24, maxDist * 0.75);
+      this.scene.fog.far = Math.max(52, maxDist * 2.0);
+    }
+  }
+
   public zoomBy(deltaDistance: number): void {
     this.cameraTransition = null;
     this.targetDistance = THREE.MathUtils.clamp(
       this.targetDistance + deltaDistance,
       5.0,
-      24.0
+      this.maxZoomDistance
     );
   }
 
