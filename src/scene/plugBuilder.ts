@@ -355,9 +355,15 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
         prongsGroup.add(hole);
       }
 
-      const tongueMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
-      const plugTongue = new THREE.Mesh(new THREE.BoxGeometry(0.055, shellH - 0.03, 0.28), tongueMat);
-      plugTongue.position.set(0.042, -shellH / 2 - 0.006, 0);
+      const opening = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.006, 0.3), holeDarkMat);
+      opening.position.set(0, -shellH - 0.001, 0);
+      opening.userData = ownerData;
+      prongsGroup.add(opening);
+
+      // Female tongues fill the port's local -X half, so the mating male insulator fills +X.
+      const tongueMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
+      const plugTongue = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.02, 0.27), tongueMat);
+      plugTongue.position.set(0.025, -shellH - 0.01, 0);
       plugTongue.userData = ownerData;
       prongsGroup.add(plugTongue);
     } else {
