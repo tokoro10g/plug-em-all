@@ -165,7 +165,7 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
         root.add(grabMesh);
       }
     } else if (box.part === 'cable') {
-      if (isPlain2Pin) {
+      if (isPlain2Pin && box.h >= box.d && box.h >= box.w) {
         const ribMat = new THREE.MeshStandardMaterial({
           color: light ? 0xd4d4d8 : 0x18181b,
           roughness: 0.78,

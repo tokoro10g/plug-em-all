@@ -382,17 +382,30 @@ export function createPartGeometry(
     return createRoundedBoxGeometry(box.w, box.h, box.d, 0.14, 0.045);
   }
 
+  // For bent plugs (e.g. L-shaped 2-pin), a cable box's long axis may differ from the final exitDir.
+  const isBoxY = box.h > box.w * 1.2 && box.h > box.d * 1.2;
+  const isBoxZ = box.d > box.w * 1.2 && box.d > box.h * 1.2;
+  const isBoxX = box.w > box.h * 1.2 && box.w > box.d * 1.2;
+  const bootDir =
+    isBoxY && Math.abs(exitDir.y) <= 0.7
+      ? new THREE.Vector3(0, 1, 0)
+      : isBoxZ && Math.abs(exitDir.z) <= 0.7
+        ? new THREE.Vector3(0, 0, 1)
+        : isBoxX && Math.abs(exitDir.x) <= 0.7
+          ? new THREE.Vector3(1, 0, 0)
+          : exitDir;
+
   const axisLen =
-    Math.abs(exitDir.y) > 0.7 ? box.h : Math.abs(exitDir.z) > 0.7 ? box.d : box.w;
+    Math.abs(bootDir.y) > 0.7 ? box.h : Math.abs(bootDir.z) > 0.7 ? box.d : box.w;
   const cross =
-    Math.abs(exitDir.y) > 0.7
+    Math.abs(bootDir.y) > 0.7
       ? Math.min(box.w, box.d)
-      : Math.abs(exitDir.z) > 0.7
+      : Math.abs(bootDir.z) > 0.7
         ? Math.min(box.w, box.h)
         : Math.min(box.h, box.d);
 
   const boot = new THREE.CylinderGeometry(cross * 0.36, cross * 0.54, axisLen, 10, 1);
-  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), exitDir);
+  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), bootDir);
   boot.applyQuaternion(quat);
   return boot;
 }
