@@ -188,7 +188,6 @@ describe('collision helpers & grounded 3-pin blade slot offsets', () => {
       id: 'dev-1',
       name: 'USB Cable',
       shortName: 'USB',
-      icon: '🔌',
       color: '#ffffff',
       accentColor: '#cccccc',
       defaultMode: 'usb-a' as const,

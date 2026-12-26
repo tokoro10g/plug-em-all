@@ -18,7 +18,6 @@ export function createPlain2PinPlug(
     id: opts.id,
     name: opts.name ?? '2ピンプラグ',
     shortName: opts.shortName ?? '2P',
-    icon: '💡',
     color,
     accentColor: opts.accentColor ?? (isLight ? '#d4d4d8' : '#3f3f46'),
     defaultMode: 'ac',
@@ -96,7 +95,6 @@ export function createLargeWallWart(
     id: opts.id,
     name: opts.name ?? '大型ACアダプター',
     shortName: opts.shortName ?? '大型AC',
-    icon: '🔌',
     color: opts.color ?? '#22262c',
     accentColor: opts.accentColor ?? '#3f4752',
     defaultMode: 'ac',
@@ -130,7 +128,6 @@ export function createGrounded3PinPlug(
     id: opts.id,
     name: opts.name ?? '3ピン電源',
     shortName: opts.shortName ?? '3P',
-    icon: '🖥️',
     color: opts.color ?? '#27272a',
     accentColor: opts.accentColor ?? '#52525b',
     defaultMode: 'ac',
@@ -181,17 +178,16 @@ export function createUsbACable(
   const isWhite = v === 'white';
   const style =
     v === 'white'
-      ? { name: '白USBケーブル', icon: '📱', color: '#f8fafc', accent: '#e2e8f0', cable: '#e5e7eb', cableStyle: 'smooth' as const }
+      ? { name: '白USBケーブル', color: '#f8fafc', accent: '#e2e8f0', cable: '#e5e7eb', cableStyle: 'smooth' as const }
       : v === 'black'
-        ? { name: '黒USBケーブル', icon: '🎧', color: '#272a30', accent: '#3f444e', cable: '#1c1f24', cableStyle: 'smooth' as const }
+        ? { name: '黒USBケーブル', color: '#272a30', accent: '#3f444e', cable: '#1c1f24', cableStyle: 'smooth' as const }
         : v === 'red'
-          ? { name: 'オレンジUSBケーブル', icon: '🟠', color: '#d95b1e', accent: '#fb923c', cable: '#c2410c', cableStyle: 'smooth' as const }
-          : { name: '銀編みUSBケーブル', icon: '🧶', color: '#7d8590', accent: '#cbd5e1', cable: '#949ca6', cableStyle: 'braided' as const };
+          ? { name: 'オレンジUSBケーブル', color: '#d95b1e', accent: '#fb923c', cable: '#c2410c', cableStyle: 'smooth' as const }
+          : { name: '銀編みUSBケーブル', color: '#7d8590', accent: '#cbd5e1', cable: '#949ca6', cableStyle: 'braided' as const };
   return {
     id: opts.id,
     name: opts.name ?? style.name,
     shortName: opts.shortName ?? 'USB',
-    icon: style.icon,
     color: opts.color ?? style.color,
     accentColor: opts.accentColor ?? style.accent,
     cableColor: style.cable,
@@ -503,7 +499,6 @@ export function createUsbCCable(
     id: opts.id,
     name: opts.name ?? 'USB-Cケーブル',
     shortName: opts.shortName ?? 'USB-C',
-    icon: '⚡',
     color: opts.color ?? style.color,
     accentColor: opts.accentColor ?? style.accent,
     cableColor: style.cable,
@@ -797,7 +792,6 @@ export function createSideExitPlug(
     id: opts.id,
     name: opts.name ?? '水平出しプラグ',
     shortName: opts.shortName ?? '水平2P',
-    icon: '🔌',
     color,
     accentColor: opts.accentColor ?? (isLight ? '#d4d4d8' : '#3f3f46'),
     defaultMode: 'ac',
@@ -853,7 +847,6 @@ export function createLShapedPlug(
     id: opts.id,
     name: opts.name ?? 'L字プラグ',
     shortName: opts.shortName ?? 'L字',
-    icon: '📐',
     color,
     accentColor: opts.accentColor ?? (isLight ? '#d4d4d8' : '#3f3f46'),
     defaultMode: 'ac',

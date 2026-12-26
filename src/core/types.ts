@@ -71,7 +71,6 @@ export interface DeviceDefinition {
   id: string;
   name: string;
   shortName: string;
-  icon: string;
   color: string;
   accentColor: string;
   /** Optional explicit jacket color for the cable (defaults to light/dark derived from body color). */
