@@ -185,7 +185,7 @@ export function createUsbACable(
       : v === 'black'
         ? { name: '黒USBケーブル', icon: '🎧', color: '#272a30', accent: '#3f444e', cable: '#1c1f24', cableStyle: 'smooth' as const }
         : v === 'red'
-          ? { name: '赤USBケーブル', icon: '🔴', color: '#c81e2f', accent: '#f87171', cable: '#b91c2b', cableStyle: 'smooth' as const }
+          ? { name: 'オレンジUSBケーブル', icon: '🟠', color: '#d95b1e', accent: '#fb923c', cable: '#c2410c', cableStyle: 'smooth' as const }
           : { name: '銀編みUSBケーブル', icon: '🧶', color: '#7d8590', accent: '#cbd5e1', cable: '#949ca6', cableStyle: 'braided' as const };
   return {
     id: opts.id,
@@ -497,7 +497,7 @@ export function createUsbCCable(
         : v === 'dark'
           ? { color: '#334155', accent: '#64748b', cable: '#1e293b', cableStyle: 'smooth' as const }
           : v === 'red'
-            ? { color: '#c81e2f', accent: '#f87171', cable: '#b91c2b', cableStyle: 'smooth' as const }
+            ? { color: '#d95b1e', accent: '#fb923c', cable: '#c2410c', cableStyle: 'smooth' as const }
             : { color: '#7d8590', accent: '#cbd5e1', cable: '#949ca6', cableStyle: 'braided' as const };
   return {
     id: opts.id,

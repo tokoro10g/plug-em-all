@@ -690,15 +690,17 @@ function renderDailyBar(): void {
   const rec = progress.stages[`daily-${entry.dateKey}`] ?? getStageRecord(`daily-${entry.dateKey}`);
   btnDailyPlay.disabled = false;
   btnDailyPlay.classList.toggle('cleared', Boolean(rec.cleared));
+  btnDailyPlay.classList.toggle('rank-s', Boolean(rec.cleared && rec.bestRank === 'S'));
   btnDailyPrev.disabled = safeIndex <= 0;
   btnDailyNext.disabled = safeIndex >= dailyEntries.length - 1;
 
   if (rec.cleared && rec.bestTimeMs !== null) {
     const rankStr = rec.bestRank ?? '-';
     const timeStr = formatTimeMs(rec.bestTimeMs);
+    const badge = rec.bestRank === 'S' ? '👑' : '✅';
     dailyPlayMetaEl.textContent = isJa
-      ? `✅ ${entry.dateKey} · ランク ${rankStr} · ${timeStr}`
-      : `✅ ${entry.dateKey} · Rank ${rankStr} · ${timeStr}`;
+      ? `${badge} ${entry.dateKey} · ランク ${rankStr} · ${timeStr}`
+      : `${badge} ${entry.dateKey} · Rank ${rankStr} · ${timeStr}`;
   } else {
     dailyPlayMetaEl.textContent = isJa
       ? `${entry.dateKey} · 正解率 ${ratePct}%`

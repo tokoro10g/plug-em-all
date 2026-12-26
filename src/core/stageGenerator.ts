@@ -806,13 +806,13 @@ function applyCosmeticUsbFinishes(seedKey: string, stage: StageDefinition): void
     if (dev.defaultMode !== 'usb-a' && dev.defaultMode !== 'usb-c') continue;
     const roll = finishRng();
     let nextCableColor: string | null = null;
-    if (roll < 0.22) {
-      dev.color = '#c81e2f';
-      dev.accentColor = '#f87171';
-      dev.cableColor = '#b91c2b';
+    if (roll < 0.1) {
+      dev.color = '#d95b1e';
+      dev.accentColor = '#fb923c';
+      dev.cableColor = '#c2410c';
       dev.cableStyle = 'smooth';
-      nextCableColor = '#b91c2b';
-    } else if (roll < 0.44) {
+      nextCableColor = '#c2410c';
+    } else if (roll < 0.34) {
       dev.color = '#7d8590';
       dev.accentColor = '#cbd5e1';
       dev.cableColor = '#949ca6';
