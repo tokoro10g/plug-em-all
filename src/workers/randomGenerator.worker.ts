@@ -1,4 +1,5 @@
 import { generateDailyStage, generateRandomStageFast } from '../core/stageGenerator';
+import { getStrings } from '../core/i18n';
 import type { DailyArchetype } from '../core/dailyClient';
 import {
   estimatedRateToStars,
@@ -40,14 +41,14 @@ self.onmessage = (event: MessageEvent<RandomWorkerRequest>) => {
     hasExactRate ? solutionRateToStars(rate) : estimatedRateToStars(rate)
   );
   const diffSuffix = hasExactRate ? ` (${(rate * 100).toFixed(1)}%)` : '';
-  const difficultyLabelJa = `難易度: ${stars}${diffSuffix}`;
-  const difficultyLabelEn = `Difficulty: ${stars}${diffSuffix}`;
+  const difficultyLabelJa = getStrings('ja').difficultyLabel(stars, diffSuffix);
+  const difficultyLabelEn = getStrings('en').difficultyLabel(stars, diffSuffix);
   const stage = {
     ...result.stage,
     id: version === 'v1' ? `random-${seed}` : `random-v2-${archetype}-${seed}`,
     number: 0,
-    title: `ランダム #${seed}`,
-    titleEn: `Random #${seed}`,
+    title: getStrings('ja').randomStageTitle(seed),
+    titleEn: getStrings('en').randomStageTitle(seed),
     introLineJa: `🎲 #${seed}\n${difficultyLabelJa}`,
     introLineEn: `🎲 #${seed}\n${difficultyLabelEn}`,
     difficultyLabelJa,

@@ -4,6 +4,7 @@ import {
   buildShareIntentUrl,
   buildShareMessage,
   loadLanguage,
+  localizeIssue,
   localizeWarningReason,
   saveLanguage,
 } from './i18n';
@@ -103,6 +104,27 @@ describe('JP/EN localization and SNS share intent builders', () => {
     expect(localizeWarningReason('机の天板に干渉しています', 'en')).toContain('desk surface');
     expect(localizeWarningReason('主電源スイッチに干渉しています', 'ja')).toBe(
       '主電源スイッチに干渉しています'
+    );
+  });
+
+  it('localizes only built-in switch IDs as power switches and preserves custom obstacle labels', () => {
+    expect(localizeIssue('obstacle_collision', 'power-switch', 'カスタム', 'ja')).toBe(
+      'スイッチに干渉しています'
+    );
+    expect(localizeIssue('obstacle_collision', 'center-switch', 'Custom', 'en')).toBe(
+      'Colliding with the power switch!'
+    );
+    expect(localizeIssue('obstacle_collision', 'cube-switch', 'Custom', 'en')).toBe(
+      'Colliding with the power switch!'
+    );
+    expect(localizeIssue('obstacle_collision', 'switch-window', '小窓', 'ja')).toBe(
+      '小窓に干渉しています'
+    );
+    expect(localizeIssue('obstacle_collision', 'custom-zone', '干渉ゾーン', 'ja')).toBe(
+      '干渉ゾーンに干渉しています'
+    );
+    expect(localizeIssue('obstacle_collision', 'switch-window', 'Switch Window', 'en')).toBe(
+      'Colliding with an obstacle!'
     );
   });
 });
