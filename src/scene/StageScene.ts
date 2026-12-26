@@ -349,9 +349,9 @@ export class StageScene {
     this.renderer.render(this.scene, this.camera);
     const dataUrl = this.renderer.domElement.toDataURL('image/png');
 
-    // Immediately restore live viewport rendering with zero flicker
-    this.renderer.setPixelRatio(prevPixelRatio);
+    // Immediately restore logical size before pixel ratio to avoid oversized temp buffer on HiDPI
     this.renderer.setSize(w, h, false);
+    this.renderer.setPixelRatio(prevPixelRatio);
     this.renderer.render(this.scene, this.camera);
     return dataUrl;
   }
