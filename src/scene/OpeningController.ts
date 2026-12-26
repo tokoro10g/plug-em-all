@@ -1,0 +1,558 @@
+import type { SoundEffects } from '../audio/sfx';
+import { getActiveVariant, getAdapterPortWorldNormal } from '../core/collision';
+import type { GameStateManager } from '../core/gameState';
+import type { Language } from '../core/i18n';
+import {
+  alignOrientationToNormal,
+  orientationFromYStep,
+  rotateOrientationAroundNormal,
+  type Orientation3D,
+} from '../core/orientation';
+import { analyzeStageSolutions, type StageSolution } from '../core/solver';
+import { generateRandomStageFast } from '../core/stageGenerator';
+import { STAGES } from '../core/stages';
+import type { StageDefinition } from '../core/types';
+import type { StageScene } from './StageScene';
+
+export interface OpeningStep {
+  kind: 'place' | 'rotate';
+  run: () => void;
+}
+
+export interface OpeningSetup {
+  stage: StageDefinition;
+  steps: OpeningStep[];
+}
+
+export interface OpeningControllerDeps {
+  getGame: () => GameStateManager;
+  getScene: () => StageScene;
+  getLang: () => Language;
+  getScreen: () => string;
+  setScreen: (next: 'opening_gate' | 'opening' | 'title') => void;
+  mountStage: (stage: StageDefinition) => void;
+  sfx: SoundEffects;
+  hudTopEl: HTMLElement;
+  zoomControlsEl: HTMLElement;
+  statusBannerEl: HTMLElement;
+  titleOverlayEl: HTMLElement;
+  appRootEl: HTMLElement | null;
+  renderTitleScreen: () => void;
+  showTitleScreen: () => void;
+  onEnterTitleReveal: () => void;
+}
+
+function orientationsEqual(a: Orientation3D, b: Orientation3D): boolean {
+  for (let i = 0; i < 9; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function countClockwiseRotations(
+  startOri: Orientation3D,
+  normal: { x: number; y: number; z: number },
+  targetOri: Orientation3D
+): number {
+  let cur = startOri;
+  for (let k = 0; k < 4; k++) {
+    if (orientationsEqual(cur, targetOri)) return k;
+    cur = rotateOrientationAroundNormal(cur, normal, -1);
+  }
+  return 0;
+}
+
+function shuffleInPlace<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function cloneStageWithoutInitialHosts(stage: StageDefinition): StageDefinition {
+  return {
+    ...stage,
+    id: `opening-${stage.id}`,
+    adapters: stage.adapters.map((ad) => ({
+      ...ad,
+      ports: ad.ports.map((p) => ({
+        ...p,
+        initialDeviceId: undefined,
+        initialAdapterId: undefined,
+      })),
+    })),
+  };
+}
+
+export class OpeningController {
+  private readonly deps: OpeningControllerDeps;
+  private readonly gateOverlayEl: HTMLButtonElement | null;
+  private readonly gateMetaEl: HTMLElement | null;
+  private readonly gateDifficultyEl: HTMLElement | null;
+  private readonly gateCtaEl: HTMLElement | null;
+  private readonly gateSoundEl: HTMLElement | null;
+
+  private timers: number[] = [];
+  private rafId = 0;
+  private startZoom = 0.24;
+  private startAzimuth = -0.68;
+  private startedAtMs = 0;
+  private preparedSetup: OpeningSetup | null = null;
+  private pendingLandingAction: (() => void) | null = null;
+
+  constructor(deps: OpeningControllerDeps) {
+    this.deps = deps;
+    this.gateOverlayEl = document.getElementById('opening-gate-overlay') as HTMLButtonElement | null;
+    this.gateMetaEl = document.getElementById('opening-gate-meta');
+    this.gateDifficultyEl = document.getElementById('opening-gate-difficulty');
+    this.gateCtaEl = document.getElementById('opening-gate-cta');
+    this.gateSoundEl = document.getElementById('opening-gate-sound');
+
+    this.gateOverlayEl?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.startFromGate();
+    });
+  }
+
+  public clear(): void {
+    for (const id of this.timers) window.clearTimeout(id);
+    this.timers = [];
+    if (this.rafId) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
+  public hideGate(): void {
+    this.gateOverlayEl?.classList.add('hidden');
+    this.pendingLandingAction = null;
+  }
+
+  public isOpeningGateActive(): boolean {
+    return this.deps.getScreen() === 'opening_gate';
+  }
+
+  public canSkipOnPointerDown(now = performance.now()): boolean {
+    return this.deps.getScreen() === 'opening' && now - this.startedAtMs > 180;
+  }
+
+  public syncViewportCamera(): void {
+    const screen = this.deps.getScreen();
+    const scene = this.deps.getScene();
+    if (!scene) return;
+    scene.resize();
+    if (screen === 'opening_gate' && !this.pendingLandingAction) {
+      scene.setOpeningZoom(this.startZoom, true, this.startAzimuth);
+    } else if (screen !== 'opening') {
+      scene.resetCamera();
+    }
+  }
+
+  public finishToTitle(keepPluggedScene = false): void {
+    this.clear();
+    const game = this.deps.getGame();
+    game?.setClearSuppressed(false);
+    if (keepPluggedScene) {
+      const scene = this.deps.getScene();
+      this.deps.setScreen('title');
+      scene.setInteractionLocked(true);
+      scene.setOpeningZoom(1.0);
+      scene.setTitleOrbit(true);
+      this.deps.renderTitleScreen();
+      if (this.deps.sfx.isRunning()) {
+        this.deps.sfx.playClear();
+      }
+      this.deps.titleOverlayEl.classList.add('opening-reveal');
+      this.deps.titleOverlayEl.classList.remove('hidden');
+      this.deps.onEnterTitleReveal();
+      return;
+    }
+    this.deps.showTitleScreen();
+  }
+
+  public startFromGate(): void {
+    if (this.deps.getScreen() !== 'opening_gate') return;
+    this.deps.sfx.tryResume();
+    if (this.pendingLandingAction) {
+      const action = this.pendingLandingAction;
+      this.pendingLandingAction = null;
+      this.gateOverlayEl?.classList.add('hidden');
+      this.deps.getScene().setTitleOrbit(false);
+      action();
+      return;
+    }
+    this.playOpeningAnimation(this.preparedSetup ?? undefined);
+  }
+
+  public showOpeningGate(): void {
+    this.clear();
+    this.deps.setScreen('opening_gate');
+    this.deps.hudTopEl.classList.add('hidden');
+    this.deps.zoomControlsEl.classList.add('hidden');
+    this.deps.statusBannerEl.classList.add('hidden');
+    this.deps.titleOverlayEl.classList.add('hidden');
+
+    this.preparedSetup = this.generateOpeningSetup();
+    this.pendingLandingAction = null;
+    this.deps.mountStage(this.preparedSetup.stage);
+    this.deps.getGame().restartFresh();
+    const scene = this.deps.getScene();
+    scene.setInteractionLocked(true);
+    scene.setTitleOrbit(false);
+    scene.resetCamera();
+    this.startZoom = 0.22 + Math.random() * 0.05;
+    this.startAzimuth = (Math.random() < 0.5 ? -1 : 1) * (0.58 + Math.random() * 0.22);
+    scene.setOpeningZoom(this.startZoom, true, this.startAzimuth);
+
+    this.gateMetaEl?.classList.add('hidden');
+    this.gateDifficultyEl?.classList.add('hidden');
+    const lang = this.deps.getLang();
+    if (this.gateCtaEl) {
+      this.gateCtaEl.textContent = lang === 'ja' ? 'タップしてスタート' : 'Tap to Start';
+    }
+    if (this.gateSoundEl) {
+      this.gateSoundEl.textContent = lang === 'ja' ? '🔊 音が鳴ります' : '🔊 Sound On';
+    }
+    this.gateOverlayEl?.classList.remove('hidden');
+  }
+
+  public showStageLandingGate(
+    stage: StageDefinition,
+    metaLabel: string,
+    onStart: () => void
+  ): void {
+    this.clear();
+    this.deps.setScreen('opening_gate');
+    this.deps.hudTopEl.classList.add('hidden');
+    this.deps.zoomControlsEl.classList.add('hidden');
+    this.deps.statusBannerEl.classList.add('hidden');
+    this.deps.titleOverlayEl.classList.add('hidden');
+
+    this.preparedSetup = null;
+    this.pendingLandingAction = onStart;
+    this.deps.mountStage(stage);
+    this.deps.getGame().restartFresh();
+    const scene = this.deps.getScene();
+    scene.setInteractionLocked(true);
+    scene.setTitleOrbit(true);
+    scene.setOpeningZoom(1.0, true, 0);
+
+    if (this.gateMetaEl) {
+      this.gateMetaEl.textContent = metaLabel;
+      this.gateMetaEl.classList.remove('hidden');
+    }
+    const lang = this.deps.getLang();
+    const diffLabel = lang === 'ja' ? stage.difficultyLabelJa : stage.difficultyLabelEn;
+    if (this.gateDifficultyEl) {
+      if (diffLabel) {
+        this.gateDifficultyEl.textContent = diffLabel;
+        this.gateDifficultyEl.classList.remove('hidden');
+      } else {
+        this.gateDifficultyEl.classList.add('hidden');
+      }
+    }
+    if (this.gateCtaEl) {
+      this.gateCtaEl.textContent = lang === 'ja' ? 'タップしてスタート' : 'Tap to Start';
+    }
+    if (this.gateSoundEl) {
+      this.gateSoundEl.textContent = lang === 'ja' ? '🔊 音が鳴ります' : '🔊 Sound On';
+    }
+    this.gateOverlayEl?.classList.remove('hidden');
+    this.deps.appRootEl?.classList.add('ready');
+  }
+
+  public playOpeningAnimation(precomputed?: OpeningSetup): void {
+    this.clear();
+    this.gateOverlayEl?.classList.add('hidden');
+    this.deps.setScreen('opening');
+    this.deps.hudTopEl.classList.add('hidden');
+    this.deps.zoomControlsEl.classList.add('hidden');
+    this.deps.statusBannerEl.classList.add('hidden');
+    this.deps.titleOverlayEl.classList.add('hidden');
+
+    const chosen = precomputed ?? this.generateOpeningSetup();
+    this.preparedSetup = null;
+    if (!precomputed) {
+      this.deps.mountStage(chosen.stage);
+      this.deps.getGame().restartFresh();
+      const scene = this.deps.getScene();
+      scene.setInteractionLocked(true);
+      scene.setTitleOrbit(false);
+      scene.resetCamera();
+      this.startZoom = 0.22 + Math.random() * 0.05;
+      this.startAzimuth = (Math.random() < 0.5 ? -1 : 1) * (0.58 + Math.random() * 0.22);
+      scene.setOpeningZoom(this.startZoom, true, this.startAzimuth);
+    }
+
+    const initialPauseMs = 180;
+    const stepIntervalMs = 55;
+    const holdMs = 320;
+    // Unlock/resume AudioContext synchronously from the start gesture so SFX always play on time.
+    this.deps.sfx.tryResume();
+    // Suppress auto-clear during demo replay so all planned rotation steps execute
+    this.deps.getGame().setClearSuppressed(true);
+    const totalSteps = chosen.steps.length;
+    const startTime = performance.now();
+    this.startedAtMs = startTime;
+    let nextStepIdx = 0;
+    let holdStartTime: number | null = totalSteps === 0 ? startTime + initialPauseMs : null;
+
+    // Frame-locked rAF loop so each bubble-pop sound triggers on the exact same frame as the 3D snap
+    // and every step finishes before transitioning to the title screen (even on low-FPS devices or tab resume).
+    const tickOpening = (now: number): void => {
+      if (this.deps.getScreen() !== 'opening') return;
+      const elapsed = now - startTime;
+      const scene = this.deps.getScene();
+
+      if (elapsed >= initialPauseMs && nextStepIdx < totalSteps) {
+        const targetIdx = Math.min(
+          totalSteps - 1,
+          Math.floor((elapsed - initialPauseMs) / stepIntervalMs)
+        );
+        if (targetIdx >= nextStepIdx) {
+          const step = chosen.steps[nextStepIdx];
+          step.run();
+          if (this.deps.sfx.isRunning()) {
+            if (step.kind === 'place') {
+              this.deps.sfx.playOpeningPop(nextStepIdx);
+            } else {
+              this.deps.sfx.playUiClick();
+            }
+          }
+          nextStepIdx += 1;
+          if (nextStepIdx >= totalSteps) {
+            holdStartTime = now;
+          }
+        }
+        const p = Math.min(1, nextStepIdx / Math.max(1, totalSteps));
+        const eased = 1 - Math.pow(1 - p, 2);
+        scene.setOpeningZoom(
+          this.startZoom + (1.0 - this.startZoom) * eased,
+          false,
+          this.startAzimuth * (1 - eased)
+        );
+      } else if (nextStepIdx >= totalSteps) {
+        scene.setOpeningZoom(1.0, false, 0);
+      }
+
+      if (holdStartTime !== null && now - holdStartTime >= holdMs) {
+        this.finishToTitle(true);
+        return;
+      }
+      this.rafId = window.requestAnimationFrame(tickOpening);
+    };
+    this.rafId = window.requestAnimationFrame(tickOpening);
+  }
+
+  private buildOpeningStepsFromSolution(
+    stage: StageDefinition,
+    solution: StageSolution
+  ): OpeningStep[] {
+    const getGame = this.deps.getGame;
+    const socketById = new Map(stage.strip.sockets.map((s) => [s.id, s]));
+    const adapterById = new Map(stage.adapters.map((a) => [a.id, a]));
+    const deviceById = new Map(stage.devices.map((d) => [d.id, d]));
+
+    const adOrientations = new Map<string, Orientation3D>();
+    for (const ad of stage.adapters) {
+      adOrientations.set(ad.id, orientationFromYStep(ad.initialRotation ?? 0));
+    }
+
+    type AdapterPlan = {
+      depth: number;
+      adapterId: string;
+      socketId: string;
+      parentAdapterId: string | null;
+      parentPortId: string | null;
+      targetOrientation: Orientation3D;
+    };
+    const adapterPlans = new Map<string, AdapterPlan>();
+
+    for (const entry of solution.entries) {
+      if (entry.adapterChain && entry.adapterChain.length > 0) {
+        entry.adapterChain.forEach((link, idx) => {
+          if (adapterPlans.has(link.adapterId)) return;
+          const prev = idx > 0 ? entry.adapterChain![idx - 1] : null;
+          adapterPlans.set(link.adapterId, {
+            depth: idx,
+            adapterId: link.adapterId,
+            socketId: entry.socketId,
+            parentAdapterId: prev ? prev.adapterId : null,
+            parentPortId: prev ? prev.portId : null,
+            targetOrientation: link.orientation,
+          });
+        });
+      } else if (entry.adapterId && entry.adapterOrientation) {
+        if (!adapterPlans.has(entry.adapterId)) {
+          adapterPlans.set(entry.adapterId, {
+            depth: 0,
+            adapterId: entry.adapterId,
+            socketId: entry.socketId,
+            parentAdapterId: null,
+            parentPortId: null,
+            targetOrientation: entry.adapterOrientation,
+          });
+        }
+      }
+    }
+
+    const steps: OpeningStep[] = [];
+    const plansByDepth = new Map<number, AdapterPlan[]>();
+    for (const plan of adapterPlans.values()) {
+      const list = plansByDepth.get(plan.depth) ?? [];
+      list.push(plan);
+      plansByDepth.set(plan.depth, list);
+    }
+    const depths = [...plansByDepth.keys()].sort((a, b) => a - b);
+
+    for (const depth of depths) {
+      const levelPlans = shuffleInPlace(plansByDepth.get(depth)!);
+      for (const plan of levelPlans) {
+        const adId = plan.adapterId;
+        let normal = { x: 0, y: 1, z: 0 };
+
+        if (plan.parentAdapterId && plan.parentPortId) {
+          const parentId = plan.parentAdapterId;
+          const parentPortId = plan.parentPortId;
+          const parentDef = adapterById.get(parentId);
+          const parentPort = parentDef?.ports.find((p) => p.id === parentPortId);
+          const parentOri = adOrientations.get(parentId);
+          if (parentPort && parentOri) {
+            normal = getAdapterPortWorldNormal(parentPort, parentOri);
+          }
+          steps.push({
+            kind: 'place',
+            run: () => getGame().placeAdapterOnAdapter(adId, parentId, parentPortId, false),
+          });
+        } else {
+          const sock = socketById.get(plan.socketId);
+          if (sock?.normal) normal = sock.normal;
+          const socketId = plan.socketId;
+          steps.push({
+            kind: 'place',
+            run: () => getGame().placeAdapter(adId, socketId, false),
+          });
+        }
+
+        const startOri = alignOrientationToNormal(
+          adOrientations.get(adId) ?? orientationFromYStep(0),
+          normal
+        );
+        const rotCount = countClockwiseRotations(startOri, normal, plan.targetOrientation);
+        for (let r = 0; r < rotCount; r++) {
+          steps.push({
+            kind: 'rotate',
+            run: () => getGame().rotateAdapter(adId, false),
+          });
+        }
+        adOrientations.set(adId, plan.targetOrientation);
+      }
+    }
+
+    const shuffledEntries = shuffleInPlace([...solution.entries]);
+    for (const entry of shuffledEntries) {
+      const dev = deviceById.get(entry.deviceId);
+      const variant = dev ? getActiveVariant(dev, dev.defaultMode) : null;
+      const initialDevOri = orientationFromYStep(
+        variant?.initialRotation ?? variant?.allowedRotations[0] ?? 0
+      );
+      let normal = { x: 0, y: 1, z: 0 };
+
+      if (entry.adapterChain && entry.adapterChain.length > 0) {
+        const leaf = entry.adapterChain[entry.adapterChain.length - 1];
+        const hostDef = adapterById.get(leaf.adapterId);
+        const hostPort = hostDef?.ports.find((p) => p.id === leaf.portId);
+        const hostOri = adOrientations.get(leaf.adapterId);
+        if (hostPort && hostOri) {
+          normal = getAdapterPortWorldNormal(hostPort, hostOri);
+        }
+        steps.push({
+          kind: 'place',
+          run: () =>
+            getGame().placeDeviceOnAdapter(entry.deviceId, leaf.adapterId, leaf.portId, false),
+        });
+      } else if (entry.adapterId && entry.portId) {
+        const hostDef = adapterById.get(entry.adapterId);
+        const hostPort = hostDef?.ports.find((p) => p.id === entry.portId);
+        const hostOri = adOrientations.get(entry.adapterId);
+        if (hostPort && hostOri) {
+          normal = getAdapterPortWorldNormal(hostPort, hostOri);
+        }
+        steps.push({
+          kind: 'place',
+          run: () =>
+            getGame().placeDeviceOnAdapter(entry.deviceId, entry.adapterId!, entry.portId!, false),
+        });
+      } else {
+        const sock = socketById.get(entry.socketId);
+        if (sock?.normal) normal = sock.normal;
+        steps.push({
+          kind: 'place',
+          run: () => getGame().placeDevice(entry.deviceId, entry.socketId, false),
+        });
+      }
+
+      const startOri = alignOrientationToNormal(initialDevOri, normal);
+      const rotCount = countClockwiseRotations(startOri, normal, entry.orientation);
+      for (let r = 0; r < rotCount; r++) {
+        steps.push({
+          kind: 'rotate',
+          run: () => getGame().rotateDevice(entry.deviceId, false),
+        });
+      }
+    }
+
+    return steps;
+  }
+
+  private buildFallbackOpeningPreset(): OpeningSetup {
+    const candidates = [STAGES[0], STAGES[1], STAGES[3]].filter((s): s is StageDefinition =>
+      Boolean(s)
+    );
+    const rawStage = candidates[Math.floor(Math.random() * candidates.length)] ?? STAGES[0];
+    const stage = cloneStageWithoutInitialHosts(rawStage);
+    try {
+      const analysis = analyzeStageSolutions(stage, {
+        sampleCount: 1,
+        maxSolutionsToStore: 1,
+        collectUniqueSets: false,
+        stopAfterSolutions: 1,
+      });
+      const sol = analysis.solutions[0] ?? analysis.sampleUniqueSolutions[0];
+      if (sol) {
+        const steps = this.buildOpeningStepsFromSolution(stage, sol);
+        if (steps.length > 0) {
+          return { stage, steps };
+        }
+      }
+    } catch (err) {
+      console.warn('Fallback opening solver failed:', err);
+    }
+    return { stage, steps: [] };
+  }
+
+  private generateOpeningSetup(): OpeningSetup {
+    try {
+      const seed = `opening-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+      const generated = generateRandomStageFast(seed);
+      const stage = cloneStageWithoutInitialHosts(generated.stage);
+      const analysis = analyzeStageSolutions(stage, {
+        sampleCount: 1,
+        maxSolutionsToStore: 1,
+        collectUniqueSets: false,
+        stopAfterSolutions: 1,
+      });
+      const sol = analysis.solutions[0] ?? analysis.sampleUniqueSolutions[0];
+      if (sol) {
+        const steps = this.buildOpeningStepsFromSolution(stage, sol);
+        if (steps.length > 0) {
+          return { stage, steps };
+        }
+      }
+    } catch (err) {
+      console.warn('Opening random stage generation failed, falling back to preset:', err);
+    }
+    return this.buildFallbackOpeningPreset();
+  }
+}
