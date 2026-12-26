@@ -558,17 +558,18 @@ function buildAdapterPortVisual(
     if (slotRimMat) {
       for (const xPos of [-0.145, 0.145]) {
         const slotRim = new THREE.Mesh(
-          new THREE.BoxGeometry(0.084, 0.028, hasGround ? 0.26 : 0.24),
+          new THREE.BoxGeometry(0.084, 0.028, 0.244),
           slotRimMat
         );
-        slotRim.position.set(xPos, 0.008, slotZ);
+        // Sit just below the hole so only the border shows
+        slotRim.position.set(xPos, 0.005, slotZ);
         slotRim.userData = ownerData;
         portGroup.add(slotRim);
       }
     }
     for (const xPos of [-0.145, 0.145]) {
       const slot = new THREE.Mesh(bladeSlotGeo.clone(), slotDarkMat);
-      slot.position.set(xPos, 0.011, slotZ);
+      slot.position.set(xPos, 0.008, slotZ);
       slot.userData = ownerData;
       portGroup.add(slot);
     }
@@ -576,12 +577,12 @@ function buildAdapterPortVisual(
     if (hasGround) {
       if (slotRimMat) {
         const groundRim = new THREE.Mesh(createDShapeGroundHoleGeometry(0.076, 0.028), slotRimMat);
-        groundRim.position.set(0, 0.008, 0.21);
+        groundRim.position.set(0, 0.005, 0.21);
         groundRim.userData = ownerData;
         portGroup.add(groundRim);
       }
       const groundHole = new THREE.Mesh(createDShapeGroundHoleGeometry(0.068, 0.028), slotDarkMat);
-      groundHole.position.set(0, 0.011, 0.21);
+      groundHole.position.set(0, 0.008, 0.21);
       groundHole.userData = ownerData;
       portGroup.add(groundHole);
     }
