@@ -204,8 +204,13 @@ const isInspectingBoard = (): boolean =>
 
 // Browser Back (Android button / iOS edge swipe) must not leave the page mid-stage
 const backGuard = createBackGuard({
-  isGuardedScreen: () => screen === 'countdown' || screen === 'playing' || isInspectingBoard(),
-  onBackBlocked: () => (isInspectingBoard() ? btnReturnResult.click() : btnHome.click()),
+  isGuardedScreen: () =>
+    screen === 'countdown' || screen === 'playing' || isInspectingBoard() || titlePeek.isActive(),
+  onBackBlocked: () => {
+    if (isInspectingBoard()) btnReturnResult.click();
+    else if (titlePeek.isActive()) setTitlePeek(false);
+    else btnHome.click();
+  },
 });
 window.addEventListener('popstate', () => {
   backGuard.handlePopState();
@@ -230,6 +235,7 @@ const titlePeek = new TitlePeekController({
   getScene: () => stageScene,
   reapplyTitleFraming: () => opening.reapplyTitleFraming(),
   onPlayUiClick: () => sfx.playUiClick(),
+  onPeekEnter: () => backGuard.arm(),
   onReroll: () => {
     sfx.tryResume();
     if (forceMegaMode) {
