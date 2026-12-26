@@ -691,8 +691,8 @@ export function generateRandomStageFast(
     }
   }
 
-  // Fallback to guaranteed-solvable path
-  const fallback = generateDailyStage(seedKey, forcedArch);
+  // Fallback to guaranteed-solvable path using the same profile RNG prefix
+  const fallback = generateDailyStage(seedKey, forcedArch, rngPrefix);
   dailyCache.set(cacheKey, fallback);
   return fallback;
 }
