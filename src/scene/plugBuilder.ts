@@ -528,7 +528,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     });
     bodyMaterials.push(cordMat);
 
-    const addCordTube = (points: THREE.Vector3[], radius: number): void => {
+    const addCordTube = (points: THREE.Vector3[], radius: number): THREE.CatmullRomCurve3 => {
       const curve = new THREE.CatmullRomCurve3(points);
       const tubeGeo = new THREE.TubeGeometry(curve, 20, radius, 10, false);
       const tube = new THREE.Mesh(tubeGeo, cordMat);
@@ -542,26 +542,32 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       outTube.userData = { isOutline: true };
       outlineGroup.add(outTube);
       outlineEntries.push({ mesh: outTube });
+      return curve;
     };
 
-    const addRibs = (pos: THREE.Vector3, axis: 'y' | 'z', count: number): void => {
-      const ribMat = new THREE.MeshStandardMaterial({
-        color: light ? 0xdbe2ea : 0x18181b,
-        roughness: 0.65,
-      });
+    const ribUp = new THREE.Vector3(0, 1, 0);
+    const ribMat = new THREE.MeshStandardMaterial({
+      color: light ? 0xdbe2ea : 0x18181b,
+      roughness: 0.65,
+    });
+    const addRibsOnCurve = (
+      curve: THREE.CatmullRomCurve3,
+      startDist: number,
+      count: number,
+      fromEnd: boolean
+    ): void => {
+      const len = curve.getLength();
+      if (len < 0.05) return;
+      const spacing = 0.058;
       for (let i = 0; i < count; i++) {
-        const offset = i * 0.065;
-        const geo =
-          axis === 'y'
-            ? new THREE.CylinderGeometry(0.095 - i * 0.006, 0.1 - i * 0.006, 0.036, 10)
-            : new THREE.CylinderGeometry(0.095 - i * 0.006, 0.1 - i * 0.006, 0.036, 10);
-        if (axis === 'z') geo.rotateX(Math.PI / 2);
+        const d = startDist + i * spacing;
+        const u = THREE.MathUtils.clamp((fromEnd ? len - d : d) / len, 0.02, 0.98);
+        const pos = curve.getPointAt(u);
+        const tan = curve.getTangentAt(u).normalize();
+        const geo = new THREE.CylinderGeometry(0.095 - i * 0.006, 0.1 - i * 0.006, 0.036, 12);
         const rib = new THREE.Mesh(geo, ribMat);
-        rib.position.set(
-          pos.x,
-          pos.y + (axis === 'y' ? offset : 0),
-          pos.z + (axis === 'z' ? -offset : 0)
-        );
+        rib.position.copy(pos);
+        rib.quaternion.setFromUnitVectors(ribUp, tan);
         rib.userData = ownerData;
         root.add(rib);
       }
@@ -570,7 +576,6 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
     const plugBox = adapter.boxes.find((b) => b.part === 'body' && Math.abs(b.cx) < 0.05 && Math.abs(b.cz) < 0.05);
     const plugTopY = plugBox ? plugBox.cy + plugBox.h / 2 : 0.6;
     const plugTop = new THREE.Vector3(0, plugTopY - 0.02, 0);
-    addRibs(new THREE.Vector3(0, plugTopY + 0.02, 0), 'y', 3);
 
     if (adapter.ports.length === 1) {
       const p = adapter.ports[0].localOffset;
@@ -583,8 +588,9 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
         new THREE.Vector3(0, p.y, Math.max(0.22, headBackZ * 0.45)),
         new THREE.Vector3(p.x, p.y, headBackZ + 0.04),
       ];
-      addCordTube(pts, 0.068);
-      addRibs(new THREE.Vector3(p.x, p.y, headBackZ + 0.02), 'z', 3);
+      const cordCurve = addCordTube(pts, 0.068);
+      addRibsOnCurve(cordCurve, 0.05, 3, false);
+      addRibsOnCurve(cordCurve, 0.07, 3, true);
     } else {
       // Y-splitter: stem from male plug to hub, then two curved arms to each female head
       const hubBox = adapter.boxes.find((b) => b.part === 'body' && b.cz > 0.1 && Math.abs(b.cx) < 0.05);
@@ -594,7 +600,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
       const hubBackZ = hubBox ? hub.z - hubBox.d / 2 : hub.z - 0.2;
       const hubFrontZ = hubBox ? hub.z + hubBox.d / 2 : hub.z + 0.2;
 
-      addCordTube(
+      const stemCurve = addCordTube(
         [
           plugTop,
           new THREE.Vector3(0, Math.max(plugTopY + 0.08, hub.y * 0.85), hubBackZ * 0.35),
@@ -602,6 +608,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
         ],
         0.068
       );
+      addRibsOnCurve(stemCurve, 0.05, 3, false);
 
       for (const port of adapter.ports) {
         const p = port.localOffset;
@@ -611,7 +618,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
         const headDepth = headBox ? headBox.d : 0.6;
         const headBackZ = p.z - headDepth;
         const sx = Math.sign(p.x) || 1;
-        addCordTube(
+        const armCurve = addCordTube(
           [
             new THREE.Vector3(sx * 0.09, hub.y, hubFrontZ - 0.02),
             new THREE.Vector3(p.x * 0.55, p.y, (hubFrontZ + headBackZ) * 0.5),
@@ -619,7 +626,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
           ],
           0.062
         );
-        addRibs(new THREE.Vector3(p.x, p.y, headBackZ + 0.02), 'z', 3);
+        addRibsOnCurve(armCurve, 0.07, 3, true);
       }
     }
   }
