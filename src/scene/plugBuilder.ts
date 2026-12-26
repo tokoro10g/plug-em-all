@@ -255,13 +255,21 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
       mode === 'ac' ? 0.044 : 0.032
     );
     const tubeGeo = new THREE.TubeGeometry(curve, 24, visRadius, 12, false);
+    // Align TubeGeometry UVs with CylinderGeometry: u = circumference (same winding & 0.25 phase),
+    // v = longitudinal (0 at plug cap → 1 at exit seam) so braided weave continues without inversion or jump.
+    const tubeUv = tubeGeo.attributes.uv;
+    for (let i = 0; i < tubeUv.count; i++) {
+      const oldU = tubeUv.getX(i);
+      const oldV = tubeUv.getY(i);
+      tubeUv.setXY(i, 1.25 - oldV, oldU);
+    }
+    tubeUv.needsUpdate = true;
 
     const neckBraidMap = isBraided ? getBraidedCableTexture().clone() : undefined;
     if (neckBraidMap) {
-      // TubeGeometry maps U along curve length and V around the circumference
       const neckRepeats = curve.getLength() * BRAID_REPEATS_PER_UNIT;
       neckBraidEndOffset = neckRepeats;
-      neckBraidMap.repeat.set(neckRepeats, 1);
+      neckBraidMap.repeat.set(1, neckRepeats);
       neckBraidMap.updateMatrix();
       neckBraidMap.needsUpdate = true;
     }
