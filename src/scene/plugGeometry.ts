@@ -252,6 +252,45 @@ export function createGroundPinRidgeGeometry(ridgeRadius: number, ridgeLength: n
   return geo;
 }
 
+let cachedBraidedCableTex: THREE.CanvasTexture | null = null;
+
+/** Shared seamless 64x64 diagonal braided-nylon texture for braided USB cables. */
+function getBraidedCableTexture(): THREE.CanvasTexture {
+  if (cachedBraidedCableTex) return cachedBraidedCableTex;
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#8b929c';
+  ctx.fillRect(0, 0, size, size);
+
+  const step = 8;
+  for (let i = -size; i < size * 2; i += step) {
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.42)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + size, size);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.34)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(i + step / 2, 0);
+    ctx.lineTo(i + step / 2 - size, size);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 18);
+  cachedBraidedCableTex = tex;
+  return tex;
+}
+
 export function buildStraightFadingCable(
   device: DeviceDefinition,
   mode: PortType,
@@ -270,7 +309,13 @@ export function buildStraightFadingCable(
   group.userData = ownerData;
 
   const light = isLightColor(device.color);
-  const cordColor = light ? 0xe5e7eb : 0x1c1f24;
+  const isBraided = device.cableStyle === 'braided';
+  const cordColor = device.cableColor
+    ? new THREE.Color(device.cableColor)
+    : light
+      ? 0xe5e7eb
+      : 0x1c1f24;
+  const braidMap = isBraided ? getBraidedCableTexture() : undefined;
 
   // 1. Solid opaque collidable cable segment (exact 1:1 visual match for collision zone!)
   if (solidLength > 0.01) {
@@ -279,9 +324,10 @@ export function buildStraightFadingCable(
     solidGeo.translate(0, solidLength / 2, 0);
 
     const solidMat = new THREE.MeshStandardMaterial({
-      color: cordColor,
-      roughness: 0.72,
-      metalness: 0.03,
+      color: isBraided ? 0xffffff : cordColor,
+      map: braidMap,
+      roughness: isBraided ? 0.84 : 0.72,
+      metalness: isBraided ? 0.22 : 0.03,
     });
     bodyMaterials.push(solidMat);
 
@@ -299,8 +345,10 @@ export function buildStraightFadingCable(
     fadeGeo.translate(0, solidLength + fadeLength / 2, 0);
 
     const fadeMat = new THREE.MeshStandardMaterial({
-      color: cordColor,
-      roughness: 0.72,
+      color: isBraided ? 0xffffff : cordColor,
+      map: braidMap,
+      roughness: isBraided ? 0.84 : 0.72,
+      metalness: isBraided ? 0.22 : 0.03,
       transparent: true,
       alphaMap: getCableFadeAlphaMap(),
       depthWrite: false,

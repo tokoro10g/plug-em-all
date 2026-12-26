@@ -274,7 +274,7 @@ function buildCandidate(
           name: 'USB-A(2)',
           shortName: 'USB2',
           homePosition: { x: ucX, y: stripDeskY, z: devicesZ },
-          variant: pick(rng, ['white', 'black']),
+          variant: pick(rng, ['white', 'black', 'red', 'silver-braid']),
           initialRotation: pick(rng, [0, 2]),
         })
       : createUsbCCable({
@@ -282,14 +282,14 @@ function buildCandidate(
           name: 'USB-C',
           shortName: 'USB-C',
           homePosition: { x: ucX, y: stripDeskY, z: devicesZ },
-          variant: pick(rng, ['teal', 'silver', 'dark']),
+          variant: pick(rng, ['teal', 'silver', 'dark', 'red', 'silver-braid']),
         }),
     createUsbACable({
       id: 'ua-1',
       name: 'USB-A',
       shortName: 'USB-A',
       homePosition: { x: uaX, y: stripDeskY, z: devicesZ },
-      variant: pick(rng, ['white', 'black']),
+      variant: pick(rng, ['white', 'black', 'red', 'silver-braid']),
       initialRotation: pick(rng, [0, 2]),
     }),
   ];
@@ -592,7 +592,7 @@ function buildCandidate(
           name: 'USB-C(2)',
           shortName: 'C2',
           homePosition: devices[pIdx].homePosition,
-          variant: pick(rng, ['teal', 'silver', 'dark']),
+          variant: pick(rng, ['teal', 'silver', 'dark', 'red', 'silver-braid']),
         });
       }
     }

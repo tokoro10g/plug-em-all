@@ -74,6 +74,10 @@ export interface DeviceDefinition {
   icon: string;
   color: string;
   accentColor: string;
+  /** Optional explicit jacket color for the cable (defaults to light/dark derived from body color). */
+  cableColor?: string;
+  /** Optional surface finish for the cable jacket. */
+  cableStyle?: 'smooth' | 'braided';
   defaultMode: PortType;
   /** Fixed staging home position on the desk surface when unplugged. */
   homePosition: Vec3;
