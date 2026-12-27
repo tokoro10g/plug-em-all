@@ -5,6 +5,7 @@ import type { StageSolution } from './solver';
 export const ACHIEVEMENT_MONOCHROME_FACES = 'monochrome-faces';
 const ACHIEVEMENT_FULL_SOCKETS = 'full-sockets';
 const ACHIEVEMENT_NO_MISTAKE = 'no-mistake';
+const ACHIEVEMENT_NO_HINT = 'no-hint';
 
 export interface AchievementDefinition {
   id: string;
@@ -226,6 +227,15 @@ export const SPECIAL_ACHIEVEMENTS: AchievementDefinition[] = [
     shortLabel: 'NoErr',
     skillBased: true,
     checkSnapshot: (snap) => snap.interferenceEvents === 0,
+    checkSolution: () => true,
+  },
+  {
+    id: ACHIEVEMENT_NO_HINT,
+    labelJa: '💡 ヒントなし！',
+    labelEn: '💡 No Hints!',
+    shortLabel: 'NoHint',
+    skillBased: true,
+    checkSnapshot: (snap) => snap.hintsUsed === 0,
     checkSolution: () => true,
   },
 ];

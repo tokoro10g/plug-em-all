@@ -383,6 +383,44 @@ textarea {
   transform: scale(0.92);
 }
 
+.hint-pins-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hint-pin {
+  position: absolute;
+  transform: translate(-50%, -120%);
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #166534;
+  color: #fff;
+  padding: 3px 8px;
+  font-size: 19px;
+  box-shadow: 0 2px 10px #0f172a88;
+}
+
+.hint-message {
+  position: absolute;
+  z-index: 14;
+  top: max(58px, calc(env(safe-area-inset-top) + 52px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(90%, 430px);
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: #166534;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+
 /* Per-object floating conflict/orientation warning pins */
 .issue-pins-layer {
   position: absolute;

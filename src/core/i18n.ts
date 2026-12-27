@@ -84,6 +84,14 @@ export interface UIStrings {
   cameraTooltip: string;
   muteTooltip: string;
   homeTooltip: string;
+  hintTooltip: string;
+  hintSearching: string;
+  hintPlace: string;
+  hintMove: string;
+  hintUnavailable: string;
+  hintTimeout: string;
+  hintError: string;
+  hintOffscreen: string;
   returnResult: string;
   resultKicker: string;
   stageClearHeading: (num: number) => string;
@@ -171,6 +179,7 @@ export interface UIStrings {
   statsTotalCollisions: string;
   statsTotalUsbWrongWay: string;
   statsTotalResets: string;
+  statsTotalHints: string;
   statsMaxCombo: string;
   statsCountSuffix: string;
   // Result card renderer
@@ -244,6 +253,14 @@ const STRINGS: Record<Language, UIStrings> = {
     hudMoves: (m) => `${m}手`,
     hudMovesTooltip: '手数（ドラッグ＋タップ回数）',
     resetTooltip: 'リスタート (Esc)',
+    hintTooltip: 'ヒント',
+    hintSearching: 'ヒントを探しています…（もう一度押すと中止）',
+    hintPlace: '💡 のパーツを ▼ へ。緑のシルエットに向きを合わせてください。',
+    hintMove: '💡 のパーツを抜くか、回転してください。',
+    hintUnavailable: '1つ動かすだけでは解けません。配置を見直してください。',
+    hintTimeout: 'ヒントの検索に時間がかかりすぎました。',
+    hintError: 'ヒントを取得できませんでした。',
+    hintOffscreen: 'ズームアウトするか視点を動かしてください。',
     cameraTooltip: '視点を戻す',
     muteTooltip: '音声オン/オフ',
     homeTooltip: 'タイトル画面へ',
@@ -326,6 +343,7 @@ const STRINGS: Record<Language, UIStrings> = {
     statsTotalCollisions: '干渉回数',
     statsTotalUsbWrongWay: 'USB裏表ミス',
     statsTotalResets: 'リセット回数',
+    statsTotalHints: 'ヒント使用回数',
     statsMaxCombo: '最大コンボ',
     statsCountSuffix: '回',
     resultCardBrand: "PLUG 'EM ALL! — 全部挿したい！",
@@ -394,6 +412,14 @@ const STRINGS: Record<Language, UIStrings> = {
     hudMoves: (m) => `${m} ${m === 1 ? 'move' : 'moves'}`,
     hudMovesTooltip: 'Moves (drags + taps)',
     resetTooltip: 'Restart (Esc)',
+    hintTooltip: 'Hint',
+    hintSearching: 'Finding a hint… (tap again to cancel)',
+    hintPlace: 'Move 💡 to ▼ and match the green ghost.',
+    hintMove: 'Unplug or rotate the 💡 piece.',
+    hintUnavailable: 'Moving one piece is not enough. Rearrange the board.',
+    hintTimeout: 'The hint search took too long.',
+    hintError: 'Could not find a hint.',
+    hintOffscreen: 'Zoom out or move the camera to see the markers.',
     cameraTooltip: 'Reset Camera',
     muteTooltip: 'Toggle Sound',
     homeTooltip: 'Title Screen',
@@ -476,6 +502,7 @@ const STRINGS: Record<Language, UIStrings> = {
     statsTotalCollisions: 'Collisions',
     statsTotalUsbWrongWay: 'USB Flip Fails',
     statsTotalResets: 'Resets',
+    statsTotalHints: 'Hints Used',
     statsMaxCombo: 'Max Combo',
     statsCountSuffix: '×',
     resultCardBrand: "PLUG 'EM ALL!",

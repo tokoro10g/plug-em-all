@@ -21,6 +21,7 @@ export interface PlayerStats {
   totalCollisions: number;
   totalUsbWrongWay: number;
   totalResets: number;
+  totalHints: number;
   maxCombo: number;
   achievementCounts: Record<string, number>;
 }
@@ -65,6 +66,7 @@ function createEmptyStats(): PlayerStats {
     totalCollisions: 0,
     totalUsbWrongWay: 0,
     totalResets: 0,
+    totalHints: 0,
     maxCombo: 0,
     achievementCounts: {},
   };
@@ -104,6 +106,7 @@ export function loadProgress(storage: StorageLike | null = getDefaultStorage()):
           totalCollisions: typeof s?.totalCollisions === 'number' ? s.totalCollisions : 0,
           totalUsbWrongWay: typeof s?.totalUsbWrongWay === 'number' ? s.totalUsbWrongWay : 0,
           totalResets: typeof s?.totalResets === 'number' ? s.totalResets : 0,
+          totalHints: typeof s?.totalHints === 'number' ? s.totalHints : 0,
           maxCombo: typeof s?.maxCombo === 'number' ? s.maxCombo : 0,
           achievementCounts:
             s?.achievementCounts && typeof s.achievementCounts === 'object'
@@ -188,6 +191,7 @@ export function incrementStats(
     totalCollisions: curr.totalCollisions + (delta.totalCollisions ?? 0),
     totalUsbWrongWay: curr.totalUsbWrongWay + (delta.totalUsbWrongWay ?? 0),
     totalResets: curr.totalResets + (delta.totalResets ?? 0),
+    totalHints: curr.totalHints + (delta.totalHints ?? 0),
     maxCombo: Math.max(curr.maxCombo, delta.maxCombo ?? 0),
     achievementCounts: { ...curr.achievementCounts },
   };

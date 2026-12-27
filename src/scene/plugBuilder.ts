@@ -26,7 +26,7 @@ import type {
   PortType,
 } from '../core/types';
 
-type PlugHighlightMode = 'none' | 'hover' | 'selected' | 'conflict';
+type PlugHighlightMode = 'none' | 'hover' | 'selected' | 'hint' | 'conflict';
 
 export interface PlugVisual {
   deviceId: string;
@@ -425,14 +425,15 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
         m.emissive.setHex(light ? 0x0284c7 : 0x0ea5e9);
         m.emissiveIntensity = light ? 0.24 : 0.08;
       }
-    } else if (highlightMode === 'selected') {
-      outlineMaterial.color.setHex(light ? 0x0369a1 : 0x38bdf8);
+    } else if (highlightMode === 'selected' || highlightMode === 'hint') {
+      const hint = highlightMode === 'hint';
+      outlineMaterial.color.setHex(hint ? (light ? 0x15803d : 0x22c55e) : (light ? 0x0369a1 : 0x38bdf8));
       for (const o of outlineEntries) {
         if (!o.fixedScale) o.mesh.scale.setScalar(OUTLINE_SCALE_SELECTED);
       }
       for (const m of bodyMaterials) {
-        m.emissive.setHex(light ? 0x0284c7 : 0x0ea5e9);
-        m.emissiveIntensity = light ? 0.34 : 0.14;
+        m.emissive.setHex(hint ? 0x16a34a : light ? 0x0284c7 : 0x0ea5e9);
+        m.emissiveIntensity = light ? (hint ? 0.3 : 0.34) : 0.14;
       }
     } else {
       outlineMaterial.color.setHex(0xef4444);
@@ -1040,14 +1041,15 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
         m.emissive.setHex(light ? 0x0284c7 : 0x0ea5e9);
         m.emissiveIntensity = light ? 0.24 : 0.08;
       }
-    } else if (highlightMode === 'selected') {
-      outlineMaterial.color.setHex(light ? 0x0369a1 : 0x38bdf8);
+    } else if (highlightMode === 'selected' || highlightMode === 'hint') {
+      const hint = highlightMode === 'hint';
+      outlineMaterial.color.setHex(hint ? (light ? 0x15803d : 0x22c55e) : (light ? 0x0369a1 : 0x38bdf8));
       for (const o of outlineEntries) {
         if (!o.fixedScale) o.mesh.scale.setScalar(OUTLINE_SCALE_SELECTED);
       }
       for (const m of bodyMaterials) {
-        m.emissive.setHex(light ? 0x0284c7 : 0x0ea5e9);
-        m.emissiveIntensity = light ? 0.34 : 0.14;
+        m.emissive.setHex(hint ? 0x16a34a : light ? 0x0284c7 : 0x0ea5e9);
+        m.emissiveIntensity = light ? (hint ? 0.3 : 0.34) : 0.14;
       }
     } else {
       outlineMaterial.color.setHex(0xef4444);

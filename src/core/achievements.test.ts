@@ -50,6 +50,24 @@ describe('Secret achievement: monochrome-faces', () => {
     expect(evaluateClearAchievements(snap)).toContain(ACHIEVEMENT_MONOCHROME_FACES);
   });
 
+  describe('No Hints achievement', () => {
+    it('is withheld after a hint, including after a reset, and restored for a fresh run', () => {
+      const game = new GameStateManager(makeTwoFaceColorTestStage());
+      const clear = () => {
+        game.placeDevice('w1', 'top-1');
+        game.placeDevice('w2', 'top-2');
+        game.placeDevice('b1', 'side-1');
+        game.placeDevice('b2', 'side-2');
+        return evaluateClearAchievements(game.getSnapshot());
+      };
+      game.recordHint();
+      game.resetStage();
+      expect(clear()).not.toContain('no-hint');
+      game.restartFresh();
+      expect(clear()).toContain('no-hint');
+    });
+  });
+
   it('does NOT unlock when any face mixes white and black plugs', () => {
     const gm = new GameStateManager(makeTwoFaceColorTestStage());
     gm.placeDevice('w1', 'top-1');

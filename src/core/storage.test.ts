@@ -3,7 +3,9 @@ import {
   clearAllProgress,
   getStageRecord,
   hasSeenTutorial,
+  incrementStats,
   loadProgress,
+  loadStats,
   markTutorialSeen,
   PROGRESS_STORAGE_KEY,
   recordStageClear,
@@ -95,5 +97,19 @@ describe('localStorage progress & best-time persistence', () => {
     expect(hasSeenTutorial(store)).toBe(true);
     clearAllProgress(store);
     expect(hasSeenTutorial(store)).toBe(false);
+  });
+
+  it('initializes hint stats for older saves and preserves their count', () => {
+    const store = createMemoryStorage();
+    store.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({
+      version: 1, stages: {}, stats: { totalClears: 3 },
+    }));
+    expect(loadStats(store).totalHints).toBe(0);
+    incrementStats({ totalHints: 1 }, store);
+    incrementStats({ totalHints: 1, totalDrags: 1 }, store);
+    expect(loadStats(store).totalHints).toBe(2);
+    expect(loadStats(store).totalClears).toBe(3);
+    clearAllProgress(store);
+    expect(loadStats(store).totalHints).toBe(0);
   });
 });

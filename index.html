@@ -67,6 +67,10 @@
         <canvas class="play-fx-canvas" id="play-fx-canvas" aria-hidden="true"></canvas>
         <div class="combo-pop hidden" id="combo-pop" aria-live="polite"></div>
         <div class="issue-pins-layer" id="issue-pins-layer" aria-hidden="true"></div>
+        <div class="hint-pins-layer" id="hint-pins-layer" aria-hidden="true">
+          <div class="hint-pin hidden" id="hint-piece-pin">💡</div>
+          <div class="hint-pin hidden" id="hint-target-pin">▼</div>
+        </div>
 
         <!-- Minimal Top HUD (hidden on Title Screen) -->
         <header class="hud-top hidden" id="hud-top">
@@ -104,9 +108,11 @@
 
         <!-- Floating Zoom Controls (visible during gameplay) -->
         <div class="zoom-controls hidden" id="zoom-controls" aria-label="Zoom">
+          <button type="button" class="zoom-btn" id="btn-hint" title="ヒント">💡</button>
           <button type="button" class="zoom-btn" id="btn-zoom-in" title="ズームイン">＋</button>
           <button type="button" class="zoom-btn" id="btn-zoom-out" title="ズームアウト">−</button>
         </div>
+        <div class="hint-message hidden" id="hint-message" role="status" aria-live="polite"></div>
 
         <!-- Opening Tap-to-Start Overlay (unlocks Web Audio so opening & countdown SFX always play!) -->
         <button type="button" class="opening-gate-overlay hidden" id="opening-gate-overlay">

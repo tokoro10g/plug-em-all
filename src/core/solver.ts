@@ -18,6 +18,7 @@ import {
   buildSocketBaseOrientation,
   multiplyOrientation,
   orientationFromYStep,
+  transposeOrientation,
   type Orientation3D,
 } from './orientation';
 import {
@@ -30,9 +31,11 @@ import {
 } from './solverKernel.js';
 import type {
   AdapterDefinition,
+  AdapterPlacementState,
   AdapterPortDefinition,
   Box3D,
   DeviceDefinition,
+  DevicePlacementState,
   PortType,
   RotationStep,
   StageDefinition,
@@ -94,6 +97,19 @@ export interface StageSolution {
   entries: SolutionEntry[];
   routeKey: string;
   geometrySignature: string;
+}
+
+export interface FixedBoard {
+  devices: Record<string, DevicePlacementState>;
+  adapters: Record<string, AdapterPlacementState>;
+}
+
+interface SolverOptions {
+  maxSolutionsToStore?: number;
+  sampleCount?: number;
+  collectUniqueSets?: boolean;
+  stopAfterSolutions?: number;
+  fixedBoard?: FixedBoard;
 }
 
 export interface StageAnalysisResult {
@@ -546,12 +562,7 @@ interface VirtualPortSlot {
  */
 function analyzeMultiPortOrChainStage(
   stage: StageDefinition,
-  options?: {
-    maxSolutionsToStore?: number;
-    sampleCount?: number;
-    collectUniqueSets?: boolean;
-    stopAfterSolutions?: number;
-  }
+  options?: SolverOptions
 ): StageAnalysisResult {
   const t0 = performance.now();
   const maxStore = options?.maxSolutionsToStore ?? 2000;
@@ -560,6 +571,39 @@ function analyzeMultiPortOrChainStage(
   const stopAfterSolutions = options?.stopAfterSolutions ?? Infinity;
   const checker = new GameStateManager(stage);
   const allObstacles = getAllStripObstacles(stage.strip);
+  const fixed = options?.fixedBoard;
+
+  function matchesFixed(
+    state: DevicePlacementState | AdapterPlacementState | undefined,
+    slot: VirtualPortSlot,
+    orientation: Orientation3D
+  ): boolean {
+    if (!state || (!state.socketId && !state.hostAdapterId)) return true;
+    if (state.socketId) {
+      return slot.adapterId === null && slot.rootSocketId === state.socketId &&
+        state.orientation.every((v, i) => v === orientation[i]);
+    }
+    if (state.hostAdapterId !== slot.adapterId || state.hostPortId !== slot.portId) return false;
+    if (!state.hostAdapterId) return false;
+    const oldHost = fixed?.adapters[state.hostAdapterId];
+    const newHost = slot.adapterChain[slot.adapterChain.length - 1];
+    if (!oldHost || !newHost) return false;
+    const oldRelative = multiplyOrientation(transposeOrientation(oldHost.orientation), state.orientation);
+    const newRelative = multiplyOrientation(transposeOrientation(newHost.orientation), orientation);
+    return oldRelative.every((v, i) => v === newRelative[i]);
+  }
+
+  function slotReservedForOther(slot: VirtualPortSlot, id: string): boolean {
+    if (!fixed) return false;
+    const states = [...Object.values(fixed.devices), ...Object.values(fixed.adapters)];
+    return states.some((state) => {
+      const stateId = 'deviceId' in state ? state.deviceId : state.adapterId;
+      if (stateId === id) return false;
+      return slot.adapterId === null
+        ? state.socketId === slot.rootSocketId
+        : state.hostAdapterId === slot.adapterId && state.hostPortId === slot.portId;
+    });
+  }
 
   const baseSlots: VirtualPortSlot[] = stage.strip.sockets.map((s) => ({
     key: `strip:${s.id}`,
@@ -621,10 +665,13 @@ function analyzeMultiPortOrChainStage(
         : null;
     perDevice = stage.devices.map((dev, devIdx) => {
       const list: Candidate[] = [];
+      const state = fixed?.devices[dev.id];
+      if (state && (state.mode !== slot.type || slotReservedForOther(slot, dev.id))) return list;
       const variant = dev.variants[slot.type] ? getActiveVariant(dev, slot.type) : null;
       if (!variant) return list;
       for (const step of [0, 1, 2, 3] as RotationStep[]) {
         const ori = multiplyOrientation(slot.expectedBaseOri, orientationFromYStep(step));
+        if (!matchesFixed(state, slot, ori)) continue;
         if (!checker.isOrientationAcceptedForBase(slot.expectedBaseOri, variant.pinType, slot.supports3Pin, ori)) {
           continue;
         }
@@ -691,6 +738,9 @@ function analyzeMultiPortOrChainStage(
 
   // Evaluate all device placements on a given valid adapter-tree configuration
   function solveDevicesOnAdapterLayout(openSlots: VirtualPortSlot[]): void {
+    if (fixed && Object.values(fixed.adapters).some(
+      (state) => (state.socketId || state.hostAdapterId) && !usedAdapters.has(state.adapterId)
+    )) return;
     const nodeKeys = placedAdapters.map(
       (n) => `${n.adapter.id}|${n.orientation.join(',')}|${Object.values(n.boxes[0]).join(',')}`
     );
@@ -727,7 +777,15 @@ function analyzeMultiPortOrChainStage(
             for (const link of c.entry.adapterChain) activeAdapterIds.add(link.adapterId);
           }
         }
-        if (activeAdapterIds.size !== placedAdapters.length) return;
+        if (placedAdapters.some((node) =>
+          !activeAdapterIds.has(node.adapter.id) &&
+          !placedAdapters.some((descendant) =>
+            (descendant.adapter.id === node.adapter.id ||
+              descendant.chain.some((link) => link.adapterId === node.adapter.id)) &&
+            (fixed?.adapters[descendant.adapter.id]?.socketId ||
+              fixed?.adapters[descendant.adapter.id]?.hostAdapterId)
+          )
+        )) return;
 
         totalPinAlignedCombinations += 1;
         validSolutionCount += 1;
@@ -828,8 +886,10 @@ function analyzeMultiPortOrChainStage(
       for (const slot of openSlots) {
         if (validSolutionCount >= stopAfterSolutions) return;
         if (slot.type !== 'ac') continue;
+        if (slotReservedForOther(slot, ad.id)) continue;
         for (const step of [0, 1, 2, 3] as RotationStep[]) {
           const adOri = multiplyOrientation(slot.expectedBaseOri, orientationFromYStep(step));
+          if (!matchesFixed(fixed?.adapters[ad.id], slot, adOri)) continue;
           if (!checker.isOrientationAcceptedForBase(slot.expectedBaseOri, ad.pinType, slot.supports3Pin, adOri)) {
             continue;
           }
@@ -929,14 +989,9 @@ function analyzeMultiPortOrChainStage(
 
 export function analyzeStageSolutions(
   stage: StageDefinition,
-  options?: {
-    maxSolutionsToStore?: number;
-    sampleCount?: number;
-    collectUniqueSets?: boolean;
-    stopAfterSolutions?: number;
-  }
+  options?: SolverOptions
 ): StageAnalysisResult {
-  if (stageNeedsMultiPortOrChainSolver(stage)) {
+  if (options?.fixedBoard || stageNeedsMultiPortOrChainSolver(stage)) {
     return analyzeMultiPortOrChainStage(stage, options);
   }
   const t0 = performance.now();

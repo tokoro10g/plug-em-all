@@ -21,11 +21,14 @@ import {
 import {
   DESK_SURFACE_OBSTACLE_ID,
   getActiveVariant,
+  getAdapterPortExpectedOrientation,
   getAdapterPortWorldNormal,
   getRestingGroundOffset,
   getSeatedAnchorOffset,
+  getSocketSeatedAnchor,
 } from '../core/collision';
 import type { GameSnapshot, GameStateManager } from '../core/gameState';
+import type { HintResult } from '../core/hint';
 import {
   alignOrientationToNormal,
   buildSocketBaseOrientation,
@@ -115,6 +118,7 @@ export class StageScene {
     material: THREE.MeshBasicMaterial;
     dispose: () => void;
   } | null = null;
+  private hintGhostVisual: { root: THREE.Group; dispose: () => void } | null = null;
 
   private raycaster = new THREE.Raycaster();
   private dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35);
@@ -139,6 +143,7 @@ export class StageScene {
   private orbitState: OrbitState | null = null;
   private hoveredTarget: { kind: 'device' | 'adapter'; id: string } | null = null;
   private demoHighlight: { kind: 'device' | 'adapter'; id: string } | null = null;
+  private hintHighlight: Extract<HintResult, { type: 'place' | 'move' }> | null = null;
   private demoDrag: { kind: 'device' | 'adapter'; id: string } | null = null;
   private interactionLocked = false;
   private cameraOpeningSpeed = false;
@@ -471,6 +476,7 @@ export class StageScene {
       if (this.dragState) {
         this.dragState = null;
         this.hideGhost();
+        if (this.hintGhostVisual) this.hintGhostVisual.root.visible = true;
         this.syncFromSnapshot(this.latestSnapshot, false);
       }
     }
@@ -533,6 +539,14 @@ export class StageScene {
 
   public setDemoHighlight(target: { kind: 'device' | 'adapter'; id: string } | null): void {
     this.demoHighlight = target;
+  }
+
+  public setHintHighlight(target: Extract<HintResult, { type: 'place' | 'move' }> | null): void {
+    this.hideHintGhost();
+    this.hintHighlight = target;
+    if (target?.type === 'place') this.showHintGhost(target);
+    this.updateSocketAndPortHighlights();
+    this.renderDirty = true;
   }
 
   /** Smoothly animate a plug/USB/adapter floating along a tutorial drag trajectory. */
@@ -1029,6 +1043,13 @@ export class StageScene {
         continue;
       }
 
+      const hintTarget = this.hintHighlight?.type === 'place' ? this.hintHighlight.target : null;
+      if (hintTarget && 'socketId' in hintTarget && hintTarget.socketId === socketId) {
+        sv.ringMat.color.setHex(0x22c55e);
+        sv.ringMat.opacity = 1;
+        continue;
+      }
+
       if (dragging && !snap.isCleared) {
         const expectedType =
           dragging.kind === 'adapter' ? 'ac' : snap.placements[dragging.id]?.mode;
@@ -1066,6 +1087,14 @@ export class StageScene {
           }
           ringMat.color.setHex(isBad ? 0xef4444 : 0x22c55e);
           ringMat.opacity = 0.95;
+          continue;
+        }
+
+        const hintTarget = this.hintHighlight?.type === 'place' ? this.hintHighlight.target : null;
+        if (hintTarget && 'adapterId' in hintTarget &&
+            hintTarget.adapterId === adapterId && hintTarget.portId === port.id) {
+          ringMat.color.setHex(0x22c55e);
+          ringMat.opacity = 1;
           continue;
         }
 
@@ -1200,6 +1229,59 @@ export class StageScene {
     this.renderDirty = true;
   }
 
+  private showHintGhost(hint: Extract<HintResult, { type: 'place' }>): void {
+    const device = hint.kind === 'device' ? this.game.getDevice(hint.id) : undefined;
+    const adapter = hint.kind === 'adapter' ? this.game.getAdapter(hint.id) : undefined;
+    const placement = this.latestSnapshot.placements[hint.id];
+    const variant = device && placement ? device.variants[placement.mode] : undefined;
+    const pinType = variant?.pinType ?? adapter?.pinType;
+    if (!pinType) {
+      console.error('Cannot render hint ghost for missing part:', hint.id);
+      return;
+    }
+
+    let position: THREE.Vector3;
+    let quaternion = orientationToQuaternion(hint.orientation);
+    if ('socketId' in hint.target) {
+      const socket = this.game.getSocket(hint.target.socketId);
+      if (!socket) {
+        console.error('Cannot render hint ghost for missing socket:', hint.target.socketId);
+        return;
+      }
+      const anchor = getSocketSeatedAnchor(socket, pinType);
+      position = new THREE.Vector3(anchor.x, anchor.y, anchor.z);
+    } else {
+      const { adapterId, portId } = hint.target;
+      const port = this.game.getAdapterPort(adapterId, portId);
+      const host = this.latestSnapshot.adapters[adapterId];
+      const pose = this.getAdapterPortWorldPose(adapterId, portId);
+      if (!port || !host || !pose) {
+        console.error('Cannot render hint ghost for missing adapter port:', adapterId, portId);
+        return;
+      }
+      const base = getAdapterPortExpectedOrientation(port, host.orientation);
+      const offset = getSeatedAnchorOffset(port.type, port.supports3Pin, base, pinType);
+      position = pose.pos.clone().add(new THREE.Vector3(offset.x, offset.y, offset.z));
+      if (pose.isSidewaysOnDesk) quaternion = composeWorldQuat(hint.orientation, this.getRootRestingQuat(adapterId));
+    }
+
+    // pinType is only set when either the device placement or the adapter exists.
+    const visual = device ? buildGhostVisual(device, placement.mode) : buildAdapterGhostVisual(adapter!);
+    visual.root.position.copy(position);
+    visual.root.quaternion.copy(quaternion);
+    visual.root.visible = !this.dragState?.isDragging;
+    this.hintGhostVisual = visual;
+    this.scene.add(visual.root);
+  }
+
+  private hideHintGhost(): void {
+    if (!this.hintGhostVisual) return;
+    this.scene.remove(this.hintGhostVisual.root);
+    this.hintGhostVisual.dispose();
+    this.hintGhostVisual = null;
+    this.renderDirty = true;
+  }
+
   private hideGhost(): void {
     if (!this.ghostVisual) return;
     this.scene.remove(this.ghostVisual.root);
@@ -1210,6 +1292,10 @@ export class StageScene {
 
   private updateDraggingVisual(clientX: number, clientY: number): void {
     if (!this.dragState) return;
+    if (this.hintGhostVisual?.root.visible) {
+      this.hintGhostVisual.root.visible = false;
+      this.renderDirty = true;
+    }
     const hitPos = this.screenToDragPlane(clientX, clientY);
     if (!hitPos) return;
 
@@ -1376,6 +1462,10 @@ export class StageScene {
     const { id, kind, hoverSocketId, hoverAdapterId, hoverPortId } = this.dragState;
     this.dragState = null;
     this.hideGhost();
+    if (this.hintGhostVisual) {
+      this.hintGhostVisual.root.visible = true;
+      this.renderDirty = true;
+    }
 
     if (kind === 'device') {
       const p = this.latestSnapshot.placements[id];
@@ -1784,6 +1874,8 @@ export class StageScene {
           !isDragged && (ev?.status === 'conflict' || ev?.status === 'wrong_orientation');
         const isDemoHi =
           this.demoHighlight?.kind === 'adapter' && this.demoHighlight.id === adapterId;
+        const isHintHi =
+          this.hintHighlight?.kind === 'adapter' && this.hintHighlight.id === adapterId;
         const isHovered =
           !isDragged &&
           this.hoveredTarget?.kind === 'adapter' &&
@@ -1798,6 +1890,8 @@ export class StageScene {
             ? `conflict:${isBuried ? 1 : 0}`
             : isDragged || isDemoHi
               ? 'selected'
+              : isHintHi
+                ? 'hint'
               : isHovered
                 ? 'hover'
                 : 'none';
@@ -1807,6 +1901,7 @@ export class StageScene {
           this.lastHighlightKey.set(popKey, nextHiKey);
         } else if (this.lastHighlightKey.get(popKey) !== nextHiKey) {
           if (isDragged || isDemoHi) visual.setHighlight('selected', this.elapsedClock, false);
+          else if (isHintHi) visual.setHighlight('hint', this.elapsedClock, false);
           else if (isHovered) visual.setHighlight('hover', this.elapsedClock, false);
           else visual.setHighlight('none', 0, false);
           this.lastHighlightKey.set(popKey, nextHiKey);
@@ -1860,6 +1955,8 @@ export class StageScene {
 
         const isDemoHi =
           this.demoHighlight?.kind === 'device' && this.demoHighlight.id === deviceId;
+        const isHintHi =
+          this.hintHighlight?.kind === 'device' && this.hintHighlight.id === deviceId;
         const isHovered =
           !isDragged &&
           this.hoveredTarget?.kind === 'device' &&
@@ -1874,6 +1971,8 @@ export class StageScene {
             ? `conflict:${isBuried ? 1 : 0}`
             : isDragged || isDemoHi
               ? 'selected'
+              : isHintHi
+                ? 'hint'
               : isHovered
                 ? 'hover'
                 : 'none';
@@ -1883,6 +1982,7 @@ export class StageScene {
           this.lastHighlightKey.set(popKey, nextHiKey);
         } else if (this.lastHighlightKey.get(popKey) !== nextHiKey) {
           if (isDragged || isDemoHi) visual.setHighlight('selected', this.elapsedClock, false);
+          else if (isHintHi) visual.setHighlight('hint', this.elapsedClock, false);
           else if (isHovered) visual.setHighlight('hover', this.elapsedClock, false);
           else visual.setHighlight('none', 0, false);
           this.lastHighlightKey.set(popKey, nextHiKey);
@@ -1990,6 +2090,7 @@ export class StageScene {
     this.resizeObserver = null;
 
     this.hideGhost();
+    this.hideHintGhost();
     if (this.stripCollisionOverlay) {
       this.scene.remove(this.stripCollisionOverlay);
       disposeCollisionOverlayGroup(this.stripCollisionOverlay);
