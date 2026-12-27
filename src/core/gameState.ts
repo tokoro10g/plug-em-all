@@ -63,6 +63,7 @@ export interface GameSnapshot {
   rank: ClearRank | null;
   resetCount: number;
   interferenceEvents: number;
+  hintsUsed: number;
 }
 
 export type GameEvent =
@@ -106,6 +107,7 @@ export class GameStateManager {
   private clearTimeMs: number | null = null;
   private resetCount = 0;
   private interferenceEvents = 0;
+  private hintsUsed = 0;
   private listeners = new Set<(snapshot: GameSnapshot, event?: GameEvent) => void>();
 
   constructor(stage: StageDefinition) {
@@ -1182,7 +1184,12 @@ export class GameStateManager {
 
   public restartFresh(): void {
     this.resetCount = 0;
+    this.hintsUsed = 0;
     this.resetStage(false);
+  }
+
+  public recordHint(): void {
+    if (!this.isCleared) this.hintsUsed += 1;
   }
 
   public evaluateBoard(): ExtendedBoardEvaluation {
@@ -1256,6 +1263,7 @@ export class GameStateManager {
       rank: this.clearTimeMs !== null ? this.computeRank(this.clearTimeMs) : null,
       resetCount: this.resetCount,
       interferenceEvents: this.interferenceEvents,
+      hintsUsed: this.hintsUsed,
     };
   }
 }

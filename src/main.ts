@@ -3,6 +3,7 @@ import './style.css';
 import { SoundEffects } from './audio/sfx';
 import { evaluateClearAchievements } from './core/achievements';
 import { formatDifficultyStars, solutionRateToStars } from './core/difficulty';
+import type { HintResult } from './core/hint';
 import {
   encodeDailyHash,
   filterAvailableDailyEntries,
@@ -96,6 +97,10 @@ const btnHome = document.getElementById('btn-home') as HTMLButtonElement;
 const zoomControlsEl = document.getElementById('zoom-controls')!;
 const btnZoomIn = document.getElementById('btn-zoom-in') as HTMLButtonElement;
 const btnZoomOut = document.getElementById('btn-zoom-out') as HTMLButtonElement;
+const btnHint = document.getElementById('btn-hint') as HTMLButtonElement;
+const hintMessageEl = document.getElementById('hint-message')!;
+const hintPiecePinEl = document.getElementById('hint-piece-pin')!;
+const hintTargetPinEl = document.getElementById('hint-target-pin')!;
 
 const titleOverlayEl = document.getElementById('title-overlay')!;
 const titleKickerEl = document.getElementById('title-kicker')!;
@@ -221,6 +226,9 @@ let dailyIndex = 0;
 let activeStage: StageDefinition = STAGES[0];
 let game: GameStateManager;
 let stageScene: StageScene;
+let hintWorker: Worker | null = null;
+let hintTimeout: number | undefined;
+let activeHint: Extract<HintResult, { type: 'place' | 'move' }> | null = null;
 let unsubscribeGame: (() => void) | null = null;
 let countdownTimers: number[] = [];
 const appRootEl = document.getElementById('app');
@@ -292,6 +300,8 @@ const tutorial = new TutorialController({
   cursorEl: tutorialCursorEl,
   rippleEl: tutorialRippleEl,
   resetBtnEl: btnReset,
+  hintBtnEl: btnHint,
+  showHint: (hint) => (hint ? showHint(hint) : clearHint()),
   onStepChange: () => {
     tutorialCompleteOverlayEl.classList.add('hidden');
     renderTutorialPanel();
@@ -338,7 +348,7 @@ function startTutorialMode(): void {
   tutorialCompleteOverlayEl.classList.add('hidden');
   titleOverlayEl.classList.add('hidden');
   hudTopEl.classList.remove('hidden');
-  zoomControlsEl.classList.add('hidden');
+  zoomControlsEl.classList.remove('hidden');
   tutorialPanelEl.classList.remove('hidden');
   screen = 'tutorial';
   syncTitlePullToRefreshState();
@@ -520,6 +530,8 @@ function applyLanguageUI(): void {
 
   movesPillEl.title = t.hudMovesTooltip;
   btnReset.title = t.resetTooltip;
+  btnHint.title = t.hintTooltip;
+  btnHint.setAttribute('aria-label', t.hintTooltip);
   btnCamera.title = t.cameraTooltip;
   btnMute.title = t.muteTooltip;
   btnHome.title = t.homeTooltip;
@@ -566,6 +578,7 @@ function clearCountdownTimers(): void {
 }
 
 function mountStage(stage: StageDefinition): void {
+  clearHint();
   if (unsubscribeGame) {
     unsubscribeGame();
     unsubscribeGame = null;
@@ -580,6 +593,7 @@ function mountStage(stage: StageDefinition): void {
   stageScene = new StageScene(viewportEl, game, (elapsedMs) => {
     timerValueEl.textContent = formatTimeMs(elapsedMs);
     syncIssuePins();
+    syncHintPins();
   });
   stageScene.setInteractionLocked(screen !== 'playing');
 
@@ -788,6 +802,110 @@ function clearShareTimers(): void {
 
 const issuePinOverlay = new IssuePinOverlay(issuePinsLayerEl, viewportEl);
 
+function stopHintWorker(): void {
+  hintWorker?.terminate();
+  hintWorker = null;
+  window.clearTimeout(hintTimeout);
+  hintTimeout = undefined;
+}
+
+function clearHint(): void {
+  stopHintWorker();
+  activeHint = null;
+  if (stageScene) stageScene.setHintHighlight(null);
+  hintPiecePinEl.classList.add('hidden');
+  hintTargetPinEl.classList.add('hidden');
+  hintMessageEl.classList.add('hidden');
+}
+
+function syncHintPins(): void {
+  if (!activeHint || (screen !== 'playing' && screen !== 'tutorial')) return;
+  const piece = activeHint.kind === 'device'
+    ? stageScene.getDeviceCenterWorld(activeHint.id)
+    : stageScene.getAdapterCenterWorld(activeHint.id);
+  const target = activeHint.type === 'place'
+    ? 'socketId' in activeHint.target
+      ? stageScene.getSocketWorldPos(activeHint.target.socketId)
+      : stageScene.getAdapterPortWorldPoint(activeHint.target.adapterId, activeHint.target.portId)
+    : null;
+  let offscreen = false;
+  const width = viewportEl.clientWidth;
+  const height = viewportEl.clientHeight;
+  const messageTop = Math.ceil(hudTopEl.getBoundingClientRect().bottom - viewportEl.getBoundingClientRect().top + 8);
+  hintMessageEl.style.top = `${messageTop}px`;
+  for (const [el, pos] of [[hintPiecePinEl, piece], [hintTargetPinEl, target]] as const) {
+    if (!pos) {
+      el.classList.add('hidden');
+      continue;
+    }
+    const point = stageScene.projectWorldToViewport(pos);
+    if (point.z < -1 || point.z > 1) {
+      offscreen = true;
+      el.classList.add('hidden');
+      continue;
+    }
+    offscreen ||= point.x < 18 || point.x > width - 18 || point.y < 90 || point.y > height - 18;
+    el.style.left = `${Math.max(18, Math.min(width - 18, point.x))}px`;
+    el.style.top = `${Math.max(90, Math.min(height - 18, point.y))}px`;
+    el.classList.remove('hidden');
+  }
+  const t = getStrings(lang);
+  const message = activeHint.type === 'place' ? t.hintPlace : t.hintMove;
+  const text = offscreen ? `${message} ${t.hintOffscreen}` : message;
+  if (hintMessageEl.textContent !== text) hintMessageEl.textContent = text;
+}
+
+function showHintMessage(message: string): void {
+  hintMessageEl.textContent = message;
+  hintMessageEl.classList.remove('hidden');
+}
+
+function showHint(hint: Exclude<HintResult, { type: 'unavailable' }>): void {
+  activeHint = hint;
+  stageScene.setHintHighlight(hint);
+  showHintMessage(hint.type === 'place' ? getStrings(lang).hintPlace : getStrings(lang).hintMove);
+  syncHintPins();
+}
+
+function requestHint(): void {
+  if (screen !== 'playing') return;
+  const wasSearching = hintWorker !== null;
+  clearHint();
+  if (wasSearching) return;
+  showHintMessage(getStrings(lang).hintSearching);
+  try {
+    const worker = new Worker(new URL('./workers/hint.worker.ts', import.meta.url), { type: 'module' });
+    hintWorker = worker;
+    worker.onmessage = (event: MessageEvent<HintResult>) => {
+      if (hintWorker !== worker) return;
+      stopHintWorker();
+      const result = event.data;
+      game.recordHint();
+      incrementStats({ totalHints: 1 });
+      if (result.type === 'unavailable') {
+        showHintMessage(getStrings(lang).hintUnavailable);
+        return;
+      }
+      showHint(result);
+    };
+    worker.onerror = (event) => {
+      if (hintWorker !== worker) return;
+      console.error('Hint worker failed:', event.message);
+      stopHintWorker();
+      showHintMessage(getStrings(lang).hintError);
+    };
+    hintTimeout = window.setTimeout(() => {
+      stopHintWorker();
+      showHintMessage(getStrings(lang).hintTimeout);
+    }, 10000);
+    worker.postMessage(game.getSnapshot());
+  } catch (error) {
+    console.error('Could not start hint worker:', error);
+    stopHintWorker();
+    showHintMessage(getStrings(lang).hintError);
+  }
+}
+
 function syncIssuePins(): void {
   if (!game || !stageScene || (screen !== 'playing' && screen !== 'tutorial')) {
     issuePinOverlay.clear();
@@ -797,6 +915,7 @@ function syncIssuePins(): void {
 }
 
 function showTitleScreen(): void {
+  clearHint();
   opening.clear();
   opening.hideGate();
   titleOverlayEl.classList.remove('opening-reveal');
@@ -849,6 +968,7 @@ function triggerCountdownVisual(label: string, mode: 'digit' | 'go' | 'intro'): 
 }
 
 function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean): void {
+  clearHint();
   resetCombo();
   playFx.stop();
   tutorial.stop();
@@ -922,6 +1042,25 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
 }
 
 function renderUI(snap: GameSnapshot, event?: GameEvent): void {
+  if (event && event.type !== 'selected') {
+    const hint = activeHint;
+    // deviceId goes first: placed_on_adapter also carries the host's adapterId.
+    const movedId = 'deviceId' in event ? event.deviceId : 'adapterId' in event ? event.adapterId : null;
+    let keepHint = false;
+    if (hint?.type === 'place' && movedId === hint.id &&
+        event.type !== 'unplugged' && event.type !== 'adapter_unplugged') {
+      const state = hint.kind === 'device' ? snap.placements[hint.id] : snap.adapters[hint.id];
+      const atTarget = 'socketId' in hint.target
+        ? state.socketId === hint.target.socketId
+        : state.hostAdapterId === hint.target.adapterId && state.hostPortId === hint.target.portId;
+      // Keep while the piece still needs rotating, either at the target or before being placed.
+      keepHint = atTarget
+        ? !state.orientation.every((v, i) => v === hint.orientation[i])
+        : event.type === 'rotated' || event.type === 'adapter_rotated';
+    }
+    // The tutorial drives its own hint highlight across scripted moves.
+    if (!keepHint && screen !== 'tutorial') clearHint();
+  }
   const t = getStrings(lang);
   const { stage, evaluation } = snap;
   stageBadgeEl.textContent =
@@ -1319,6 +1458,8 @@ btnZoomIn.addEventListener('click', () => {
   stageScene.zoomBy(-2.2);
 });
 
+btnHint.addEventListener('click', requestHint);
+
 btnZoomOut.addEventListener('click', () => {
   stageScene.zoomBy(2.2);
 });
@@ -1364,11 +1505,13 @@ btnInspect.addEventListener('click', () => {
   backGuard.arm(); // Back returns to the result card
   resultOverlayEl.classList.add('hidden');
   btnReturnResult.classList.remove('hidden');
+  zoomControlsEl.classList.remove('hidden');
 });
 
 btnReturnResult.addEventListener('click', () => {
   backGuard.disarm();
   btnReturnResult.classList.add('hidden');
+  zoomControlsEl.classList.add('hidden');
   resultOverlayEl.classList.remove('hidden');
 });
 

@@ -34,6 +34,7 @@ Responsiveness (especially 60fps on phones and iPad Safari) and readability come
 * **Drag and drop:** move plugs and adapters; they snap to nearby sockets or adapter ports. USB connectors can be dragged out of a charger and into another port.
 * **Tap:** rotate a plugged item by 90° around the socket axis. Only physically valid directions seat.
 * **Reset:** return to the initial state in one tap.
+* **Hint:** highlights a next piece and its destination port in green, with a ghost showing its solution orientation until the piece is positioned and rotated correctly, or highlights a plugged piece to move if the current layout cannot be completed. The worker preserves plugged connections and rotations, and stops after 10 seconds. Completed searches are counted in lifetime stats and prevent the No Hints achievement for that run, including after a reset; rank, best time and other achievements are unchanged.
 
 ### Win Condition
 * **Every device** must be validly powered: correct pin orientation, and no collisions among plugs, adapters, cables, the strip, switches or the desk.
@@ -90,6 +91,8 @@ Times slower than the B threshold earn rank C.
 * Generator versions are frozen (currently up to `v3`) so old links keep working.
 
 ### Shared Links for New Players
+The hint button (explained in the tutorial) sits in the bottom-right column, below Reset.
+
 Players who have not unlocked the Daily Challenge first see a gate offering the tutorial, the main stages, or playing the shared board anyway.
 
 ### Generated Board Layouts

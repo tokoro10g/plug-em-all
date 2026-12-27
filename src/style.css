@@ -366,6 +366,7 @@ textarea {
   line-height: 1;
   width: 44px;
   height: 44px;
+  padding: 0; /* Safari's default button padding shifts the content */
   border-radius: 14px;
   display: grid;
   place-items: center;
@@ -381,6 +382,57 @@ textarea {
 
 .zoom-btn:active {
   transform: scale(0.92);
+}
+
+/* Reset and hint follow the HUD: not offered on title peek or the gallery. */
+#hud-top.hidden ~ .zoom-controls :is(#btn-reset, #btn-hint),
+.game-frame:has(#btn-return-result:not(.hidden)) #btn-hint,
+.game-frame:has(#tutorial-panel:not(.hidden)) :is(#btn-zoom-in, #btn-zoom-out) {
+  display: none;
+}
+
+/* Keep reset and hint clear of the tutorial card. */
+.game-frame:has(#tutorial-panel:not(.hidden)) .zoom-controls {
+  bottom: auto;
+  top: 38%;
+}
+
+.hint-pins-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hint-pin {
+  position: absolute;
+  transform: translate(-50%, -120%);
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #166534;
+  color: #fff;
+  padding: 3px 8px;
+  font-size: 19px;
+  box-shadow: 0 2px 10px #0f172a88;
+}
+
+.hint-message {
+  position: absolute;
+  z-index: 14;
+  top: max(58px, calc(env(safe-area-inset-top) + 52px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(90%, 430px);
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: #166534;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
 }
 
 /* Per-object floating conflict/orientation warning pins */
@@ -1512,7 +1564,7 @@ textarea {
   animation: tutorial-ripple-pop 0.48s ease-out forwards;
 }
 
-.icon-btn.tutorial-pulse {
+.zoom-btn.tutorial-pulse {
   border-color: #0284c7;
   background: #e0f2fe;
   box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.45);

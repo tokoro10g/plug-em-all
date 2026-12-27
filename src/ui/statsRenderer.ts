@@ -35,6 +35,7 @@ export function renderStatsModalContent(
     { label: t.statsTotalCollisions, value: `${stats.totalCollisions}` },
     { label: t.statsTotalUsbWrongWay, value: `${stats.totalUsbWrongWay}` },
     { label: t.statsTotalResets, value: `${stats.totalResets}` },
+    { label: t.statsTotalHints, value: `${stats.totalHints}` },
     { label: t.statsMaxCombo, value: `${stats.maxCombo}` },
   ];
 
