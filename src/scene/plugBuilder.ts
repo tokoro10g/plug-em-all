@@ -1122,11 +1122,12 @@ export function buildGhostVisual(device: DeviceDefinition, mode: PortType): {
     root.add(mesh);
   }
 
-  // Also preview the solid collidable cable beam so players see cable interference while dragging!
-  const { solidLength, radius, collidable } = resolveCableMetrics(variant.cableExit);
-  if (collidable && solidLength > 0.01) {
-    const cableGeo = new THREE.CylinderGeometry(radius * 0.85, radius * 0.9, solidLength, 8, 1);
-    cableGeo.translate(0, solidLength / 2, 0);
+  // Preview the full collidable cable beam (including the faded tail) so players see interference while dragging.
+  const { solidLength, fadeLength, radius, collidable } = resolveCableMetrics(variant.cableExit);
+  const cableLength = solidLength + fadeLength;
+  if (collidable && cableLength > 0.01) {
+    const cableGeo = new THREE.CylinderGeometry(radius * 0.85, radius * 0.9, cableLength, 8, 1);
+    cableGeo.translate(0, cableLength / 2, 0);
     const cableGhost = new THREE.Mesh(cableGeo, material);
     cableGhost.position.set(variant.cableExit.x, variant.cableExit.y, variant.cableExit.z);
     cableGhost.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), exitDir);
