@@ -1107,7 +1107,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         }
         if (!event.valid) {
           sfx.playConflict();
-        } else if (!powerRose) {
+        } else if (!powerRose && !clearing) {
           sfx.playSnap();
         }
         break;
@@ -1127,7 +1127,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         }
         if (!event.valid) {
           sfx.playConflict();
-        } else if (!powerRose) {
+        } else if (!powerRose && !clearing) {
           sfx.playRotate();
         }
         break;
@@ -1137,7 +1137,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         if (isPlaying) {
           incrementStats({ totalDrags: 1 });
         }
-        if (!powerRose) sfx.playUnplug();
+        if (!powerRose && !clearing) sfx.playUnplug();
         break;
       case 'cleared': {
         screen = 'cleared';
