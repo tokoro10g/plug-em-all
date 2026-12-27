@@ -124,7 +124,7 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 | Workflow | Trigger | What it does |
 | :--- | :--- | :--- |
 | `deploy-pages.yml` | push / PR to `main` | `npm test` + `npm run build` (job `build`, a required check); deploys on non-PR runs. Does not run `verify-stages`. |
-| `generate-daily.yml` | Sundays 00:00 UTC, manual | Generates up to 14 days of dailies (today onward, skipping existing dates) and commits `public/daily/` |
+| `generate-daily.yml` | Sundays 00:00 UTC, manual | Generates upcoming dailies (default 14 days; manual `days` accepts any positive integer, today onward, skipping existing dates) and commits `public/daily/` |
 | `post-daily.yml` | 15:00 UTC (00:00 JST), manual (`date`, `dry_run`) | Checks the JSON is live, screenshots the board, pushes the image to the `daily-images` branch, calls IFTTT (`IFTTT_WEBHOOK_KEY`, `IFTTT_EVENT_NAME` secrets) |
 
 * **Known issue:** generation works, but the final `git push` in `generate-daily.yml` goes directly to `main`, which the branch ruleset rejects (failed on 2026-12-27 UTC). Until fixed, generate locally and open a PR before the last date in `public/daily/index.json`. Note also that commits pushed with `GITHUB_TOKEN` don't trigger `deploy-pages.yml`.
