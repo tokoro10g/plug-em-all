@@ -226,27 +226,29 @@ function buildRecipe(rng: () => number, theme: DailyTheme): Recipe {
   const plug = (): PlugKind => pick(rng, ['plain', 'plain', 'side', 'l'] as const);
   const plugs = (n: number): PlugKind[] => Array.from({ length: n }, plug);
   const usb = (n: number): Recipe['usb'] => Array.from({ length: n }, () => pick(rng, ['usb-a', 'usb-c'] as const));
-  const splitter = (): AdapterKind => pick(rng, ['triple', 'rtriple', 'ysplit', 'bent'] as const);
+  // Weighted towards triple taps and L-shaped (bent) extensions, which make the most complex boards
+  const splitter = (): AdapterKind =>
+    pick(rng, ['triple', 'triple', 'triple', 'rtriple', 'rtriple', 'bent', 'bent', 'bent', 'ysplit'] as const);
   const charger = (): AdapterKind => pick(rng, ['gan', 'dual', 'slim', 'single', 'cube', 'sideusb'] as const);
   const base = { grounded: 0, plugs: [] as PlugKind[], usb: [] as Recipe['usb'], bentUsb: rng() < 0.4 };
 
   switch (theme) {
     case 'brick-wall':
-      return { ...base, bricks: int(rng, 3, 4), grounded: int(rng, 0, 1), usb: usb(int(rng, 1, 2)), adapters: [splitter(), splitter(), charger()] };
+      return { ...base, bricks: int(rng, 3, 4), grounded: int(rng, 0, 1), usb: usb(int(rng, 1, 2)), adapters: [splitter(), splitter(), 'bent', charger()] };
     case 'usb-flood':
       return { ...base, bricks: 0, plugs: plugs(int(rng, 1, 2)), usb: usb(int(rng, 4, 5)), adapters: ['gan', pick(rng, ['dual', 'slim'] as const), charger()] };
     case 'octopus':
       return { ...base, bricks: 0, plugs: plugs(int(rng, 3, 4)), usb: usb(1), adapters: ['ysplit', pick(rng, ['triple', 'rtriple'] as const), charger()] };
     case 'monochrome':
-      return { ...base, tone: pick(rng, ['light', 'dark'] as const), bricks: int(rng, 1, 2), grounded: int(rng, 0, 1), plugs: plugs(int(rng, 2, 3)), usb: usb(2), adapters: [splitter(), 'dual', splitter()] };
+      return { ...base, tone: pick(rng, ['light', 'dark'] as const), bricks: int(rng, 1, 2), grounded: int(rng, 0, 1), plugs: plugs(int(rng, 2, 3)), usb: usb(2), adapters: [splitter(), 'dual', splitter(), 'triple'] };
     case 'one-giant':
-      return { ...base, bricks: 0, giant: true, plugs: plugs(int(rng, 3, 4)), usb: usb(int(rng, 1, 2)), adapters: [splitter(), splitter(), charger()] };
+      return { ...base, bricks: 0, giant: true, plugs: plugs(int(rng, 3, 4)), usb: usb(int(rng, 1, 2)), adapters: [splitter(), splitter(), 'triple', charger()] };
     case 'grounded':
-      return { ...base, bricks: int(rng, 1, 2), grounded: int(rng, 2, 3), usb: usb(int(rng, 0, 2)), adapters: ['conv', 'ext3p', splitter(), charger()] };
+      return { ...base, bricks: int(rng, 1, 2), grounded: int(rng, 2, 3), usb: usb(int(rng, 0, 2)), adapters: ['conv', 'ext3p', 'triple', charger()] };
     case 'bare-strip':
       return { ...base, bricks: int(rng, 2, 3), grounded: int(rng, 0, 1), plugs: plugs(int(rng, 2, 3)), usb: usb(int(rng, 0, 1)), adapters: [] };
     case 'bent-cords':
-      return { ...base, bentUsb: true, bricks: 1, grounded: 1, plugs: ['l', 'l', 'side'], usb: usb(2), adapters: [pick(rng, ['bent', 'ysplit'] as const), 'ext3p', charger()] };
+      return { ...base, bentUsb: true, bricks: 1, grounded: 1, plugs: ['l', 'l', 'side'], usb: usb(2), adapters: [pick(rng, ['bent', 'ysplit'] as const), 'bent', 'ext3p', charger()] };
   }
 }
 
@@ -428,7 +430,7 @@ function buildCandidate(rng: () => number, dateKey: string, theme: DailyTheme, f
 }
 
 /** Boards beyond these are both too easy and too slow to verify exactly. */
-const MAX_AC_OUTLETS = 11;
+const MAX_AC_OUTLETS = 13;
 const MAX_SOLUTIONS = 60_000;
 const TARGET_RATE = 0.2;
 const MAX_ESTIMATED_PLACEMENT = 0.45;
