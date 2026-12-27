@@ -1,94 +1,143 @@
-# Game Design Document (GDD): Plug 'Em All — 全部挿したい！
+# Game Design Document: Plug 'Em All! (全部挿したい！)
 
-## 1. プロジェクト概要
-* **タイトル:** Plug 'Em All（邦題：全部挿したい！）
-* **ジャンル:** 3D空間最適化・タイムアタックパズル
-* **コンセプト:** 「ポート数は足りているのに、デカすぎるACアダプターやケーブルの干渉で全部挿さらない！」という日常のプチストレスを、3Dの立体パズル＆RTA（タイムアタック）に昇華させたゲーム。
-* **プラットフォーム:** Webブラウザ（PC / スマホ / iPad対応、SNSからワンタップで遊べる導線）
-* **対応言語:** 日本語 / 英語（タイトル画面で切替）
-* **ターゲット層:** カジュアルパズル好き、日常のあるあるネタが好きなSNSユーザー、RTA・最適化好き。
-* **ボリューム:** 全5ステージ構成（1プレイ数秒〜数分）
-
----
-
-## 2. 差別化ポイント（対 既存タイトル）
-既存の類似作（2D平面・タイマーなし・じっくり思考型）に対し、以下の3点を強みとする。
-1. **3Dならではの立体干渉と現実的な端子仕様:** 横幅だけでなく「厚み・高さ」「ケーブルの出る向き」「机の天板・タップ本体へのめり込み」「3ピンの向き固定」「USB-Aの裏表」まで物理的に再現。
-2. **ACアダプターとUSB直挿し・多段接続の自由度:** 充電器からUSBケーブルを引っこ抜いてタップ直挿しにしたり、別の充電器へ挿し替えたり、変換アダプターや分岐タップを多段接続したりできる**最適解が1つではないパズル性**。
-3. **タイムアタック×SNS共有:** ミリ秒単位のクリアタイムを競う競技性と、クリア時の「ぎゅうぎゅう詰めでカオスな盤面」をスクショ付きでワンタップシェアできる拡散性。
+## 1. Overview
+* **Title:** Plug 'Em All! (Japanese title: 全部挿したい！, "I want to plug in everything!")
+* **Genre:** 3D spatial-optimization and time-attack puzzle
+* **Concept:** Turn an everyday annoyance ("there are enough ports, but the huge AC adapters and cables block each other") into a 3D puzzle with speedrunning.
+* **Platform:** Web browser (desktop, phone, iPad), playable in one tap from a social media link
+* **Languages:** Japanese and English (switchable on the title screen)
+* **Audience:** Casual puzzle players, people who enjoy relatable everyday humor, speedrun and optimization fans
+* **Scope:** 5 main stages plus daily and random stages; one play takes seconds to minutes
 
 ---
 
-## 3. ビジュアル・アートディレクション
-動作の軽快さ（特にスマホ・iPad Safariでの60fps維持）と視認性を最優先する。
-* **カラー＆質感:** 現実の電源周りに近い**モノトーン（白・黒）のプラグ／アダプター／ケーブル**を基調とし、視覚的なノイズを抑える。
-* **シェーディング:** 軽量なフラット調＋選択中・干渉中（赤）のみアウトライン＆発光表示。ケーブルは干渉判定がある範囲を不透明で描画し、その先をフェードアウトさせる。
-* **カメラ:** クォータービュー（斜め見下ろし）。ドラッグで自由に視点回転が可能。クリア時はタップ全体が映る決まったアングルへ最短距離でカメラ移動してスクリーンショットを撮影する。
-* **画面レイアウト:** スマホ縦画面〜PC正方形アスペクトまで対応。説明テキストを削ぎ落とし、3D操作領域を最大限に確保する。
+## 2. Differentiators
+Compared with similar games (flat 2D, untimed, slow-paced):
+1. **Real 3D interference and connector rules:** width, depth and height, cable exit direction, clipping into the desk or strip, the fixed direction of 3-pin plugs and the two sides of USB-A.
+2. **More than one solution:** USB cables can be pulled out of chargers and moved elsewhere, and converters and taps can be daisy-chained.
+3. **Time attack and sharing:** millisecond timing, plus one-tap sharing of the crammed final board.
 
 ---
 
-## 4. コアゲームループと基本ルール
-
-### 基本操作
-* **ドラッグ＆ドロップ:** プラグやアダプターを移動し、ソケット（または充電器ポート）に近づけると面を揃えてスナップする。USBケーブル先端を直接ドラッグして充電器から抜いたり、別のポートへ挿し替えたりできる。
-* **タップ:** 挿さっているプラグ／アダプターをソケット法線周りに90度回転させる（2ピン・USB-Aは180度ごとに挿さる、3ピンは向き固定）。
-* **リセット:** 1タップで初期状態に戻す（タイムアタックのリトライ性を高める）。
-
-### 勝利条件
-* ステージに用意された**すべてのデバイスに正しく給電を完了**させること（全デバイスのピン向き一致＋プラグ／ケーブル／タップ本体／机天板の干渉ゼロ）。
-* 完了した瞬間にタイマーがストップし、クリアタイム・ランク（S / A / B / C）・手数・ボーナス／特殊アチーブメントが確定する。
+## 3. Art Direction
+Responsiveness (especially 60fps on phones and iPad Safari) and readability come first.
+* **Color and material:** mostly black and white plugs, adapters and cables, like real power accessories. Generated stages add occasional accent cable finishes (orange, silver braided).
+* **Shading:** light flat style; outline and glow only for hover, selection and conflicts. Cables are opaque where they collide and fade out beyond that.
+* **Camera:** angled top-down view, rotatable by dragging, with zoom. Each stage with an intro line first focuses on its gimmick. On clear, the camera moves to a fixed showcase angle for the screenshot.
+* **Layout:** from portrait phone to square desktop; minimal text, maximum 3D play area.
 
 ---
 
-## 5. コアシステム：「物理干渉と端子形状」の純粋なパズル
+## 4. Core Loop and Rules
 
-ワット数（W）やPD電力配分などの数値管理は**完全に除外**し、「挿さるか・ぶつかるか」の直感的な3D物理パズルに集中する。
+### Controls
+* **Drag and drop:** move plugs and adapters; they snap to nearby sockets or adapter ports. USB connectors can be dragged out of a charger and into another port.
+* **Tap:** rotate a plugged item by 90° around the socket axis. Only physically valid directions seat.
+* **Reset:** return to the initial state in one tap.
 
-### 導入する制約（パズル要素）
-* **端子形状と向き:**
-  * 2ピンAC（180°対称、2P/3P両対応ソケットに挿さる）
-  * 3ピン接地AC（向き固定、アース穴付きソケットのみ対応）
-  * USB-A（裏表あり：正しい向きでのみ挿さる）
-* **物理的干渉（3D AABB）:** アダプター本体、ケーブルの剛体部分、主電源スイッチ、タップ本体、机の天板へのめり込み。
-* **再利用可能なアダプター＆多段接続:** 1口/2口USB充電器、2P-3P変換アダプター、分岐タップなど。
-
-### 意図的に採用しない要素
-* 出力ワット数（W）・合計出力制限
-* 極性あり2ピン（左右穴サイズ違い）
-* 斜め45°プラグ
-* 柔らかいケーブルの曲げ回避
-* AC以外に挿す変換アダプター（USB-A↔C等）
+### Win Condition
+* **Every device** must be validly powered: correct pin orientation, and no collisions among plugs, adapters, cables, the strip, switches or the desk.
+* The timer (started after the 3-2-1-GO countdown) stops at that moment and fixes the time, rank, move count and achievements.
 
 ---
 
-## 6. ステージ構成（全5ステージ）
-※各ステージは並列ソルバー（`npm run verify-stages`）およびパラメータスイープツール（`npm run sweep-stage`）で解法数・正解率（目標10%未満〜適正範囲）・特殊アチーブメント達成可能性を検証しながら設計する。
+## 5. Puzzle System: Physical Interference and Connector Shapes
 
-| Stage | テーマ | テーブルタップ仕様 | 主な登場ギミック | 攻略のポイント |
-| :--- | :--- | :--- | :--- | :--- |
-| **1** | 基本のデスク *(実装済)* | 1列 AC×4 / USB-A×2 | 大型AC、標準2P、3P、1口USB充電器×2 | 回転・干渉・USB引っこ抜き＆裏表の基本。チュートリアル兼用。 |
-| **2** | 側面ソケット＆2口充電器 *(実装済)* | 上面3P AC×3 / 側面2P AC×2 / USB-A×1 | 側面ソケット、2口USB充電器 | 上面と側面の立体的な使い分け。2口充電器の活用。 |
-| **3** | 充電器選びパズル *(次期実装)* | 複数AC / USB構成 | USBケーブル外れ状態＋形状の異なる多数の充電器 | 盤面に合う充電器の組み合わせを見極める選択パズル。 |
-| **4** | 2列タップ × 2P-3P変換 | 2列AC（対向干渉あり）＋0°/90°混在 | 2P-3P変換アダプター（アース線付き） | 対向列を塞がずに収める配置と、変換アダプターによる立体回避。 |
-| **5** | どうしてこうなった | 上面と側面にAC各1口 | トリプルタップ2個、2P-3P変換、2口USB充電器 | 分岐を重ね、7台の機器を接続する。 |
+There is **no power management** (wattage, USB PD budgets). The only question is whether it plugs in or collides.
 
----
+### Constraints
+* **Connectors:**
+  * 2-pin AC: 180° symmetric; fits 2-pin and grounded sockets
+  * Grounded 3-pin AC: one direction only; grounded sockets only
+  * USB-A: only fits the right way up
+  * USB-C: used in random and daily stages
+* **Collision (3D AABB):** adapter bodies, the rigid part of each cable, the power switch, the strip body and cord, and the desk surface.
+* **Plug shapes:** straight, bulky wall-wart (side or top cable exit, normal or cross-wise blades), side-exit and rigid L-shaped. Side-exit and L-shaped connectors currently appear only in `v3` random stages (not main or daily stages).
+* **Reusable adapters:** 1- and 2-port USB chargers (several body shapes), 2P-3P converter, 3-way taps and rigid extensions. Adapters can be chained.
 
-## 7. タイムアタック・アチーブメント・SNS共有
-
-* **リザルト画面:**
-  * クリアタイム（ミリ秒単位）による厳格なランク判定（S / A / B / C）
-  * 手数（ドラッグ＆回転回数）の表示
-  * ボーナス＆隠しアチーブメント（ノーリセット、ノーミスコンボ、`🎨 全面カラー統一` など）
-  * ローカルストレージへのハイスコア・クリア状況・アチーブメント保存
-* **SNSシェア機能:**
-  * ワンタップでクリア盤面のスクリーンショット付きシェア（X / Bluesky / Threads / LINE / コピー、モバイルはWeb Share API、PCはクリップボード自動コピー）
-  * OGPバナー設定済み
+### Deliberately Excluded
+* Wattage and total output limits
+* Polarized 2-pin plugs
+* 45° plugs
+* Bending flexible cables
+* Non-AC conversion adapters (such as USB-A to USB-C)
 
 ---
 
-## 8. 検証・開発ツール
-* `npm test`: コアロジック・ストレージ・多言語・アチーブメント・ソルバーの自動テスト
-* `npm run verify-stages`: 全ステージの全探索解法検証＋特殊アチーブメント達成可能性チェック
-* `npm run sweep-stage`: 寸法・ソケット間隔・カスタム構成案のパラメータスイープ＆仮説検証
+## 6. Game Modes
+
+### Main Stages
+Defined in `src/core/stages.ts`. Stages are unlocked in order. Stage 5 has the internal ID `stage-6` (there is no `stage-5`), kept so that saves and camera presets still work.
+
+| Stage | Title (EN / JA) | Strip | Adapters | Devices | Lesson | S / A / B (s) | Par moves |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | Hello, Outlet! / はじまりのタップ | 4× grounded AC, 2× USB-A, switch | 2× 1-port USB charger | 5 | Rotating, collisions, pulling and flipping USB. The tutorial runs on this stage. | 5 / 9 / 15 | 7 |
+| 2 | Wait, There's More! / サイドストーリー | 3× top grounded AC, 2× side 2-pin AC, 1× USB-A | 2-port USB charger | 6 | Using top and side faces together | 8 / 14 / 24 | 6 |
+| 3 | Choose Your Fighter / キミに決めた！ | 3× top grounded AC, 1× side 2-pin AC | 5 differently shaped USB chargers | 5 | Picking the chargers that fit | 12 / 20 / 32 | 7 |
+| 4 | Stay Grounded / アースってどこ？ | 2 rows of 3× 2-pin AC, mixed 0°/90° | 2P-3P converter, 2-port USB charger | 7 | Not blocking the facing row; using the converter | 20 / 35 / 55 | 8 |
+| 5 | It's fine / どうしてこうなった | 1× top and 1× side 2-pin AC | 2× 3-way tap, 2P-3P converter, slim 2-port USB charger | 7 | Stacking splitters to power everything | 38 / 58 / 80 | 12 |
+
+Times slower than the B threshold earn rank C.
+
+### Daily Challenge (`#d=YYYY-MM-DD`)
+* Unlocked after clearing all main stages.
+* One board per date, generated and solver-verified in advance (`public/daily/`), so everyone plays the same one.
+* The title screen offers today (local time) and earlier dates. Shared links also accept tomorrow, so posts made at midnight JST open in earlier time zones.
+* A scheduled post announces each day's board with a screenshot and difficulty.
+
+### Random Stage (`#r=v<N>-<code>-<seed>`)
+* Generated in the browser from a seed; the link reproduces the same board.
+* Generator versions are frozen (currently up to `v3`) so old links keep working.
+
+### Shared Links for New Players
+Players who have not unlocked the Daily Challenge first see a gate offering the tutorial, the main stages, or playing the shared board anyway.
+
+### Generated Board Layouts
+| Archetype | Layout |
+| :--- | :--- |
+| `wide-end` | Inline strip split by a central switch, with a wide-pitch end |
+| `mixed-rot-4` | 4 inline sockets alternating 0°/90° |
+| `cube-compact` | Power cube using top and two side faces |
+| `dual-side-wing` | Slim strip with top and both side faces |
+| `twin-tower-3` | Vertical tower with two side levels and a top socket |
+
+Each board also gets a "mood" (balanced, brick-heavy, USB party, plug crowd) that skews the parts, and may include a spare decoy adapter.
+
+---
+
+## 7. Scoring, Achievements and Sharing
+
+### Result Screen
+* Clear time (milliseconds) and rank (S / A / B / C), with personal best
+* Move count (drags and rotations)
+* Bonuses: 🔥 No Resets, 🔌 Direct USB ×N
+* Special achievements (`SPECIAL_ACHIEVEMENTS`), shown as `???` in Stats until earned:
+  * 🎨 Monochrome Faces: each strip face holds only light or only dark items
+  * 🧩 Plugged 'Em All!: every strip socket and every port of the adapters in use is filled
+  * ✨ Flawless!: cleared without any interference
+* Progress, bests, stats and achievements are saved in local storage
+
+### Difficulty Stars
+Daily and random stages show 1–5 stars. They come from the exact solver solution rate (lower is harder) or, for quickly generated random stages, a Monte Carlo estimate.
+
+| Stars | Exact solution rate |
+| :--- | :--- |
+| ★★★★★ | ≤ 2% |
+| ★★★★ | ≤ 6% |
+| ★★★ | ≤ 14% |
+| ★★ | ≤ 30% |
+| ★ | > 30% |
+
+### Sharing
+* Result card PNG (1200×630) with the board screenshot
+* One-tap sharing to X, Bluesky, Threads, LINE or clipboard; Web Share API on mobile
+* OGP banner for link previews
+
+---
+
+## 8. Verification and Development Tools
+* `npm test`: automated tests
+* `npm run verify-stages`: exhaustive solution search for all main stages, plus special achievement reachability
+* `npm run sweep-stage`: parameter sweeps over dimensions, socket spacing and custom variants; aim for a solution rate that is hard but reasonable (the default target is at most 10%)
+* `npm run generate-daily`: pre-generates daily challenges
+* `?gallery=1` and `?mega` (dev server only): parts gallery and large-assembly sandbox

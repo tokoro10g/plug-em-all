@@ -1,33 +1,37 @@
-# Plug 'Em All! — 全部挿したい！
+# Plug 'Em All! (全部挿したい！)
 
-3D空間最適化・タイムアタックブラウザパズルゲーム。  
-「穴の数は足りているのに、デカすぎるACアダプターやケーブルがぶつかって全部挿さらない！」を解決して、全5ステージを最速クリアしよう。
+A 3D spatial-optimization and time-attack puzzle game for the browser.
+"There are enough outlets, so why can't I plug everything in?" Bulky AC adapters and cables get in each other's way. Find an arrangement that fits, and do it fast.
 
 **Play:** https://tokoro10g.github.io/plug-em-all/
 
-## 特徴
-- **全5ステージ**（JP / EN 切替、ステージ順次開放）
-- **リアルな端子仕様と3D干渉判定**（2ピン / 3ピン接地 / USB-A裏表 / 側面ソケット / 2列タップ / 2P-3P変換アダプター / トリプルタップ多段接続）
-- **タイムアタック & ランク判定（S / A / B / C）**・コンボ演出・スタッツ記録・隠しアチーブメント
-- **リザルトカード PNG（1200×630）生成 & ワンクリック SNS シェア**（X / Bluesky / Threads / LINE）
-- **PC / スマホ / iPad Safari 対応**（軽量Three.js描画）
+## Features
+- **5 main stages**, unlocked in order, with a live-3D tutorial
+- **Daily Challenge**, unlocked after clearing all main stages
+- **Random stages** that can be shared by link
+- **Realistic connectors and 3D collision:** 2-pin and grounded 3-pin AC, USB-A (has a right side up), USB-C, L-shaped and side-exit plugs, side-facing sockets, 2P-3P converters, and daisy-chained taps and extensions
+- **Time attack with S / A / B / C ranks**, difficulty stars, combos, stats and hidden achievements
+- **1200×630 result card** and sharing to X, Bluesky, Threads and LINE
+- **Japanese and English UI**
+- **Runs on desktop, phones and iPad Safari**
 
-## 開発コマンド
+## Development
 ```powershell
 npm install
-npm run dev            # 開発サーバー起動
-npm test               # ユニットテスト (Vitest)
-npm run build          # 型チェック & 本番ビルド
-npm run verify-stages  # 全ステージ解法・特殊アチーブメント検証
+npm run dev            # Start the dev server
+npm test               # Unit tests (Vitest)
+npm run build          # Type-check and production build
+npm run verify-stages  # Verify main-stage solutions and special achievements
 npm run sweep-stage -- --stage stage-2 --set top-ac-gap=0.78,0.86 --target-rate 10 --sort
+npm run generate-daily -- --days 14   # Pre-generate daily challenges
 ```
 
-## ドキュメント
-- [`docs/GDD.md`](docs/GDD.md) — ゲームデザインドキュメント
-- [`docs/POWER_STRIP_VARIATIONS.md`](docs/POWER_STRIP_VARIATIONS.md) — コンセント／電源タップ形状メモ
-- [`AGENTS.md`](AGENTS.md) — 開発・AIエージェント向けガイド
+## Documentation
+- [`docs/GDD.md`](docs/GDD.md): Game design document
+- [`docs/POWER_STRIP_VARIATIONS.md`](docs/POWER_STRIP_VARIATIONS.md): Real-world outlet and power strip research notes
+- [`AGENTS.md`](AGENTS.md): Guide for developers and AI agents
 
-## 技術スタック
+## Tech Stack
 Vite / TypeScript / Three.js / Vitest / GitHub Pages
 
 ## Author & License

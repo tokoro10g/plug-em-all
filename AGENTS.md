@@ -15,40 +15,81 @@ Guide for AI coding agents working in this repository.
 
 ## Directory Structure
 ```text
+index.html              # All static DOM (HUD, overlays, modals); main.ts binds by element ID
+vite.config.ts          # base './' (relative assets for Pages), dev server on :5173 with host: true
 src/
   core/
     orientation.ts      # Exact 24-state integer 3x3 rotation matrix helpers
     types.ts            # Pure TS domain types (StageDefinition, AdapterDefinition, etc.)
     parts.ts            # Reusable plug & adapter factory catalog
-    stages.ts           # Stage 1–6 definitions, colors, surface themes, rank thresholds
-    collision.ts        # 3D AABB collision (plugs, solid cable segments, strip body, desk)
+    stages.ts           # Main stage definitions (`STAGES`), colors, surface themes, rank thresholds
+    stageThemes.ts      # Generated-stage palettes + cosmetic USB finishes (independent PRNG)
+    collision.ts        # 3D AABB collision (plugs, solid cable segments, strip body, cord, desk)
+    boardEvaluator.ts   # Multi-pass board evaluation (seating, orientation, interference, chains)
     gameState.ts        # GameStateManager: snap, rotate, daisy-chain, timer, rank, events
     achievements.ts     # SPECIAL_ACHIEVEMENTS registry (runtime + solver verification)
     storage.ts          # localStorage persistence (progress, bests, stats, achievement counts)
-    i18n.ts             # JP/EN strings, stage title formatting, SNS share intent builders
+    i18n.ts             # JP/EN strings, language persistence, stage titles, SNS share intents
     solver.ts           # Single-port parallel & multi-port/daisy-chain exact solver
-    solverKernel.js     # Fast flat-array search kernel used by worker threads
-    *.test.ts           # Vitest unit tests
+    solverKernel.js     # Fast flat-array search kernel used by worker threads (+ .d.ts)
+    solverFormat.ts     # Human-readable solver reports
+    seededRandom.ts     # Deterministic PRNG and date-key helpers
+    generatorProfiles.ts# Frozen generator versions (v1/v2/v3) and feature flags
+    stageGenerator.ts   # Procedural daily/random stage generator (archetypes, moods)
+    randomLink.ts       # `#r=` share-hash encode/parse
+    dailyClient.ts      # `#d=` hash, date rules, fetch of pre-generated daily JSON
+    difficulty.ts       # 1–5 star rating (exact solver rate or Monte Carlo estimate)
   scene/
-    StageScene.ts       # Three.js viewport, raycast picking, screen-space snap, clear camera
-    powerStripBuilder.ts# Procedural desk/floor textures, strip housing, D-shape 3-pin sockets
-    plugBuilder.ts      # Plug/adapter 3D models, USB-A print, 2P-3P ground wire, highlights
+    StageScene.ts       # Three.js viewport, raycast picking, drag/snap, camera
+    dropTargetFinder.ts # Pure screen-space snap target selection
+    cameraMath.ts       # Pure fit/zoom/snap-radius math
+    cameraPresets.ts    # Per-stage intro camera (keyed by stage ID) + clear showcase angle
+    restingPose.ts      # Resting orientation of unplugged adapters
+    powerStripBuilder.ts# Strip housing, D-shape 3-pin sockets
+    surfaceTextures.ts  # Procedural desk/floor CanvasTextures
+    surfaceAtmosphere.ts# Per-surfaceTheme lighting/fog
+    plugBuilder.ts      # Plug/adapter 3D models, USB print, 2P-3P ground wire, highlights
+    plugGeometry.ts     # Shared geometries, cables, blades, outline scales
+    collisionOverlay.ts # Debug visualization of collision boxes
+    partsGallery.ts     # Dev-only synthetic stage showing parts
+    megaAssembly.ts     # Huge daisy-chain assembly generator (`?mega` sandbox)
+    OpeningController.ts# Opening gate/demo animation and shared-stage landing gate
     TutorialController.ts# Live-3D animated Stage 1 tutorial
     ResultEffects.ts    # 2D canvas confetti/sparks FX (result screen & in-game combo)
     resultCardRenderer.ts# Offscreen 1200x630 PNG result card renderer for SNS sharing
+  ui/                   # DOM controllers split out of main.ts
+    backGuard.ts        # Browser/OS Back interception during stages, View board, title peek
+    dailyBar.ts         # Title daily bar + unlock rule
+    issuePins.ts        # Floating collision/orientation warning pins
+    resultSequence.ts   # Result bonuses, texts and reveal animation
+    shareActions.ts     # Share / copy / download buttons
+    statsRenderer.ts    # Stats modal
+    titlePeek.ts        # Title-screen board peek, reroll, screenshot
+    megaSandbox.ts      # `?mega` slider panel
+    partsGalleryBar.ts  # `?gallery` filter bar
+  workers/
+    randomGenerator.worker.ts # Generates random stages off the main thread
   audio/
     sfx.ts              # Web Audio procedural sound effects (snap combo, rotate, clear, slam)
-  main.ts               # App shell, HUD, Title/Tutorial/Stats/Result modals, SNS share
+  main.ts               # App shell, screen state machine, URL routing, wiring of controllers
   style.css             # UI styling (M PLUS Rounded 1c, AA hints, mobile/iPad safe rules)
+  (*.test.ts)           # Vitest tests sit next to sources in core/, scene/ and ui/
 scripts/
   verify-stages.mjs     # Exhaustive solver + special achievement solvability checker
   sweep-stage.mjs       # Parameter sweep & hypothesis testing CLI helper
   solver-worker.mjs     # Node worker_threads entry for verify-stages
+  generate-daily.mjs    # Pre-generates public/daily/*.json and index.json
+  post-daily.mjs        # Announces today's (JST) daily via IFTTT webhook
+  daily-screenshot.mjs  # Playwright capture of the live daily board for the post image
 docs/
   GDD.md
   POWER_STRIP_VARIATIONS.md
 public/
+  daily/                # Committed daily challenge JSON + index.json manifest
   ogp.jpg               # 16:9 SNS share banner image
+  favicon.svg
+  x-icon.png            # App icon, also overlaid on daily post images
+daily-shot/             # Local screenshot output (git-ignored)
 ```
 
 ---
@@ -56,20 +97,50 @@ public/
 ## Common Commands
 ```powershell
 npm run dev            # Start Vite dev server
-npm test               # Run Vitest unit tests (src/core/*.test.ts)
-npm run build          # Type-check (tsc) and build production bundle
+npm test               # Run all Vitest unit tests (src/**/*.test.ts)
+npm run test:watch     # Vitest in watch mode
+npm run build          # Type-check (tsc, src/ only) and build production bundle
+npm run preview        # Serve the production build
 npm run verify-stages  # Verify all 5 stages (solution counts, rates, special achievements)
+npm run generate-daily -- --days 14   # Also: --start YYYY-MM-DD, --force (default 7 days)
+node scripts/post-daily.mjs --date YYYY-MM-DD --dry-run   # Preview the daily SNS post text
 npm run sweep-stage -- --stage stage-2 --set top-ac-gap=0.78,0.86 --target-rate 10 --sort
 npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 ```
 
 ---
 
+## Game Modes, URLs & Persistence
+* **Main stages:** `STAGES` is `[stage-1, stage-2, stage-3, stage-4, stage-6]`. There is no `stage-5`: ID `stage-6` displays as STAGE 5 and keeps its ID for saves and camera presets. Never renumber IDs.
+* **Daily challenge (`#d=YYYY-MM-DD`):** pre-generated JSON, unlocked after all main stages are cleared. The title bar lists dates up to the player's local today; shared links allow today + 1 (JST posts opened from earlier timezones).
+* **Random stage (`#r=v<N>-<code>-<seed>`):** generated in the browser by the worker; old links must keep reproducing the same board.
+* **Shared-link gate:** players who haven't unlocked daily get a gate (tutorial / stages / play anyway) instead of jumping straight in.
+* **Dev server only:** `?gallery=1` (parts gallery), `?mega` (huge assembly sandbox), `?preview-gate` (force the shared-link gate), `window.__PLUG_DEBUG__` (`getCoords`, `getSnapshot`, `goToTutorialStep`); all daily dates, including future ones, are unlocked.
+* **Persistence:** progress lives in `localStorage` key `plug-em-all.progress.v1`, keyed by stage ID (`daily-YYYY-MM-DD` for dailies). Don't break existing saves when changing the schema or IDs.
+
+---
+
+## Daily Generation & Automation
+| Workflow | Trigger | What it does |
+| :--- | :--- | :--- |
+| `deploy-pages.yml` | push / PR to `main` | `npm test` + `npm run build` (job `build`, a required check); deploys on non-PR runs. Does not run `verify-stages`. |
+| `generate-daily.yml` | Sundays 00:00 UTC, manual | Generates upcoming dailies (default 14 days; manual `days` accepts any positive integer, today onward, skipping existing dates) and commits `public/daily/` |
+| `post-daily.yml` | 15:00 UTC (00:00 JST), manual (`date`, `dry_run`) | Checks the JSON is live, screenshots the board, pushes the image to the `daily-images` branch, calls IFTTT (`IFTTT_WEBHOOK_KEY`, `IFTTT_EVENT_NAME` secrets) |
+
+* **Known issue:** generation works, but the final `git push` in `generate-daily.yml` goes directly to `main`, which the branch ruleset rejects (failed on 2026-12-27 UTC). Until fixed, generate locally and open a PR before the last date in `public/daily/index.json`. Note also that commits pushed with `GITHUB_TOKEN` don't trigger `deploy-pages.yml`.
+* **Daily JSON is a frozen `StageDefinition` snapshot** rendered by current code: keep `types.ts` changes backward compatible. Existing dates are skipped unless `--force`; don't force-regenerate published dates (changes boards players already cleared).
+* The daily generator uses the `v1` prefix (`'plug-em-all-v3'`, despite the name) and classic features, sharing `buildCandidate()` with random links. Gate new parts/RNG calls behind `GeneratorFeatures`.
+* `generate-daily.mjs` and `post-daily.mjs` load `src/core/*.ts` through Vite SSR, so those modules must stay Node-loadable.
+* `daily-screenshot.mjs` drives the **live** site and depends on `#btn-shared-gate-play`, `#hud-top`, `#countdown-overlay`, `.game-frame` and `#viewport`; update it when changing that DOM or the shared-link flow. Playwright is installed ad hoc in CI (`npm i --no-save playwright`), not in `package.json`.
+* `daily-images` is a data-only branch holding post images; don't delete or force-push it.
+
+---
+
 ## Important Conventions & Gotchas
-1. **Pure Core Logic:** Keep `src/core/` free of Three.js / DOM dependencies so `vitest` and `scripts/verify-stages.mjs` run fast in Node.
+1. **Pure Core Logic:** Keep `src/core/` free of Three.js / DOM dependencies so `vitest` and `scripts/verify-stages.mjs` run fast in Node. Browser APIs used there (`localStorage`, `fetch`, `import.meta.env`) must stay guarded or injectable.
 2. **Excluded Mechanics (Intentional):**
    * **NO wattage (`requiredWatts` / `maxWatts` / `underpowered`)** — completely removed by design.
-   * No 45° plugs, no polarized 2-pin plugs, no flexible cable bending, no non-AC conversion adapters (e.g. USB-A↔C).
+   * No 45° plugs, no polarized 2-pin plugs, no flexible cable bending, no non-AC conversion adapters (e.g. USB-A↔C). (USB-C ports/cables and rigid L-shaped connectors are supported.)
 3. **Adding a New Special Achievement:**
    * Register it in `SPECIAL_ACHIEVEMENTS` in `src/core/achievements.ts`.
    * It automatically wires into: runtime clear evaluation, result screen shimmer chips, Stats modal (`???` when count is 0), `npm run verify-stages`, and `npm run sweep-stage`.
@@ -79,7 +150,7 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
    * Standard stage layout (Stages 3–6): Adapters/Chargers on Left (`+Z`), Power Strip at Center (`Z = 0`), Required Devices on Right (`-Z`) so cables trail cleanly into open space.
    * Leave generous clearance between any side-facing socket (`normal.z < -0.5`) and resting desk objects.
 5. **Snapping & Multi-Story Towers:**
-   * `StageScene.findNearestDropTarget()` uses **camera-projected screen-space pixel distance** (NOT XZ distance) so 1st-floor and 2nd-floor ports on stacked triple taps never steal snaps from each other.
+   * `StageScene.findNearestDropTarget()` (selection logic in `dropTargetFinder.ts`) uses **camera-projected screen-space pixel distance** (NOT XZ distance) so 1st-floor and 2nd-floor ports on stacked triple taps never steal snaps from each other.
    * `finishDrag()` intentionally ignores re-drops onto the exact same socket/port (no move/combo increment).
 6. **Hosted Plug Visual Offset:**
    * In `StageScene.syncAdapter()` / `syncDevice()`, compute misalignment against the child's **own** host port orientation (`isOrientationAcceptedByAdapterPort`), NOT propagated `evaluation.status === 'wrong_orientation'`, so seated USB cables stay pushed in when the parent charger is upside down.
@@ -90,7 +161,7 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
    * Include any AC port `plateMat` in `bodyMaterials` inside `plugBuilder.ts` so hover/select/conflict glow isn't covered by faceplates. Light/white parts use deeper cyan-blue emissive (`0x0284c7`) for contrast.
 9. **Mobile & iPad Safari Performance / Rendering:**
    * Keep `renderer.setSize(w, h, false)` + `ResizeObserver` + `visualViewport` guards intact.
-   * Avoid heavy 3D environment props; use tiny procedural `CanvasTexture`s (`surfaceTheme`) in `powerStripBuilder.ts`.
+   * Avoid heavy 3D environment props; use tiny procedural `CanvasTexture`s (`surfaceTheme`) in `surfaceTextures.ts`.
    * Use `M PLUS Rounded 1c` (`>= 15px` where practical), `touch-action: manipulation`, and avoid `backdrop-filter` directly over WebGL.
 10. **Stage Title Format & Tests:**
     * `getStageDisplayTitle()` strips leading `STAGE N:` automatically.
@@ -98,7 +169,7 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 11. **Git / Branching Hygiene:**
     * Windows LF/CRLF is normalized by `.gitattributes` (`* text=auto eol=lf`).
     * After changing `src/core/`, stages, or achievements, run `npm test`, `npm run build`, and `npm run verify-stages`.
-    * `main` is branch-protected — always create feature branches from `origin/main` and open PRs (never push directly to `main`).
+    * `main` is branch-protected — always create feature branches from `origin/main` and open PRs (never push directly to `main`). Merging needs one approval, resolved review threads and a passing `build` check.
 12. **PR Workflow & Review Loop Tips:**
     * Write PR titles and bodies in **English** to avoid Windows PowerShell 5.1 encoding/mojibake issues; when using `gh api`, pass a UTF-8 JSON file with `--input`.
     * Keep `gh pr ...` / `gh api ...` commands standalone (avoid chaining with `;`) so prefix-based command allow rules match cleanly.
@@ -112,6 +183,13 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
     * **Accessibility & Contrast:** Verify contrast on both light card surfaces and dark title-screen backgrounds (e.g. custom scrollbars, highlights, badges).
     * **CI Test Speed:** GitHub Actions 2-vCPU runners are 3–5× slower than local dev machines — avoid exceeding Vitest's default 5s timeout on exhaustive-solver tests (keep fixtures small or set an explicit timeout).
     * **Dead Export Hygiene:** Before deleting exports flagged by `knip`, always check `scripts/*.mjs` as well as `src/`.
+
+14. **Adding a Stage or Part:**
+    * Stage: add to `STAGES` with a new, stable ID; add an intro preset in `cameraPresets.ts`; then `npm run verify-stages`. Its count also gates the daily unlock.
+    * Part: add a factory in `parts.ts`, its mesh in `plugBuilder.ts`, and a gallery entry in `partsGallery.ts`. The gallery's `NEW (n)` tab also needs its label in `partsGalleryBar.ts` and the pre-placement in `main.ts` (`mountGalleryFilter`). Use it in the generator only via a new profile version.
+15. **Two Solver Paths:** `verify-stages` runs stages with multi-port or AC-port adapters through `analyzeStageSolutions()` (single-threaded) and others through `solverKernel.js` workers. Check rule changes against both, plus `boardEvaluator.ts`.
+16. **Screen State & Back Button:** `main.ts` owns `AppScreen`. New guarded states must `backGuard.arm()` / `disarm()` and be included in `isGuardedScreen`.
+17. **Documentation Language:** Write `README.md`, `AGENTS.md` and `docs/` in English (Japanese only for in-game titles and strings). Update `docs/GDD.md` when stages, rules, modes or achievements change.
 
 ---
 
