@@ -22,7 +22,6 @@ export interface PlayerStats {
   totalUsbWrongWay: number;
   totalResets: number;
   totalHints: number;
-  maxCombo: number;
   achievementCounts: Record<string, number>;
 }
 
@@ -67,7 +66,6 @@ function createEmptyStats(): PlayerStats {
     totalUsbWrongWay: 0,
     totalResets: 0,
     totalHints: 0,
-    maxCombo: 0,
     achievementCounts: {},
   };
 }
@@ -107,7 +105,6 @@ export function loadProgress(storage: StorageLike | null = getDefaultStorage()):
           totalUsbWrongWay: typeof s?.totalUsbWrongWay === 'number' ? s.totalUsbWrongWay : 0,
           totalResets: typeof s?.totalResets === 'number' ? s.totalResets : 0,
           totalHints: typeof s?.totalHints === 'number' ? s.totalHints : 0,
-          maxCombo: typeof s?.maxCombo === 'number' ? s.maxCombo : 0,
           achievementCounts:
             s?.achievementCounts && typeof s.achievementCounts === 'object'
               ? { ...s.achievementCounts }
@@ -178,7 +175,7 @@ export function loadStats(storage: StorageLike | null = getDefaultStorage()): Pl
 }
 
 export function incrementStats(
-  delta: Partial<Omit<PlayerStats, 'achievementCounts' | 'maxCombo'>> & { maxCombo?: number },
+  delta: Partial<Omit<PlayerStats, 'achievementCounts'>>,
   storage: StorageLike | null = getDefaultStorage()
 ): PlayerStats {
   const data = loadProgress(storage);
@@ -192,7 +189,6 @@ export function incrementStats(
     totalUsbWrongWay: curr.totalUsbWrongWay + (delta.totalUsbWrongWay ?? 0),
     totalResets: curr.totalResets + (delta.totalResets ?? 0),
     totalHints: curr.totalHints + (delta.totalHints ?? 0),
-    maxCombo: Math.max(curr.maxCombo, delta.maxCombo ?? 0),
     achievementCounts: { ...curr.achievementCounts },
   };
   data.stats = next;

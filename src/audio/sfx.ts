@@ -63,12 +63,12 @@ export class SoundEffects {
     osc.stop(now + 0.018);
   }
 
-  /** Crisp mechanical snap click when plugging in cleanly (pitches up with no-mistake combo!). */
-  public playSnap(combo = 1): void {
+  /** Crisp mechanical snap click; level 2+ pitches up and adds a ping. */
+  public playSnap(level = 1): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const pitchMul = Math.pow(1.122, Math.min(Math.max(0, combo - 1), 6));
+    const pitchMul = Math.pow(1.122, Math.max(0, level - 1));
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -97,8 +97,8 @@ export class SoundEffects {
     click.start(now);
     click.stop(now + 0.035);
 
-    // Extra bright harmonic ping when on a 2+ combo streak!
-    if (combo >= 2) {
+    // Extra bright harmonic ping from level 2 on
+    if (level >= 2) {
       const ping = ctx.createOscillator();
       const pingGain = ctx.createGain();
       ping.type = 'sine';

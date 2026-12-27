@@ -109,24 +109,24 @@ export class ResultEffects {
     }
   }
 
-  /** Snappy localized electric spark burst for in-game no-mistake combos! */
-  public sparkAt(normX: number, normY: number, combo: number): void {
+  /** Snappy localized electric spark burst that grows with the level. */
+  public sparkAt(normX: number, normY: number, level: number): void {
     this.resize();
     const w = this.canvas.parentElement?.clientWidth || 420;
     const h = this.canvas.parentElement?.clientHeight || 600;
     const cx = w * normX;
     const cy = h * normY;
-    const count = Math.min(10 + combo * 5, 36);
+    const count = Math.min(10 + level * 5, 36);
     const palette =
-      combo >= 4
+      level >= 4
         ? ['#facc15', '#fb923c', '#f43f5e', '#38bdf8', '#ffffff']
-        : combo >= 3
+        : level >= 3
           ? ['#facc15', '#fb923c', '#38bdf8']
           : ['#38bdf8', '#22c55e', '#facc15'];
 
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
-      const speed = 150 + Math.random() * (180 + combo * 45);
+      const speed = 150 + Math.random() * (180 + level * 45);
       this.particles.push({
         x: cx,
         y: cy,

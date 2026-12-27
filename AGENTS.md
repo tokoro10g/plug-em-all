@@ -56,7 +56,7 @@ src/
     megaAssembly.ts     # Huge daisy-chain assembly generator (`?mega` sandbox)
     OpeningController.ts# Opening gate/demo animation and shared-stage landing gate
     TutorialController.ts# Live-3D animated Stage 1 tutorial
-    ResultEffects.ts    # 2D canvas confetti/sparks FX (result screen & in-game combo)
+    ResultEffects.ts    # 2D canvas confetti/sparks FX (result screen & in-game power sparks)
     resultCardRenderer.ts# Offscreen 1200x630 PNG result card renderer for SNS sharing
   ui/                   # DOM controllers split out of main.ts
     backGuard.ts        # Browser/OS Back interception during stages, View board, title peek
@@ -71,7 +71,7 @@ src/
   workers/
     randomGenerator.worker.ts # Generates random stages off the main thread
   audio/
-    sfx.ts              # Web Audio procedural sound effects (snap combo, rotate, clear, slam)
+    sfx.ts              # Web Audio procedural sound effects (powered-count-pitched snap, rotate, clear, slam)
   main.ts               # App shell, screen state machine, URL routing, wiring of controllers
   style.css             # UI styling (M PLUS Rounded 1c, AA hints, mobile/iPad safe rules)
   (*.test.ts)           # Vitest tests sit next to sources in core/, scene/ and ui/
@@ -154,7 +154,7 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
    * Leave generous clearance between any side-facing socket (`normal.z < -0.5`) and resting desk objects.
 5. **Snapping & Multi-Story Towers:**
    * `StageScene.findNearestDropTarget()` (selection logic in `dropTargetFinder.ts`) uses **camera-projected screen-space pixel distance** (NOT XZ distance) so 1st-floor and 2nd-floor ports on stacked triple taps never steal snaps from each other.
-   * `finishDrag()` intentionally ignores re-drops onto the exact same socket/port (no move/combo increment).
+   * `finishDrag()` intentionally ignores re-drops onto the exact same socket/port (no move increment).
 6. **Hosted Plug Visual Offset:**
    * In `StageScene.syncAdapter()` / `syncDevice()`, compute misalignment against the child's **own** host port orientation (`isOrientationAcceptedByAdapterPort`), NOT propagated `evaluation.status === 'wrong_orientation'`, so seated USB cables stay pushed in when the parent charger is upside down.
 7. **2-Pin vs 3-Pin Outlet Geometry:**

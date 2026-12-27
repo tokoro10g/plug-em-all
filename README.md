@@ -10,7 +10,7 @@ A 3D spatial-optimization and time-attack puzzle game for the browser.
 - **Daily Challenge**, unlocked after clearing all main stages
 - **Random stages** that can be shared by link
 - **Realistic connectors and 3D collision:** 2-pin and grounded 3-pin AC, USB-A (has a right side up), USB-C, L-shaped and side-exit plugs, side-facing sockets, 2P-3P converters, and daisy-chained taps and extensions
-- **Time attack with S / A / B / C ranks**, difficulty stars, combos, stats and hidden achievements
+- **Time attack with S / A / B / C ranks**, difficulty stars, stats and hidden achievements
 - **1200×630 result card** and sharing to X, Bluesky, Threads and LINE
 - **Japanese and English UI**
 - **Runs on desktop, phones and iPad Safari**
