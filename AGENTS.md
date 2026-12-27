@@ -176,7 +176,21 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 12. **PR Workflow & Review Loop Tips:**
     * Write PR titles and bodies in **English** to avoid Windows PowerShell 5.1 encoding/mojibake issues; when using `gh api`, pass a UTF-8 JSON file with `--input`.
     * Keep `gh pr ...` / `gh api ...` commands standalone (avoid chaining with `;`) so prefix-based command allow rules match cleanly.
-    * After opening a PR, spawn one dedicated `GPT Terra (Medium)` subagent per PR (use `GPT Luna` instead if the PR is simple enough, e.g. docs, strings, or a small localized fix) with an isolated worktree (`Workspace: "share"` or `git worktree`). Have it loop: check `reviewThreads` → fix valid issues → `npm test` & `npm run build` → commit/push → reply to each thread with the commit SHA → `resolveReviewThread` → `gh event listen --resource <PR_URL> --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1 --timeout 30m` until merged, closed, or approved with zero open issues.
+    * After opening a PR, spawn one dedicated `GPT Terra (Medium)` subagent per PR (use `GPT Luna` instead if the PR is simple enough, e.g. docs, strings, or a small localized fix) with an isolated worktree (`Workspace: "share"` or `git worktree`). Give it the steps below. It never merges.
+      1. Read the state: `gh pr view <N> --json state,headRefOid,reviewDecision,reviews`, then the threads:
+         ```powershell
+         gh api graphql -F owner='{owner}' -F repo='{repo}' -F n=<N> -f query='query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved path comments(first:20){nodes{author{login} body}}}}}}}'
+         ```
+      2. **Stop and report** if `state` is `MERGED` or `CLOSED`, or if no thread is unresolved and either `reviewDecision` is `APPROVED` or the latest `copilot-pull-request-reviewer` review has `commit.oid` equal to `headRefOid` and says `Approval recommended`. Copilot reviews are always `COMMENTED`, so never wait for it to approve.
+      3. For each unresolved thread, fix valid issues, run `npm test` and `npm run build` (skip for docs-only changes), commit and push. Then reply with the commit SHA (or why nothing changed) and resolve:
+         ```powershell
+         gh api graphql -f query='mutation($t:ID!,$b:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$t,body:$b}){comment{url}}}' -f t=<THREAD_ID> -f b='Fixed in <SHA>.'
+         gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t}){thread{isResolved}}}' -f t=<THREAD_ID>
+         ```
+      4. Otherwise wait, then go back to step 1 (also after a timeout, exit status 8; give up after three in a row):
+         ```powershell
+         gh event listen --resource <PR_URL> --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1 --timeout 10m
+         ```
     * Always use the `tokoro10g` GitHub CLI account.
     * For 3D visual/geometry tweaks, confirm locally in `?gallery=1` (or dev server) before pushing so Copilot review isn't triggered prematurely on WIP visuals.
 13. **Proactive Review Checklist (Lessons Learned):**
