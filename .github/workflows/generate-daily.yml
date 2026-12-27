@@ -54,6 +54,7 @@ jobs:
       # `main` requires PRs, so push with a deploy key listed in the ruleset bypass.
       # Unlike GITHUB_TOKEN pushes, this also triggers the Pages deployment.
       - name: Commit generated daily stages
+        if: github.ref == 'refs/heads/main'
         env:
           DAILY_DEPLOY_KEY: ${{ secrets.DAILY_DEPLOY_KEY }}
         run: |
