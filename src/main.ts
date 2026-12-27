@@ -587,7 +587,23 @@ function mountStage(stage: StageDefinition): void {
   renderUI(game.getSnapshot());
 
   if (import.meta.env.DEV) {
+    // Scripted moves go through the same GameStateManager rules as pointer input.
+    const canAct = () => screen === 'playing';
     (window as unknown as Record<string, unknown>).__PLUG_DEBUG__ = {
+      plug: (id: string, target: { socket: string } | { adapter: string; port: string }) => {
+        if (!canAct()) return false;
+        const isDevice = Boolean(game.getDevice(id));
+        if ('socket' in target) {
+          return isDevice ? game.placeDevice(id, target.socket) : game.placeAdapter(id, target.socket);
+        }
+        return isDevice
+          ? game.placeDeviceOnAdapter(id, target.adapter, target.port)
+          : game.placeAdapterOnAdapter(id, target.adapter, target.port);
+      },
+      unplug: (id: string) =>
+        canAct() && (game.getDevice(id) ? game.unplugDevice(id) : game.unplugAdapter(id)),
+      rotate: (id: string) =>
+        canAct() && (game.getDevice(id) ? game.rotateDevice(id) : game.rotateAdapter(id)),
       getCoords: () => stageScene.getDebugScreenCoords(),
       getSnapshot: () => game.getSnapshot(),
       goToTutorialStep: (step: number) => {
