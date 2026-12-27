@@ -1,92 +1,95 @@
-# テーブルタップ・バリエーション調査メモ（今後のステージ設計用）
+# Power Strip Variations: Research Notes for Stage Design
 
-現実の電源タップ／OAタップにある構造的バリエーションを、「3Dパズルのギミック・制約・面白さ」の観点で整理した設計メモ。
+Structural variations found in real power strips and office taps, viewed as sources of 3D puzzle gimmicks and constraints.
+
+> **Status:** this is a brainstorming record, not a specification. Some ideas are already implemented, and some (wattage limits, USB PD budgets, polarized plugs, 45° plugs) are now deliberately excluded. [`GDD.md`](GDD.md) is authoritative.
 
 ---
 
-## 1. 差込口の向き・間隔（ピッチ）のバリエーション
+## 1. Socket Direction and Pitch
 
-| バリエーション | 実在モデルの例・特徴 | パズル上の面白さ・ギミック案 |
+| Variation | Real examples | Puzzle idea |
 | :--- | :--- | :--- |
-| **0° / 90° 混在ソケット** | 上面の差込口が縦向き（0°）と横向き（90°）の両方で用意されているOAタップ（サンワサプライ等）。3ピン穴でも向きが異なる。 | 3ピン（向き固定）や大型アダプターを「0°の穴に挿すか、90°の穴に逃がすか」の選択が生まれる。同じプラグでも穴によって張り出し方向が変わる！ |
-| **端だけ広いワイドピッチ** | 通常ピッチの口に加え、一番端の1〜2口だけ間隔が広い（エレコム `ECT-1625` 等）。 | 「デカいACアダプターを端のワイド穴に置く」定石を作る。逆に、ワイド穴を無駄遣いすると詰む設計にできる。 |
-| **回転式差込口（ロータリー / スイング）** | 差込口そのものがクルッと90°〜180°回転するタップ（サンワサプライ `700-TAP049`、Pivot Power等）。 | プラグではなく**タップ側のソケットを回す**ギミック。3ピンなど「プラグが回せない」制約と組み合わせると最高に面白い。 |
-| **斜め差し（45°）** | 差込口が斜め45°に傾いて並んでいるOAタップ。 | L字プラグや幅広アダプターを斜めに逃がして密集配置するパズル（上級ステージ向け）。 |
-| **2列並列レイアウト** | ワイドボディにコンセントが2列（例：3×2、4×2）並んでいるタップ。 | 1列タップと違い「前後（Z方向）の干渉」もシビアに効いてくる。 |
+| **Mixed 0° / 90° sockets** | Office taps with both lengthwise and crosswise top sockets (e.g. Sanwa Supply), including 3-pin ones | Choose whether a 3-pin plug (fixed direction) or a large adapter goes in a 0° or 90° socket. The same plug protrudes differently per socket. |
+| **Wide pitch at the end** | One or two end sockets spaced wider (e.g. Elecom `ECT-1625`) | Put the big adapter in the wide slot; wasting that slot can make the stage unsolvable. |
+| **Rotating / swivel sockets** | Sockets that turn 90°–180° (e.g. Sanwa Supply `700-TAP049`, Pivot Power) | Rotate the **socket** instead of the plug. Pairs well with plugs that cannot be rotated, such as 3-pin. |
+| **45° angled sockets** | Office taps with slanted sockets | Pack L-shaped plugs and wide adapters diagonally (advanced). |
+| **Two parallel rows** | Wide bodies with 3×2 or 4×2 sockets | Front-to-back (Z) interference matters too. |
 
 ---
 
-## 2. 立体・多面構造（3D空間ギミック）
+## 2. Multi-Face and 3D Structures
 
-| バリエーション | 実在モデルの例・特徴 | パズル上の面白さ・ギミック案 |
+| Variation | Real examples | Puzzle idea |
 | :--- | :--- | :--- |
-| **上面＋側面（2面・3面）配置** | 上面と左右の側面に差込口があるスリム／10個口タップ（エレコム等）。 | **本作の3D性を最も活かせる構造！** 側面へ挿すとアダプターが横向きに突き出すため、「机の天板にぶつかる（高さ干渉）」「上面プラグの張り出しと立体交差する」といったリアルな3Dパズルになる。 |
-| **キューブ型タップ** | 立方体の3〜4面にAC口、正面にUSB-A / USB-C PDポートがあるタイプ（CIO Polaris CUBE、Anker Cube等）。 | カメラをグルッと回しながら各面に割り振る3Dパズル。机に接している底面には挿せない・大きなアダプターは机に擦る制約が効く。 |
-| **タワー型タップ** | 縦長タワーの4側面に階層別（2段〜3段）で差込口が並ぶタイプ（サンワサプライ・エレコム等）。 | 「上の段にデカいアダプターを挿すと、下の段に垂れ下がって塞ぐ（重力・縦方向の干渉）」「下段は机と干渉する」など縦方向の立体パズルが作れる。 |
-| **個別スイッチ（障害物）** | 各差込口の横や間に独立したロッカースイッチが並ぶタップ。 | スイッチの突起が物理的な壁（コライダー）になり、幅広アダプターがスイッチに当たって挿さらない・スイッチを覆ってしまう。 |
-| **分岐タップ / 3P→2P変換アダプタ** | 1口を3口に増やすT字・コーナータップや、3ピンを2ピン穴に挿す変換アダプタ（黒D型ボディ＋緑/黄アース線＆U字端子付き）。 | ステージ2〜5向けギミック。2ピン専用タップに3ピンプラグを挿すための変換アイテムとして使え、代わりに**高さが増す・180°反転可能になる・アース線が出る**など3Dパズル上の面白いトレードオフが生まれる！ |
+| **Top + side faces** | Slim or 10-outlet taps (e.g. Elecom) | **Makes the most of 3D.** Side-mounted adapters stick out sideways, hit the desk, or cross over top plugs. |
+| **Cube tap** | AC on 3–4 faces, USB-A / USB-C PD on the front (e.g. CIO Polaris CUBE, Anker Cube) | Orbit the camera to assign faces. The bottom is unusable and large adapters scrape the desk. |
+| **Tower tap** | Sockets on four sides at 2–3 levels (e.g. Sanwa Supply, Elecom) | A big adapter on an upper level blocks the one below; lower levels hit the desk. |
+| **Individual switches** | A rocker switch beside each socket | Switches act as colliders that block wide adapters. |
+| **Splitters / 3P-to-2P adapters** | T and corner taps; black D-shaped converters with a green/yellow ground wire and U terminal | Lets a 3-pin plug use a 2-pin strip, in exchange for **more height, 180° flipping and a ground wire**. |
 
 ---
 
-## 3. 端子・電気的制約のバリエーション
+## 3. Pins and Electrical Constraints
 
-| バリエーション | 実在仕様 | パズル上の面白さ・ギミック案 |
+| Variation | Real-world behavior | Puzzle idea |
 | :--- | :--- | :--- |
-| **2ピン専用穴 vs 3ピン対応穴** | 全部が3ピン対応ではなく、一部だけアース穴付き（または2ピン専用スリムタップ）。 | 3ピンプラグを挿せる穴が限定される（3P→2P変換があれば別だが高さが増える）。 |
-| **USB-A（裏表あり） vs USB-C（裏表なし）** | USB-Aは極性があり裏だと刺さらない。USB-Cはリバーシブルで高出力（PD 20W〜65W）。 | USB-Aは反転の手間があり出力も低い（12W）。USB-Cは裏表なしで速く高出力だがポート数が少ない。 |
-| **USB-C PD 同時使用時の出力低下** | 単ポート使用時は65Wだが、2ポート同時使用すると45W+20W等に分配される仕様。 | 応用ステージ向け。「ノートPCをUSB-Cに挿すと単体なら動くが、スマホもUSB-Cに挿すとPCが出力不足になる」という現代的なジレンマ。 |
-| **合計1500W上限（過負荷）** | 日本の電源タップは全体で1500Wまで。 | Stage 6（1500Wの限界）向け。大電力家電を同時に挿すとブレーカーが落ちる／どの分岐に逃がすかの判断。 |
-| **抜け止め（ひねりロック式）** | プラグを挿してから右に少しひねって固定するOAタップ。 | 操作バリエーションとして「挿して回してロック」を入れることも可能（RTA向けはテンポと要相談）。 |
+| **2-pin-only vs grounded sockets** | Only some sockets have a ground hole, or none | Limits where 3-pin plugs can go without a converter. |
+| **USB-A (one way) vs USB-C (reversible)** | USB-A has a right side up; USB-C is reversible and supports PD 20–65W | USB-A needs flipping and is weaker (12W); USB-C is easy and strong but has few ports. |
+| **Reduced USB-C PD output when shared** | 65W alone, split such as 45W + 20W with two ports | "The laptop works alone on USB-C, but not once the phone joins." *(Excluded: wattage.)* |
+| **1500W total limit** | Japanese power strips are rated for 1500W | Decide where to place high-power appliances so the breaker does not trip. *(Excluded: wattage.)* |
+| **Twist-to-lock sockets** | Insert, then twist right to lock | A "plug, turn, lock" action (check the effect on speedrun tempo). |
 
 ---
 
-## 4. プラグ・変換アダプター側のバリエーション（今後の登場アイテム）
+## 4. Plugs and Converters
 
-| バリエーション | 実在モデルの例・特徴 | パズル上の面白さ・ギミック案 |
+| Variation | Real examples | Puzzle idea |
 | :--- | :--- | :--- |
-| **45°斜め出し・極薄フラット3ピンプラグ** | アメリカの電源タップ・家電コードで定番の超薄型3ピンプラグ（NEMA 5-15P 45° Angle Flat Plug）。角丸フラット頭＋斜め45°方向へ出る硬い溝付きコードブーツ。 | ① **超薄型（ロープロファイル）**なので、側面差し時の壁クリアランスや、背の高い張り出しアダプターの下に潜り込ませる3D立体パズルが作れる。<br>② **3ピンで向き固定＋斜め45°へコード根元が出る**ため、真下の穴は避けられるが斜め隣の穴やスイッチと干渉する独特なパズル性がある。 |
-| **2P-3P 変換アダプター（アース線付き）** | 3ピン（アース付き）プラグを2ピン専用穴に挿すための黒D型変換プラグ。緑/黄のストライプアース線＋U字端子付き。 | 2ピン専用タップに3ピンプラグを挿せるようになる救済＆パズルアイテム。噛ませると**高さが1段増し、さらに180°反転できる**ようになる代わり、高所干渉やアース線の取り回しが変わる。 |
-| **極性付き2ピンプラグ（片刃ワイド・北米NEMA 1-15P）** | 左のニュートラル刃だけ幅が広い2ピンプラグ。 | 日本の一般的な2ピンと違い、**2ピンなのに180°反転すると刺さらない**（0°のみOK）という意表を突く上級ギミックとして使える。 |
-| **L字・スイング2ピンプラグ** | 刃の根元が首振り（スイング）して横向きに折れる薄型プラグ。 | 上に出っ張らない代わりに横へコード根元が張り出す。 |
+| **45° ultra-flat 3-pin plug** | Common on US strips and appliance cords (NEMA 5-15P 45° angle flat plug) | 1. **Very low profile:** clears walls on side sockets and slides under tall overhangs.<br>2. **Fixed direction with a 45° cord exit:** avoids the socket directly below but can hit diagonal neighbors or switches. |
+| **2P-3P converter with ground wire** | Black D-shaped converter with a striped ground wire and U terminal | Rescue item: adds one level of height and allows 180° flipping, but changes high-level clearance and wire routing. |
+| **Polarized 2-pin plug** | One wider neutral blade (North American NEMA 1-15P) | Unlike Japanese 2-pin plugs, it **only fits one way**. *(Excluded.)* |
+| **L-shaped / swivel 2-pin plug** | Thin plugs that fold sideways at the blade base | Does not stick up, but the cord base sticks out sideways. |
 
 ---
 
-## 5. 今後のステージ割り当て案（GDDの5ステージ＋発展案）
+## 5. Early Stage Roadmap Proposal (Superseded)
+Kept for reference; see the stage table in [`GDD.md`](GDD.md) for what was built.
 
-* **Stage 1（実装済み）:** 基本の1列タップ（AC×4［3P対応・0°統一］＋ USB-A×2 ＋ 主電源スイッチ）
-* **Stage 2（縦横ミックス）:** **上面ソケットが 0° と 90° 混在** ＋ **2ピン専用穴／3ピン対応穴の混在** ＋ USB-C 登場
-* **Stage 3（上面＋側面タップ）:** **上面＋側面（横差し）の2面タップ**。側面差しで机とのクリアランス＆上面との3D交差を攻略
-* **Stage 4（出力と個別スイッチの罠）:** **個別スイッチ付きワイドピッチタップ** ＋ **USB-C PD（高出力）とUSB-A（低出力）のトリアージ**
-* **Stage 5（タコ足・回転ソケット）:** **回転式差込口 or 分岐タップ（T字・3P変換）**で3次元的に空間を逃がす応用
-* **Stage 6（最終決戦：キューブ／タワー型 or 2列10個口）:** 多面配置・0°/90°混在・3ピン固定・USB-A裏表・出力制約の総決算
+* **Stage 1:** basic inline strip (4× grounded AC at 0°, 2× USB-A, main switch)
+* **Stage 2 (mixed directions):** top sockets mixed 0°/90°, mixed 2-pin and grounded sockets, USB-C introduced
+* **Stage 3 (top + side):** two faces; solve desk clearance and crossings with top plugs
+* **Stage 4 (output and switches):** wide-pitch tap with individual switches; USB-C PD vs USB-A triage
+* **Stage 5 (octopus wiring):** rotating sockets or splitters (T, 3P converter) to free up space
+* **Stage 6 (finale):** cube, tower or two-row 10-outlet tap combining all constraints
 
 ---
 
-## 6. コアロジック拡張メモ（`src/core/types.ts` 向け）
+## 6. Core Logic Extension Ideas (`src/core/types.ts`)
 
-現在の `SocketDefinition` に以下を追加するだけで、上記ほぼすべてのタップを同じ衝突判定エンジンでそのまま表現できる：
+Most of the strips above can reuse the same collision engine through `SocketDefinition`. `normal`, `baseRotation` and `supports3Pin` now exist; `rotatable` is still only an idea.
 
 ```ts
 export interface SocketDefinition {
-  // 既存: id, label, type, maxWatts, x, y, z, acceptedRotations
-  /** 差込口の挿入法線（上面: {0,1,0}、左側面: {0,0,1}、右側面: {0,0,-1} 等） */
+  // existing: id, label, type, x, y, z
+  /** Insertion normal (top: {0,1,0}; sides: {0,0,1}, {0,0,-1}, etc.) */
   normal?: Vec3;
-  /** ソケット自体のベース角度（0 = 0°, 1 = 90° 等。0°/90°混在タップ用） */
+  /** Base angle of the socket (0 = 0°, 1 = 90°, for mixed taps) */
   baseRotation?: RotationStep;
-  /** 3ピン（アース付き）プラグを受け入れられるか（false なら 2ピン専用穴） */
+  /** Whether a grounded 3-pin plug fits (false = 2-pin only) */
   supports3Pin?: boolean;
-  /** ソケット自体をプレイヤーが回転できるか（回転式タップ用） */
+  /** Idea: whether the player can rotate the socket itself */
   rotatable?: boolean;
 }
 ```
 
 ---
 
-## 7. 追加アイディアメモ（2026-12-25）
+## 7. More Ideas (2026-12-25)
 
-| アイディア | 参考構造・特徴 | パズル上の面白さ・実装メモ |
+| Idea | Structure | Puzzle and implementation notes |
 | :--- | :--- | :--- |
-| **縦横どちらにも挿せる変態ソケット（十字／井桁）** | サンワサプライの「縦も横も間も差せる」タップのような、縦0°・横90°のどちらの向きでも挿せて、さらに隣接スロット間をまたいで挿せる構造。 | 1つの穴で向きが4通り（または間スロット含む自由配置）になり、**「隣とまたいで挿したほうが実は全部収まる」** みたいな逆転パズルが作れる。ソケット定義に `acceptedOrientations`（0°/90°両許可）＋中間仮想スロットの排他グループを持たせれば実現可能。 |
-| **形状を折れるタップ（関節・折り曲げ式）** | 1口ごとのブロックが円柱ヒンジで連結されており、L字・コの字・ジグザグに角度を変えられるタップ。 | プラグ配置だけでなく **「タップ本体そのものの形を曲げて干渉を避ける」** ギミック。机や隣の大型ACアダプターをかわす立体パズルになる（ソルバー負荷を抑えるなら関節は90°単位・数箇所限定が現実的）。 |
-| **変な立体形状のおしゃれタップ（階段状など）** | 段差が付いた階段型タップなど、各ソケットの高さ（`Y`）が階段状にずれているデザインタップ。 | 高低差が最初からあるため、**「高い段のプラグが低い段の上に張り出して立体交差できる」「段差の壁と干渉する」** という直感的で美しい3Dパズルになる。既存の `SocketDefinition.y` と複数 `strip` ボディボックス（障害物）の組み合わせで比較的すぐ作れる。 |
-| **最初から抜けないアダプター／ケーブルが刺さっている開始状態** | ステージ開始時点で特定のソケットにロック済みのプラグや大型アダプター（固定障害物）がすでに挿さっている状態。 | 最初から使える空間や向きが歪められた難問を作れる。既存の `initialSocketId` + `locked: true` のようなフラグを追加してドラッグ／回転を禁止し、ソルバー上は固定障害物として扱えば対応しやすい。 |
+| **Cross / grid sockets** | Like Sanwa Supply taps that accept plugs vertically, horizontally or straddling two slots | Four directions, plus "straddling is what makes it all fit". Could use `acceptedOrientations` and exclusive groups of virtual in-between slots. |
+| **Jointed, bendable tap** | One block per socket, linked by hinges into L, U or zigzag shapes | **Bend the strip itself** to avoid collisions. To limit solver load, use a few joints in 90° steps. |
+| **Stepped or sculpted tap** | Sockets at different heights (`Y`) | Plugs on high steps can cross over low ones, and step walls get in the way. Buildable with `SocketDefinition.y` and multiple strip body boxes. |
+| **Pre-installed, locked items** | Plugs or adapters already in sockets at the start | Distorts the usable space. Add something like `initialSocketId` + `locked: true`, block dragging and rotating, and treat it as a fixed obstacle in the solver. |
