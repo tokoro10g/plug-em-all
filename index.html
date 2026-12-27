@@ -95,7 +95,6 @@
             </div>
 
             <div class="tool-buttons">
-              <button type="button" class="icon-btn" id="btn-reset" title="リスタート (Esc)">↺</button>
               <button type="button" class="icon-btn" id="btn-camera" title="視点を戻す">🎥</button>
               <button type="button" class="icon-btn" id="btn-mute" title="音声オン/オフ">🔊</button>
               <button type="button" class="icon-btn" id="btn-home" title="タイトル画面へ">🏠</button>
@@ -108,7 +107,19 @@
 
         <!-- Floating Zoom Controls (visible during gameplay) -->
         <div class="zoom-controls hidden" id="zoom-controls" aria-label="Zoom">
-          <button type="button" class="zoom-btn" id="btn-hint" title="ヒント">💡</button>
+          <button type="button" class="zoom-btn" id="btn-reset" title="リスタート (Esc)">
+            <!-- SVG rather than text glyphs: Safari's font metrics leave emoji and ↺ off center. -->
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 12a8 8 0 1 0 2.34-5.66L4 8.7" />
+              <path d="M4 3.7v5h5" />
+            </svg>
+          </button>
+          <button type="button" class="zoom-btn" id="btn-hint" title="ヒント">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 17c0-2.5-3-3.8-3-8a6 6 0 0 1 12 0c0 4.2-3 5.5-3 8z" fill="#fde047" />
+              <path d="M9.5 20h5M10.5 22.5h3" />
+            </svg>
+          </button>
           <button type="button" class="zoom-btn" id="btn-zoom-in" title="ズームイン">＋</button>
           <button type="button" class="zoom-btn" id="btn-zoom-out" title="ズームアウト">−</button>
         </div>
@@ -299,7 +310,7 @@
 
         <div class="tutorial-panel hidden" id="tutorial-panel">
           <div class="tutorial-top-row">
-            <span class="tutorial-step-badge" id="tutorial-step-badge">1 / 5  ドラッグ</span>
+            <span class="tutorial-step-badge" id="tutorial-step-badge">1 / 6  ドラッグ</span>
             <div class="tutorial-dots" id="tutorial-dots"></div>
           </div>
           <div class="tutorial-title" id="tutorial-title">ドラッグして挿し込む</div>

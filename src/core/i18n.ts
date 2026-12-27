@@ -220,29 +220,34 @@ const STRINGS: Record<Language, UIStrings> = {
     tutorialDoneTitle: '🏠 タイトルに戻る',
     tutorialSteps: [
       {
-        badge: '1 / 5  ドラッグ',
+        badge: '1 / 6  ドラッグ',
         title: 'ドラッグして挿し込む',
         desc: 'プラグを掴んで、対応するコンセントやUSB口へドロップ！外へ伸びるケーブルを全部つなげばクリア（空きポートや未使用アダプターがあってもOK）。',
       },
       {
-        badge: '2 / 5  干渉チェック',
+        badge: '2 / 6  干渉チェック',
         title: 'ぶつかると赤く警告',
         desc: 'スイッチや隣のプラグ・ケーブルに当たるとNG。空いている穴へ逃がそう！',
       },
       {
-        badge: '3 / 5  タップ回転',
+        badge: '3 / 6  タップ回転',
         title: 'タップで90°ずつ回転',
         desc: 'プラグをタップすると90°回転！向きを180°変えるだけで干渉を避けられることも。',
       },
       {
-        badge: '4 / 5  USB & 充電器',
+        badge: '4 / 6  USB & 充電器',
         title: 'USBの引き抜き・裏表・付け替え',
         desc: 'USBコネクタだけ抜いて直挿しや別充電器への付け替えOK！裏表が逆ならタップで反転。',
       },
       {
-        badge: '5 / 5  リセット & 視点',
+        badge: '5 / 6  ヒント',
+        title: '困ったら 💡 ヒント',
+        desc: '右下の 💡 で次の一手を表示！緑の半透明と同じ場所・向きに合わせよう。使うと回数が記録されます。',
+      },
+      {
+        badge: '6 / 6  リセット & 視点',
         title: '↺ リセットと視点回転',
-        desc: '右上の ↺（またはEsc）で盤面をリセット！空白ドラッグで視点も回せます。',
+        desc: '右下の ↺（またはEsc）で盤面をリセット！空白ドラッグで視点も回せます。',
       },
     ],
     titleHint: 'ドラッグで挿抜 ・ タップで90°回転 ・ 空白ドラッグで視点回転',
@@ -379,27 +384,32 @@ const STRINGS: Record<Language, UIStrings> = {
     tutorialDoneTitle: '🏠 Back to Title',
     tutorialSteps: [
       {
-        badge: '1 / 5  DRAG',
+        badge: '1 / 6  DRAG',
         title: 'Drag & Drop to Plug In',
         desc: 'Grab any plug and drop it onto a matching AC outlet or USB port! Connect all outward-extending cables to clear (unused ports or adapters are OK).',
       },
       {
-        badge: '2 / 5  COLLISION',
+        badge: '2 / 6  COLLISION',
         title: 'Avoid Physical Interference',
         desc: 'Red glow means it hits a switch, plug, or cable. Move it to a clear spot!',
       },
       {
-        badge: '3 / 5  TAP ROTATE',
+        badge: '3 / 6  TAP ROTATE',
         title: 'Tap to Rotate 90°',
         desc: 'Tap a plug to spin it 90°. Flipping an offset brick 180° often clears tight spaces!',
       },
       {
-        badge: '4 / 5  USB & CHARGERS',
+        badge: '4 / 6  USB & CHARGERS',
         title: 'Unplug, Flip & Reuse USB Bricks',
         desc: 'Pull just the USB connector to plug directly or swap bricks! Tap twice if upside-down.',
       },
       {
-        badge: '5 / 5  RESET & ORBIT',
+        badge: '5 / 6  HINT',
+        title: 'Stuck? Tap 💡',
+        desc: 'It shows one next move: match the green ghost’s spot and direction. Hints used are counted.',
+      },
+      {
+        badge: '6 / 6  RESET & ORBIT',
         title: '↺ Reset & Camera Orbit',
         desc: 'Hit ↺ (or Esc) anytime to reset the board! Drag empty space to orbit the view.',
       },

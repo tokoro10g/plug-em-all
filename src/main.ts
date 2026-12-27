@@ -300,6 +300,8 @@ const tutorial = new TutorialController({
   cursorEl: tutorialCursorEl,
   rippleEl: tutorialRippleEl,
   resetBtnEl: btnReset,
+  hintBtnEl: btnHint,
+  showHint: (hint) => (hint ? showHint(hint) : clearHint()),
   onStepChange: () => {
     tutorialCompleteOverlayEl.classList.add('hidden');
     renderTutorialPanel();
@@ -346,7 +348,7 @@ function startTutorialMode(): void {
   tutorialCompleteOverlayEl.classList.add('hidden');
   titleOverlayEl.classList.add('hidden');
   hudTopEl.classList.remove('hidden');
-  zoomControlsEl.classList.add('hidden');
+  zoomControlsEl.classList.remove('hidden');
   tutorialPanelEl.classList.remove('hidden');
   screen = 'tutorial';
   syncTitlePullToRefreshState();
@@ -817,7 +819,7 @@ function clearHint(): void {
 }
 
 function syncHintPins(): void {
-  if (!activeHint || screen !== 'playing') return;
+  if (!activeHint || (screen !== 'playing' && screen !== 'tutorial')) return;
   const piece = activeHint.kind === 'device'
     ? stageScene.getDeviceCenterWorld(activeHint.id)
     : stageScene.getAdapterCenterWorld(activeHint.id);
@@ -853,6 +855,13 @@ function showHintMessage(message: string): void {
   hintMessageEl.classList.remove('hidden');
 }
 
+function showHint(hint: Exclude<HintResult, { type: 'unavailable' }>): void {
+  activeHint = hint;
+  stageScene.setHintHighlight(hint);
+  showHintMessage(hint.type === 'place' ? getStrings(lang).hintPlace : getStrings(lang).hintMove);
+  syncHintPins();
+}
+
 function requestHint(): void {
   if (screen !== 'playing') return;
   const wasSearching = hintWorker !== null;
@@ -872,10 +881,7 @@ function requestHint(): void {
         showHintMessage(getStrings(lang).hintUnavailable);
         return;
       }
-      activeHint = result;
-      stageScene.setHintHighlight(result);
-      showHintMessage(result.type === 'place' ? getStrings(lang).hintPlace : getStrings(lang).hintMove);
-      syncHintPins();
+      showHint(result);
     };
     worker.onerror = (event) => {
       if (hintWorker !== worker) return;
@@ -1047,7 +1053,8 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         ? !state.orientation.every((v, i) => v === hint.orientation[i])
         : event.type === 'rotated' || event.type === 'adapter_rotated';
     }
-    if (!keepHint) clearHint();
+    // The tutorial drives its own hint highlight across scripted moves.
+    if (!keepHint && screen !== 'tutorial') clearHint();
   }
   const t = getStrings(lang);
   const { stage, evaluation } = snap;
@@ -1493,11 +1500,13 @@ btnInspect.addEventListener('click', () => {
   backGuard.arm(); // Back returns to the result card
   resultOverlayEl.classList.add('hidden');
   btnReturnResult.classList.remove('hidden');
+  zoomControlsEl.classList.remove('hidden');
 });
 
 btnReturnResult.addEventListener('click', () => {
   backGuard.disarm();
   btnReturnResult.classList.add('hidden');
+  zoomControlsEl.classList.add('hidden');
   resultOverlayEl.classList.remove('hidden');
 });
 

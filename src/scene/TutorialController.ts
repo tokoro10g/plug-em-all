@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { GameStateManager } from '../core/gameState';
+import { findHint, type HintResult } from '../core/hint';
 import type { StageScene } from './StageScene';
 
-export const TUTORIAL_STEP_COUNT = 5;
+export const TUTORIAL_STEP_COUNT = 6;
 
 export interface TutorialDeps {
   getGame: () => GameStateManager;
@@ -11,6 +12,9 @@ export interface TutorialDeps {
   cursorEl: HTMLElement;
   rippleEl: HTMLElement;
   resetBtnEl: HTMLElement;
+  hintBtnEl: HTMLElement;
+  /** Shows the same highlight, ghost, capsule and markers as in play; null clears them. */
+  showHint: (hint: Exclude<HintResult, { type: 'unavailable' }> | null) => void;
   onStepChange: (stepIndex: number) => void;
   onComplete: () => void;
 }
@@ -63,9 +67,11 @@ export class TutorialController {
     this.deps.cursorEl.classList.remove('grabbing');
     this.deps.rippleEl.classList.add('hidden');
     this.deps.resetBtnEl.classList.remove('tutorial-pulse');
+    this.deps.hintBtnEl.classList.remove('tutorial-pulse');
 
     if (resetVisuals) {
       const scene = this.deps.getScene();
+      this.deps.showHint(null);
       scene.clearDemoDrag();
       scene.setDemoHighlight(null);
       scene.resetCamera();
@@ -303,7 +309,7 @@ export class TutorialController {
     if (stepIdx < TUTORIAL_STEP_COUNT - 1) {
       this.goToStep(stepIdx + 1, true);
     } else {
-      // All 5 tutorial steps completed -> hide cursor & trigger completion modal!
+      // All tutorial steps completed -> hide cursor & trigger completion modal!
       this.deps.cursorEl.classList.add('hidden');
       this.deps.cursorEl.classList.remove('grabbing');
       this.deps.resetBtnEl.classList.remove('tutorial-pulse');
@@ -317,11 +323,14 @@ export class TutorialController {
 
     scene.clearDemoDrag();
     scene.setDemoHighlight(null);
+    this.deps.showHint(null);
     this.deps.resetBtnEl.classList.remove('tutorial-pulse');
+    this.deps.hintBtnEl.classList.remove('tutorial-pulse');
 
     // Only reset the board when jumping manually to a step (or starting from Step 0).
     // During continuous playback, every step inherits the previous step's live board state!
-    if (!continuous || stepIdx === 0) {
+    // The hint step always starts from its own board, so there is something left to suggest.
+    if (!continuous || stepIdx === 0 || stepIdx === 4) {
       game.restartFresh();
       this.deps.cursorEl.classList.add('hidden');
       if (stepIdx === 2) {
@@ -335,6 +344,13 @@ export class TutorialController {
         game.rotateDevice('laptop', false);
         game.rotateDevice('laptop', false);
       } else if (stepIdx === 4) {
+        game.unplugDevice('phone');
+        game.unplugDevice('earbuds');
+        game.placeDevice('monitor', 'ac-3', false);
+        game.placeDevice('laptop', 'ac-1', false);
+        game.rotateDevice('laptop', false);
+        game.rotateDevice('laptop', false);
+      } else if (stepIdx === 5) {
         game.placeDevice('lamp', 'ac-2', false);
         game.placeDevice('monitor', 'ac-3', false);
         game.placeDevice('laptop', 'ac-1', false);
@@ -352,6 +368,8 @@ export class TutorialController {
       case 3:
         return this.stepUsbAndChargers(token);
       case 4:
+        return this.stepHint(token);
+      case 5:
         return this.stepResetThenOrbit(token);
       default:
         return false;
@@ -516,7 +534,51 @@ export class TutorialController {
     return this.holdCursorAtWorld(() => scene.getDeviceCenterWorld('earbuds')!, 600, token);
   }
 
-  /** Step 5: FIRST tap ↺ Reset button to clear the board, THEN sweep camera orbit smoothly! */
+  /** Step 5: Tap 💡, then follow the green ghost. */
+  private async stepHint(token: number): Promise<boolean> {
+    const game = this.deps.getGame();
+    const scene = this.deps.getScene();
+
+    scene.resetCamera();
+    if (!(await this.wait(380, token))) return false;
+
+    const btnPt = this.getElementCenterInViewport(this.deps.hintBtnEl);
+    this.deps.hintBtnEl.classList.add('tutorial-pulse');
+    if (!(await this.enterCursorFromCenterToScreen(btnPt.x, btnPt.y, token, 580))) return false;
+    this.setCursorScreen(btnPt.x, btnPt.y, true);
+    this.triggerRippleAt(btnPt.x, btnPt.y);
+
+    const hint = findHint(game.getSnapshot());
+    if (hint.type !== 'place' || hint.kind !== 'device' || !('socketId' in hint.target)) {
+      console.error('Unexpected tutorial hint:', hint);
+      return true;
+    }
+    const { id, orientation } = hint;
+    const { socketId } = hint.target;
+    this.deps.showHint(hint);
+    if (!(await this.wait(360, token))) return false;
+    this.setCursorScreen(btnPt.x, btnPt.y, false);
+    this.deps.hintBtnEl.classList.remove('tutorial-pulse');
+    if (!(await this.wait(900, token))) return false;
+
+    const getPos = () => scene.getDeviceCenterWorld(id)!;
+    const socketPos = scene.getSocketWorldPos(socketId)!;
+    if (!(await this.enterCursorFromCenterToWorld(getPos, token))) return false;
+    if (!(await this.animateDragEntity('device', id, socketPos, 900, token))) return false;
+    scene.clearDemoDrag();
+    game.placeDevice(id, socketId, false);
+
+    const matches = () => game.getSnapshot().placements[id].orientation.every((v, i) => v === orientation[i]);
+    for (let turns = 0; turns < 3 && !matches(); turns++) {
+      if (!(await this.holdCursorAtWorld(getPos, 500, token))) return false;
+      if (!(await this.animateTapEntity('device', id, token))) return false;
+    }
+    scene.setDemoHighlight(null);
+    this.deps.showHint(null);
+    return this.holdCursorAtWorld(getPos, 700, token);
+  }
+
+  /** Step 6: FIRST tap ↺ Reset button to clear the board, THEN sweep camera orbit smoothly! */
   private async stepResetThenOrbit(token: number): Promise<boolean> {
     const game = this.deps.getGame();
     const scene = this.deps.getScene();

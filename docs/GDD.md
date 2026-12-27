@@ -91,6 +91,8 @@ Times slower than the B threshold earn rank C.
 * Generator versions are frozen (currently up to `v3`) so old links keep working.
 
 ### Shared Links for New Players
+The hint button (explained in the tutorial) sits in the bottom-right column, below Reset.
+
 Players who have not unlocked the Daily Challenge first see a gate offering the tutorial, the main stages, or playing the shared board anyway.
 
 ### Generated Board Layouts
