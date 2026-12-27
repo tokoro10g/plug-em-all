@@ -76,6 +76,16 @@ jobs:
             exit 0
           fi
           git commit -m "chore(daily): pre-generate upcoming daily challenges"
-          git push origin HEAD:daily-data
+          for attempt in 1 2 3; do
+            if git push origin HEAD:daily-data; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Push rejected; rebasing onto latest daily-data (attempt $attempt)..."
+            git fetch origin daily-data
+            git rebase FETCH_HEAD
+          done
           # GITHUB_TOKEN pushes don't trigger workflows, but workflow_dispatch does
           gh workflow run deploy-pages.yml --ref main
