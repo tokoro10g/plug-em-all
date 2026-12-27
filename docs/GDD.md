@@ -22,7 +22,7 @@ Compared with similar games (flat 2D, untimed, slow-paced):
 ## 3. Art Direction
 Responsiveness (especially 60fps on phones and iPad Safari) and readability come first.
 * **Color and material:** mostly black and white plugs, adapters and cables, like real power accessories. Generated stages add occasional accent cable finishes (orange, silver braided).
-* **Shading:** light flat style; outline and glow only for hover, selection and conflicts. Cables are opaque where they collide and fade out beyond that.
+* **Shading:** light flat style; outline and glow only for hover, selection and conflicts. Cables are opaque near the plug and fade out toward the end; the whole drawn length collides.
 * **Camera:** angled top-down view, rotatable by dragging, with zoom. Each stage with an intro line first focuses on its gimmick. On clear, the camera moves to a fixed showcase angle for the screenshot.
 * **Layout:** from portrait phone to square desktop; minimal text, maximum 3D play area.
 
@@ -51,7 +51,7 @@ There is **no power management** (wattage, USB PD budgets). The only question is
   * Grounded 3-pin AC: one direction only; grounded sockets only
   * USB-A: only fits the right way up
   * USB-C: used in random and daily stages
-* **Collision (3D AABB):** adapter bodies, the rigid part of each cable, the power switch, the strip body and cord, and the desk surface.
+* **Collision (3D AABB):** adapter bodies, each cable including its faded tail, the power switch, the strip body and cord, and the desk surface.
 * **Plug shapes:** straight, bulky wall-wart (side or top cable exit, normal or cross-wise blades), side-exit and rigid L-shaped. Side-exit and L-shaped connectors appear only in daily and `v3` random stages (not main stages).
 * **Reusable adapters:** 1- and 2-port USB chargers (several body shapes), 2P-3P converter, 3-way taps and rigid extensions. Adapters can be chained.
 

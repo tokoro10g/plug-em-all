@@ -24,7 +24,7 @@ src/
     parts.ts            # Reusable plug & adapter factory catalog
     stages.ts           # Main stage definitions (`STAGES`), colors, surface themes, rank thresholds
     stageThemes.ts      # Generated-stage palettes + cosmetic USB finishes (independent PRNG)
-    collision.ts        # 3D AABB collision (plugs, solid cable segments, strip body, cord, desk)
+    collision.ts        # 3D AABB collision (plugs, cables incl. faded tail, strip body, cord, desk)
     boardEvaluator.ts   # Multi-pass board evaluation (seating, orientation, interference, chains)
     gameState.ts        # GameStateManager: snap, rotate, daisy-chain, timer, rank, events
     achievements.ts     # SPECIAL_ACHIEVEMENTS registry (runtime + solver verification)

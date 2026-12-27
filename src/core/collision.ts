@@ -50,7 +50,7 @@ const DEFAULT_CABLE_SOLID_LENGTH = 1.6;
 const DEFAULT_CABLE_FADE_LENGTH = 0.75;
 const DEFAULT_CABLE_RADIUS = 0.055;
 
-/** Resolve the solid (collidable) and fade (visual-only) lengths of a cable exit. */
+/** Resolve the solid (opaque) and fade lengths of a cable exit; both parts collide. */
 export function resolveCableMetrics(cableExit: CableExit): {
   solidLength: number;
   fadeLength: number;
@@ -64,10 +64,11 @@ export function resolveCableMetrics(cableExit: CableExit): {
   return { solidLength, fadeLength, radius, collidable };
 }
 
-/** Build the local-space axis-aligned box for the solid collidable portion of a straight cable. */
+/** Build the local-space axis-aligned box for a straight cable, including its faded tail. */
 export function getCableLocalBox(cableExit: CableExit): LocalBox | null {
-  const { solidLength, radius, collidable } = resolveCableMetrics(cableExit);
+  const { solidLength, fadeLength, radius, collidable } = resolveCableMetrics(cableExit);
   if (!collidable) return null;
+  const length = solidLength + fadeLength;
 
   const mag = Math.hypot(cableExit.dirX, cableExit.dirY, cableExit.dirZ);
   if (mag < 1e-6) return null;
@@ -76,14 +77,14 @@ export function getCableLocalBox(cableExit: CableExit): LocalBox | null {
   const dz = cableExit.dirZ / mag;
 
   const thickness = radius * 2;
-  const w = Math.abs(dx) > 0.5 ? solidLength : thickness;
-  const h = Math.abs(dy) > 0.5 ? solidLength : thickness;
-  const d = Math.abs(dz) > 0.5 ? solidLength : thickness;
+  const w = Math.abs(dx) > 0.5 ? length : thickness;
+  const h = Math.abs(dy) > 0.5 ? length : thickness;
+  const d = Math.abs(dz) > 0.5 ? length : thickness;
 
   return {
-    cx: cableExit.x + dx * (solidLength / 2),
-    cy: cableExit.y + dy * (solidLength / 2),
-    cz: cableExit.z + dz * (solidLength / 2),
+    cx: cableExit.x + dx * (length / 2),
+    cy: cableExit.y + dy * (length / 2),
+    cz: cableExit.z + dz * (length / 2),
     w,
     h,
     d,
