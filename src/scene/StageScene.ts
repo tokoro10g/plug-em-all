@@ -799,7 +799,6 @@ export class StageScene {
       if (syncedAdapters.has(adapterId)) return;
       const ad = this.game.getAdapter(adapterId);
       const adState = snap.adapters[adapterId];
-      const adEval = snap.evaluation.adapters[adapterId];
       const visual = this.adapterVisuals.get(adapterId);
       if (!ad || !adState || !visual) return;
 
@@ -822,7 +821,8 @@ export class StageScene {
       if (adState.socketId) {
         const sock = this.game.getSocket(adState.socketId);
         if (sock) {
-          const isMisaligned = adEval?.status === 'wrong_orientation';
+          // Not evaluation.status: a collision replaces 'wrong_orientation' with 'conflict'.
+          const isMisaligned = !this.game.isOrientationAccepted3D(sock, ad.pinType, adState.orientation);
           const n = sock.normal ?? { x: 0, y: 1, z: 0 };
           const slotOff = getSeatedAnchorOffset(
             sock.type,
@@ -910,7 +910,6 @@ export class StageScene {
     // 2. Update all devices (direct on strip, hosted inside any adapter port, or resting on desk!)
     for (const dev of snap.stage.devices) {
       const placement = snap.placements[dev.id];
-      const evaluation = snap.evaluation.devices[dev.id];
       const visual = this.ensurePlugVisual(dev.id);
       if (!visual || !placement) continue;
 
@@ -924,9 +923,12 @@ export class StageScene {
       if (placement.socketId) {
         const socket = this.game.getSocket(placement.socketId);
         if (socket) {
-          const isMisaligned = evaluation.status === 'wrong_orientation';
           const n = socket.normal ?? { x: 0, y: 1, z: 0 };
           const devVariant = dev.variants[placement.mode];
+          // Not evaluation.status: a collision replaces 'wrong_orientation' with 'conflict'.
+          const isMisaligned =
+            Boolean(devVariant) &&
+            !this.game.isOrientationAccepted3D(socket, devVariant!.pinType, placement.orientation);
           const slotOff = devVariant
             ? getSeatedAnchorOffset(
                 socket.type,
