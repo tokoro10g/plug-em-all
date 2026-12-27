@@ -839,6 +839,11 @@ function syncHintPins(): void {
       continue;
     }
     const point = stageScene.projectWorldToViewport(pos);
+    if (point.z < -1 || point.z > 1) {
+      offscreen = true;
+      el.classList.add('hidden');
+      continue;
+    }
     offscreen ||= point.x < 18 || point.x > width - 18 || point.y < 90 || point.y > height - 18;
     el.style.left = `${Math.max(18, Math.min(width - 18, point.x))}px`;
     el.style.top = `${Math.max(90, Math.min(height - 18, point.y))}px`;

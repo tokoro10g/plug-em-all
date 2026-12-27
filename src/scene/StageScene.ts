@@ -490,7 +490,7 @@ export class StageScene {
   }
 
   /** Project a 3D world point to pixel coordinates inside the viewport container (for tutorial pointer). */
-  public projectWorldToViewport(worldPos: THREE.Vector3): { x: number; y: number } {
+  public projectWorldToViewport(worldPos: THREE.Vector3): { x: number; y: number; z: number } {
     this.camera.updateMatrixWorld();
     const projected = worldPos.clone().project(this.camera);
     const w = this.container.clientWidth || 1;
@@ -498,6 +498,7 @@ export class StageScene {
     return {
       x: (projected.x * 0.5 + 0.5) * w,
       y: (-projected.y * 0.5 + 0.5) * h,
+      z: projected.z,
     };
   }
 
