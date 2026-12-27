@@ -151,6 +151,12 @@ Daily and random stages show 1–5 stars. They come from the exact solver soluti
 | ★★ | ≤ 30% |
 | ★ | > 30% |
 
+**Future improvement:** the solution rate is only a rough proxy for how hard a board feels.
+* With spare sockets, players have many ways out, so boards are often rated harder than they play.
+* When there are few solutions, it can be easy to see what does not fit, so the placement is predictable.
+
+A better rating would account for both, for example by measuring how often sensible-looking moves lead to a dead end.
+
 ### Sharing
 * Result card PNG (1200×630) with the board screenshot
 * One-tap sharing to X, Bluesky, Threads, LINE or clipboard; Web Share API on mobile
