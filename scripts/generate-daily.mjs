@@ -44,14 +44,11 @@ async function main() {
   });
 
   try {
-    const { ARCHETYPE_LIST, generateDailyStage, getTodayDateKey, shiftDateKey } = await server.ssrLoadModule(
-      '/src/core/stageGenerator.ts'
-    );
+    const { getTodayDateKey, shiftDateKey } = await server.ssrLoadModule('/src/core/seededRandom.ts');
+    const { generateThemedDailyStage } = await server.ssrLoadModule('/src/core/dailyGenerator.ts');
     const startKey = start ?? getTodayDateKey();
     console.log(`Generating ${days} daily stage(s) starting from ${startKey} -> public/daily/`);
 
-    // Cycle through all 5 Daily-exclusive archetypes so consecutive days NEVER share the same strip shape
-    const baseEpochDays = Math.floor(Date.parse(`${startKey}T00:00:00Z`) / 86_400_000);
     for (let i = 0; i < days; i++) {
       const dateKey = shiftDateKey(startKey, i);
       const filePath = path.join(OUT_DIR, `${dateKey}.json`);
@@ -59,13 +56,12 @@ async function main() {
         console.log(`  skip ${dateKey} (already exists)`);
         continue;
       }
-      const arch = ARCHETYPE_LIST[((baseEpochDays + i) % ARCHETYPE_LIST.length + ARCHETYPE_LIST.length) % ARCHETYPE_LIST.length];
       const t0 = performance.now();
-      const result = generateDailyStage(dateKey, arch);
+      const result = generateThemedDailyStage(dateKey);
       const ms = (performance.now() - t0).toFixed(1);
       await fs.writeFile(filePath, `${JSON.stringify(result)}\n`, 'utf8');
       console.log(
-        `  wrote ${dateKey}.json [${result.archetype}] pat=${result.patterns} rate=${(result.solutionRate * 100).toFixed(2)}% (${ms}ms)`
+        `  wrote ${dateKey}.json [${result.theme}/${result.family}] pat=${result.patterns} rate=${(result.solutionRate * 100).toFixed(2)}% (${ms}ms)`
       );
     }
 

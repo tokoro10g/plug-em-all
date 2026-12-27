@@ -43,15 +43,15 @@ export interface CableExit {
   dirX: number;
   dirY: number;
   dirZ: number;
-  /** Solid (collidable, 100% opaque) cable length from the exit point. */
+  /** Opaque cable length from the exit point. */
   solidLength?: number;
-  /** Visual fade-out tail length drawn beyond solidLength (non-collidable). */
+  /** Fade-out tail length drawn beyond solidLength (also collides). */
   fadeLength?: number;
   /** Cable cross-section radius for both rendering and collision box. */
   radius?: number;
   /** Legacy total length fallback if solidLength is omitted. */
   length?: number;
-  /** Whether the solid cable segment participates in collision detection (default true). */
+  /** Whether the cable participates in collision detection (default true). */
   collidable?: boolean;
 }
 

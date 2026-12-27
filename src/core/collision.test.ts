@@ -12,10 +12,18 @@ import {
   getSeatedAnchorOffset,
   getSocketSeatedAnchor,
   getStripEnvironmentObstacles,
+  getCableLocalBox,
 } from './collision';
 import { buildSocketBaseOrientation, ORIENTATION_IDENTITY, orientationFromYStep } from './orientation';
 import { createLShapedUsbACable, createUsbACable } from './parts';
 import type { AdapterPortDefinition, SocketDefinition } from './types';
+
+describe('cable collision', () => {
+  it('covers the faded tail as well as the opaque length', () => {
+    const box = getCableLocalBox({ x: 0, y: 1, z: 0, dirX: 0, dirY: 1, dirZ: 0, solidLength: 1.2, fadeLength: 0.5 })!;
+    expect(box.cy + box.h / 2).toBeCloseTo(2.7);
+  });
+});
 
 describe('getInitialRotation', () => {
   it('starts L-shaped USB cables cable-up but keeps straight USB-A upside-down starts', () => {

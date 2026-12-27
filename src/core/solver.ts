@@ -591,97 +591,130 @@ function analyzeMultiPortOrChainStage(
   const placedAdapters: PlacedAdapterNode[] = [];
   const occupiedSlots = new Set<string>();
 
-  // Evaluate all device placements on a given valid adapter-tree configuration
-  function solveDevicesOnAdapterLayout(openSlots: VirtualPortSlot[]): void {
-    const adapterBoxes: Box3D[] = placedAdapters.flatMap((n) => n.boxes);
-    const perDevCands: {
-      devIdx: number;
-      slotKey: string;
-      entry: SolutionEntry;
-      boxes: Box3D[];
-      hitsObstacle: boolean;
-      geoKey: string;
-      assignKey: string;
-      routeBucket: 'ac' | 'usb-a' | 'usb-c';
-    }[][] = stage.devices.map((dev, devIdx) => {
-      const list: {
-        devIdx: number;
-        slotKey: string;
-        entry: SolutionEntry;
-        boxes: Box3D[];
-        hitsObstacle: boolean;
-        geoKey: string;
-        assignKey: string;
-        routeBucket: 'ac' | 'usb-a' | 'usb-c';
-      }[] = [];
-      const modes: PortType[] = (['ac', 'usb-a', 'usb-c'] as PortType[]).filter((m) =>
-        Boolean(dev.variants[m])
-      );
+  // Geometry shared across adapter layouts: candidates per (slot placement, device) and overlap results
+  interface Candidate {
+    id: number;
+    devIdx: number;
+    slotKey: string;
+    entry: SolutionEntry;
+    boxes: Box3D[];
+    hitsStrip: boolean;
+    geoKey: string;
+    assignKey: string;
+    routeBucket: 'ac' | 'usb-a' | 'usb-c';
+    adapterHits: Map<string, boolean>;
+    plugHits: Map<number, boolean>;
+  }
+  const slotCache = new Map<string, Candidate[][]>();
+  let nextCandidateId = 0;
 
-      for (const mode of modes) {
-        const variant = getActiveVariant(dev, mode);
-        for (const slot of openSlots) {
-          if (slot.type !== mode) continue;
-          for (const step of [0, 1, 2, 3] as RotationStep[]) {
-            const ori = multiplyOrientation(slot.expectedBaseOri, orientationFromYStep(step));
-            if (!checker.isOrientationAcceptedForBase(slot.expectedBaseOri, variant.pinType, slot.supports3Pin, ori)) {
-              continue;
-            }
-            const devOff = getSeatedAnchorOffset(slot.type, slot.supports3Pin, slot.expectedBaseOri, variant.pinType);
-            const boxes = getPlugWorldBoxes(
-              variant,
-              {
-                x: slot.anchor.x + devOff.x,
-                y: slot.anchor.y + devOff.y,
-                z: slot.anchor.z + devOff.z,
-              },
-              ori
-            );
-            const hitsObs =
-              allObstacles.some((obs) => boxes.some((b) => boxesIntersect(b, obs.box))) ||
-              boxListsIntersect(boxes, adapterBoxes);
-            const chainSig =
-              slot.adapterChain.length > 0
-                ? slot.adapterChain.map((c) => `${c.adapterId}:${c.portId}`).join('>')
-                : null;
-            const routeBucket: 'ac' | 'usb-a' | 'usb-c' =
-              slot.adapterId !== null || mode === 'ac'
-                ? 'ac'
-                : mode === 'usb-a'
-                  ? 'usb-a'
-                  : 'usb-c';
+  function candidatesForSlot(slot: VirtualPortSlot): Candidate[][] {
+    const signature = `${slot.key}|${slot.rootSocketId}|${Object.values(slot.anchor).join(',')}|${slot.expectedBaseOri.join(',')}|${slot.adapterChain
+      .map((c) => `${c.adapterId}:${c.portId}:${c.orientation.join(',')}`)
+      .join('>')}`;
+    let perDevice = slotCache.get(signature);
+    if (perDevice) return perDevice;
 
-            list.push({
-              devIdx,
-              slotKey: slot.key,
-              entry: {
-                deviceId: dev.id,
-                mode,
-                socketId: slot.rootSocketId,
-                adapterId: slot.adapterId,
-                portId: slot.portId,
-                adapterChain: slot.adapterChain.length > 0 ? slot.adapterChain : undefined,
-                rotationStep: step,
-                orientation: ori,
-                adapterOrientation:
-                  slot.adapterChain.length > 0
-                    ? slot.adapterChain[slot.adapterChain.length - 1].orientation
-                    : null,
-              },
-              boxes,
-              hitsObstacle: hitsObs,
-              geoKey: makeGeometryKey(dev.id, mode, slot.rootSocketId, chainSig, boxes),
-              assignKey: `${dev.id}${chainSig ? `(${chainSig})` : ''}@${slot.rootSocketId}`,
-              routeBucket,
-            });
-          }
+    const chainSig =
+      slot.adapterChain.length > 0
+        ? slot.adapterChain.map((c) => `${c.adapterId}:${c.portId}`).join('>')
+        : null;
+    perDevice = stage.devices.map((dev, devIdx) => {
+      const list: Candidate[] = [];
+      const variant = dev.variants[slot.type] ? getActiveVariant(dev, slot.type) : null;
+      if (!variant) return list;
+      for (const step of [0, 1, 2, 3] as RotationStep[]) {
+        const ori = multiplyOrientation(slot.expectedBaseOri, orientationFromYStep(step));
+        if (!checker.isOrientationAcceptedForBase(slot.expectedBaseOri, variant.pinType, slot.supports3Pin, ori)) {
+          continue;
         }
+        const devOff = getSeatedAnchorOffset(slot.type, slot.supports3Pin, slot.expectedBaseOri, variant.pinType);
+        const boxes = getPlugWorldBoxes(
+          variant,
+          {
+            x: slot.anchor.x + devOff.x,
+            y: slot.anchor.y + devOff.y,
+            z: slot.anchor.z + devOff.z,
+          },
+          ori
+        );
+        list.push({
+          id: nextCandidateId++,
+          devIdx,
+          slotKey: slot.key,
+          entry: {
+            deviceId: dev.id,
+            mode: slot.type,
+            socketId: slot.rootSocketId,
+            adapterId: slot.adapterId,
+            portId: slot.portId,
+            adapterChain: slot.adapterChain.length > 0 ? slot.adapterChain : undefined,
+            rotationStep: step,
+            orientation: ori,
+            adapterOrientation:
+              slot.adapterChain.length > 0
+                ? slot.adapterChain[slot.adapterChain.length - 1].orientation
+                : null,
+          },
+          boxes,
+          hitsStrip: allObstacles.some((obs) => boxes.some((b) => boxesIntersect(b, obs.box))),
+          geoKey: makeGeometryKey(dev.id, slot.type, slot.rootSocketId, chainSig, boxes),
+          assignKey: `${dev.id}${chainSig ? `(${chainSig})` : ''}@${slot.rootSocketId}`,
+          routeBucket: slot.adapterId !== null || slot.type === 'ac' ? 'ac' : slot.type,
+          adapterHits: new Map(),
+          plugHits: new Map(),
+        });
       }
       return list;
     });
+    slotCache.set(signature, perDevice);
+    return perDevice;
+  }
+
+  function hitsAdapter(cand: Candidate, node: PlacedAdapterNode, nodeKey: string): boolean {
+    let hit = cand.adapterHits.get(nodeKey);
+    if (hit === undefined) {
+      hit = boxListsIntersect(cand.boxes, node.boxes);
+      cand.adapterHits.set(nodeKey, hit);
+    }
+    return hit;
+  }
+
+  function plugsCollide(a: Candidate, b: Candidate): boolean {
+    let hit = a.plugHits.get(b.id);
+    if (hit === undefined) {
+      hit = boxListsIntersect(a.boxes, b.boxes);
+      a.plugHits.set(b.id, hit);
+    }
+    return hit;
+  }
+
+  // Evaluate all device placements on a given valid adapter-tree configuration
+  function solveDevicesOnAdapterLayout(openSlots: VirtualPortSlot[]): void {
+    const nodeKeys = placedAdapters.map(
+      (n) => `${n.adapter.id}|${n.orientation.join(',')}|${Object.values(n.boxes[0]).join(',')}`
+    );
+    const bySlot = openSlots.map(candidatesForSlot);
+    const blocked = new Set<Candidate>();
+    for (const perDevice of bySlot) {
+      for (const list of perDevice) {
+        for (const cand of list) {
+          if (cand.hitsStrip || placedAdapters.some((node, i) => hitsAdapter(cand, node, nodeKeys[i]))) {
+            blocked.add(cand);
+          }
+        }
+      }
+    }
+
+    // Same candidate order as a device -> mode -> slot -> rotation enumeration
+    const perDevCands = stage.devices.map((_, devIdx) =>
+      (['ac', 'usb-a', 'usb-c'] as PortType[]).flatMap((mode) =>
+        openSlots.flatMap((slot, s) => (slot.type === mode ? bySlot[s][devIdx] : []))
+      )
+    );
 
     const usedSlots = new Set<string>();
-    const chosen: (typeof perDevCands)[number][number][] = [];
+    const chosen: Candidate[] = [];
 
     function dfsDev(idx: number): void {
       if (validSolutionCount >= stopAfterSolutions) return;
@@ -747,19 +780,12 @@ function analyzeMultiPortOrChainStage(
       for (const cand of perDevCands[idx]) {
         if (validSolutionCount >= stopAfterSolutions) return;
         if (usedSlots.has(cand.slotKey)) continue;
-        if (cand.hitsObstacle) {
+        if (blocked.has(cand)) {
           totalPinAlignedCombinations += 1;
           obstacleCollision += 1;
           continue;
         }
-        let hitsPlug = false;
-        for (const prev of chosen) {
-          if (boxListsIntersect(prev.boxes, cand.boxes)) {
-            hitsPlug = true;
-            break;
-          }
-        }
-        if (hitsPlug) {
+        if (chosen.some((prev) => plugsCollide(prev, cand))) {
           totalPinAlignedCombinations += 1;
           plugToPlugCollision += 1;
           continue;
