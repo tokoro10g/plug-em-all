@@ -52,7 +52,7 @@ There is **no power management** (wattage, USB PD budgets). The only question is
   * USB-A: only fits the right way up
   * USB-C: used in random and daily stages
 * **Collision (3D AABB):** adapter bodies, the rigid part of each cable, the power switch, the strip body and cord, and the desk surface.
-* **Plug shapes:** straight, bulky wall-wart (side or top cable exit, normal or cross-wise blades), side-exit and rigid L-shaped. Side-exit and L-shaped connectors currently appear only in `v3` random stages (not main or daily stages).
+* **Plug shapes:** straight, bulky wall-wart (side or top cable exit, normal or cross-wise blades), side-exit and rigid L-shaped. Side-exit and L-shaped connectors appear only in daily and `v3` random stages (not main stages).
 * **Reusable adapters:** 1- and 2-port USB chargers (several body shapes), 2P-3P converter, 3-way taps and rigid extensions. Adapters can be chained.
 
 ### Deliberately Excluded
@@ -93,6 +93,31 @@ Times slower than the B threshold earn rank C.
 Players who have not unlocked the Daily Challenge first see a gate offering the tutorial, the main stages, or playing the shared board anyway.
 
 ### Generated Board Layouts
+**Daily boards** combine a parameterized strip family with a theme that changes every day.
+
+| Strip family | Varies |
+| :--- | :--- |
+| Inline | 2–6 sockets, pitch, rotation, switch position, USB ports |
+| Double row | 2–3 columns, spacing, stagger |
+| Cube | Size and which side faces have sockets |
+| Wing | 1–3 top sockets and side sockets |
+| Tower | Size and 2–3 side levels |
+
+| Theme | Parts |
+| :--- | :--- |
+| `brick-wall` | 3–4 bulky adapters |
+| `usb-flood` | Mostly USB cables |
+| `octopus` | Tiny strip expanded with splitters |
+| `monochrome` | Everything in one tone |
+| `one-giant` | One oversized brick among small plugs |
+| `grounded` | Several 3-pin plugs and converters |
+| `bare-strip` | No adapters at all |
+| `bent-cords` | L-shaped and side-exit connectors |
+
+Difficulty is intentionally uneven from day to day.
+
+**Random boards** use these archetypes, each with a "mood" (balanced, brick-heavy, USB party, plug crowd) and possibly a spare decoy adapter.
+
 | Archetype | Layout |
 | :--- | :--- |
 | `wide-end` | Inline strip split by a central switch, with a wide-pitch end |
@@ -100,8 +125,6 @@ Players who have not unlocked the Daily Challenge first see a gate offering the 
 | `cube-compact` | Power cube using top and two side faces |
 | `dual-side-wing` | Slim strip with top and both side faces |
 | `twin-tower-3` | Vertical tower with two side levels and a top socket |
-
-Each board also gets a "mood" (balanced, brick-heavy, USB party, plug crowd) that skews the parts, and may include a spare decoy adapter.
 
 ---
 

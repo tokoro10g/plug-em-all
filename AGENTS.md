@@ -35,7 +35,8 @@ src/
     solverFormat.ts     # Human-readable solver reports
     seededRandom.ts     # Deterministic PRNG and date-key helpers
     generatorProfiles.ts# Frozen generator versions (v1/v2/v3) and feature flags
-    stageGenerator.ts   # Procedural daily/random stage generator (archetypes, moods)
+    stageGenerator.ts   # Procedural random stage generator (frozen per version)
+    dailyGenerator.ts   # Daily boards: parameterized strips and themes
     randomLink.ts       # `#r=` share-hash encode/parse
     dailyClient.ts      # `#d=` hash, date rules, fetch of pre-generated daily JSON
     difficulty.ts       # 1–5 star rating (exact solver rate or Monte Carlo estimate)
@@ -131,7 +132,7 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 
 * **Daily data lives on the `daily-data` branch**, not on `main`, so automation never needs to bypass the `main` ruleset. `public/daily/` is git-ignored. To change published JSON by hand, commit to `daily-data` and re-run `deploy-pages.yml`. Treat that branch as untrusted data: `sync-daily.mjs` only copies date-named files and `index.json`. A `GITHUB_TOKEN` push triggers no workflows, hence the explicit `gh workflow run`.
 * **Daily JSON is a frozen `StageDefinition` snapshot** rendered by current code: keep `types.ts` changes backward compatible. Existing dates are skipped unless `--force`; don't force-regenerate published dates (changes boards players already cleared).
-* The daily generator uses the `v1` prefix (`'plug-em-all-v3'`, despite the name) and classic features, sharing `buildCandidate()` with random links. Gate new parts/RNG calls behind `GeneratorFeatures`.
+* **Daily boards** come from `dailyGenerator.ts` (parameterized strip families × daily themes). Published boards are JSON snapshots, so it can change freely. `stageGenerator.ts` now serves random links only (its `v1` prefix is `'plug-em-all-v3'`, despite the name): keep it frozen and gate new parts/RNG calls there behind `GeneratorFeatures`.
 * `generate-daily.mjs` and `post-daily.mjs` load `src/core/*.ts` through Vite SSR, so those modules must stay Node-loadable.
 * `daily-screenshot.mjs` drives the **live** site and depends on `#btn-shared-gate-play`, `#hud-top`, `#countdown-overlay`, `.game-frame` and `#viewport`; update it when changing that DOM or the shared-link flow. Playwright is installed ad hoc in CI (`npm i --no-save playwright`), not in `package.json`.
 * `daily-data` holds the daily JSON (`public/daily/`) and post images (`images/`); don't delete or force-push it. The old `daily-images` branch is kept only so already-posted image URLs keep working.

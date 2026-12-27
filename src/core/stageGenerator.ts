@@ -71,7 +71,7 @@ export interface GeneratedDailyResult {
 }
 
 /** Shuffle resting items along X and pack them edge-to-edge using exact body widths so zero overlap occurs. */
-function layoutShuffledHomeRow<T extends { homePosition: { x: number; y: number; z: number } }>(
+export function layoutShuffledHomeRow<T extends { homePosition: { x: number; y: number; z: number } }>(
   rng: () => number,
   items: T[],
   getSpan: (item: T) => { minX: number; maxX: number },
