@@ -118,7 +118,7 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 * **Daily challenge (`#d=YYYY-MM-DD`):** pre-generated JSON, unlocked after all main stages are cleared. The title bar lists dates up to the player's local today; shared links allow today + 1 (JST posts opened from earlier timezones).
 * **Random stage (`#r=v<N>-<code>-<seed>`):** generated in the browser by the worker; old links must keep reproducing the same board.
 * **Shared-link gate:** players who haven't unlocked daily get a gate (tutorial / stages / play anyway) instead of jumping straight in.
-* **Dev server only:** `?gallery=1` (parts gallery), `?mega` (huge assembly sandbox), `?preview-gate` (force the shared-link gate), `window.__PLUG_DEBUG__` (`getCoords`, `getSnapshot`, `goToTutorialStep`); all daily dates, including future ones, are unlocked.
+* **Dev server only:** `?gallery=1` (parts gallery), `?mega` (huge assembly sandbox), `?preview-gate` (force the shared-link gate), `window.__PLUG_DEBUG__` (`getCoords`, `getSnapshot`, `goToTutorialStep`, and scripted moves `plug(id, {socket} | {adapter, port})`, `unplug(id)`, `rotate(id)`, which work only while playing); all daily dates, including future ones, are unlocked.
 * **Persistence:** progress lives in `localStorage` key `plug-em-all.progress.v1`, keyed by stage ID (`daily-YYYY-MM-DD` for dailies). Don't break existing saves when changing the schema or IDs.
 
 ---
