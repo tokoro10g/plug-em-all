@@ -17,7 +17,7 @@ on:
         default: false
 
 permissions:
-  contents: write # push screenshots to the daily-images branch
+  contents: write # push screenshots to the daily-data branch
 
 concurrency:
   group: post-daily

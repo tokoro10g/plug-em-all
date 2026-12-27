@@ -127,14 +127,14 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 | :--- | :--- | :--- |
 | `deploy-pages.yml` | push / PR to `main`, manual | `npm test`, `npm run sync-daily`, `npm run build` (job `build`, a required check); deploys on non-PR runs. Does not run `verify-stages`. |
 | `generate-daily.yml` | Sundays 00:00 UTC, manual | Generates upcoming dailies (default 14 days; manual `days` accepts any positive integer, today onward, skipping existing dates), pushes them to `daily-data` and starts `deploy-pages.yml` |
-| `post-daily.yml` | 15:00 UTC (00:00 JST), manual (`date`, `dry_run`) | Checks the JSON is live, screenshots the board, pushes the image to the `daily-images` branch, calls IFTTT (`IFTTT_WEBHOOK_KEY`, `IFTTT_EVENT_NAME` secrets) |
+| `post-daily.yml` | 15:00 UTC (00:00 JST), manual (`date`, `dry_run`) | Checks the JSON is live, screenshots the board, pushes the image to `images/` on `daily-data`, calls IFTTT (`IFTTT_WEBHOOK_KEY`, `IFTTT_EVENT_NAME` secrets) |
 
 * **Daily data lives on the `daily-data` branch**, not on `main`, so automation never needs to bypass the `main` ruleset. `public/daily/` is git-ignored. To change published JSON by hand, commit to `daily-data` and re-run `deploy-pages.yml`. Treat that branch as untrusted data: `sync-daily.mjs` only copies date-named files and `index.json`. A `GITHUB_TOKEN` push triggers no workflows, hence the explicit `gh workflow run`.
 * **Daily JSON is a frozen `StageDefinition` snapshot** rendered by current code: keep `types.ts` changes backward compatible. Existing dates are skipped unless `--force`; don't force-regenerate published dates (changes boards players already cleared).
 * The daily generator uses the `v1` prefix (`'plug-em-all-v3'`, despite the name) and classic features, sharing `buildCandidate()` with random links. Gate new parts/RNG calls behind `GeneratorFeatures`.
 * `generate-daily.mjs` and `post-daily.mjs` load `src/core/*.ts` through Vite SSR, so those modules must stay Node-loadable.
 * `daily-screenshot.mjs` drives the **live** site and depends on `#btn-shared-gate-play`, `#hud-top`, `#countdown-overlay`, `.game-frame` and `#viewport`; update it when changing that DOM or the shared-link flow. Playwright is installed ad hoc in CI (`npm i --no-save playwright`), not in `package.json`.
-* `daily-images` is a data-only branch holding post images; don't delete or force-push it.
+* `daily-data` holds the daily JSON (`public/daily/`) and post images (`images/`); don't delete or force-push it. The old `daily-images` branch is kept only so already-posted image URLs keep working.
 
 ---
 
