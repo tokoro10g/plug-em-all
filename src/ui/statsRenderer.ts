@@ -36,7 +36,6 @@ export function renderStatsModalContent(
     { label: t.statsTotalUsbWrongWay, value: `${stats.totalUsbWrongWay}` },
     { label: t.statsTotalResets, value: `${stats.totalResets}` },
     { label: t.statsTotalHints, value: `${stats.totalHints}` },
-    { label: t.statsMaxCombo, value: `${stats.maxCombo}` },
   ];
 
   els.grid.innerHTML = tiles

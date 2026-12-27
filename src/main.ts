@@ -77,8 +77,6 @@ import { TitlePeekController } from './ui/titlePeek';
 type AppScreen = 'opening_gate' | 'opening' | 'title' | 'tutorial' | 'countdown' | 'playing' | 'cleared';
 
 const viewportEl = document.getElementById('viewport')!;
-const playFxCanvasEl = document.getElementById('play-fx-canvas') as HTMLCanvasElement;
-const comboPopEl = document.getElementById('combo-pop')!;
 const issuePinsLayerEl = document.getElementById('issue-pins-layer')!;
 const hudTopEl = document.getElementById('hud-top')!;
 const stageBadgeEl = document.getElementById('stage-badge')!;
@@ -168,6 +166,7 @@ const btnTutDoneReplay = document.getElementById('btn-tut-done-replay') as HTMLB
 const btnTutDoneTitle = document.getElementById('btn-tut-done-title') as HTMLButtonElement;
 
 const resultOverlayEl = document.getElementById('result-overlay')!;
+const playFxCanvasEl = document.getElementById('play-fx-canvas') as HTMLCanvasElement;
 const resultFxCanvasEl = document.getElementById('result-fx-canvas') as HTMLCanvasElement;
 const resultCardEl = document.getElementById('result-card')!;
 const resultKickerEl = document.getElementById('result-kicker')!;
@@ -285,8 +284,7 @@ const opening = new OpeningController({
   },
 });
 let resultSafetyTimer = 0;
-let comboCount = 0;
-let comboHideTimer = 0;
+let lastPoweredCount = 0;
 let confirmModalMode: 'data' | 'board' | 'home' = 'data';
 let lastSnapshotDataUrl = '';
 let lastResultCardDataUrl = '';
@@ -340,7 +338,6 @@ function renderTutorialPanel(): void {
 
 function startTutorialMode(): void {
   markTutorialSeen();
-  resetCombo();
   playFx.stop();
   clearCountdownTimers();
   hideResultModal();
@@ -762,33 +759,6 @@ function renderTitleScreen(): void {
   });
 }
 
-function resetCombo(): void {
-  comboCount = 0;
-  window.clearTimeout(comboHideTimer);
-  comboPopEl.classList.add('hidden');
-  comboPopEl.classList.remove('animate', 'tier-3', 'tier-4', 'tier-5');
-}
-
-function triggerComboPop(combo: number): void {
-  if (combo < 2 || screen !== 'playing') return;
-  const suffix = combo >= 5 ? ' ✨' : combo >= 4 ? ' 🔥' : combo >= 3 ? ' ⚡' : '!';
-  comboPopEl.textContent = `${combo} COMBO${suffix}`;
-  comboPopEl.classList.remove('hidden', 'animate', 'tier-3', 'tier-4', 'tier-5');
-  if (combo >= 5) comboPopEl.classList.add('tier-5');
-  else if (combo >= 4) comboPopEl.classList.add('tier-4');
-  else if (combo >= 3) comboPopEl.classList.add('tier-3');
-  void comboPopEl.offsetWidth;
-  comboPopEl.classList.add('animate');
-
-  playFx.sparkAt(0.5, 0.22, combo);
-
-  window.clearTimeout(comboHideTimer);
-  comboHideTimer = window.setTimeout(() => {
-    comboPopEl.classList.add('hidden');
-    comboPopEl.classList.remove('animate');
-  }, 860);
-}
-
 function clearLastResultData(): void {
   lastSnapshotDataUrl = '';
   lastResultCardDataUrl = '';
@@ -923,7 +893,6 @@ function showTitleScreen(): void {
   if (window.location.hash.startsWith('#r=') || window.location.hash.startsWith('#d=')) {
     window.history.replaceState(null, '', window.location.href.split('#')[0]);
   }
-  resetCombo();
   playFx.stop();
   tutorial.stop();
   tutorialPanelEl.classList.add('hidden');
@@ -969,7 +938,6 @@ function triggerCountdownVisual(label: string, mode: 'digit' | 'go' | 'intro'): 
 
 function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean): void {
   clearHint();
-  resetCombo();
   playFx.stop();
   tutorial.stop();
   tutorialPanelEl.classList.add('hidden');
@@ -1041,6 +1009,19 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
   countdownTimers.push(goId);
 }
 
+function celebratePowerUp(level: number): void {
+  const frame = playFxCanvasEl.parentElement!.getBoundingClientRect();
+  const pill = powerPillEl.getBoundingClientRect();
+  playFx.sparkAt(
+    (pill.left + pill.width / 2 - frame.left) / frame.width,
+    (pill.top + pill.height / 2 - frame.top) / frame.height,
+    level
+  );
+  powerPillEl.classList.remove('jiggle');
+  void powerPillEl.offsetWidth; // restart the animation
+  powerPillEl.classList.add('jiggle');
+}
+
 function renderUI(snap: GameSnapshot, event?: GameEvent): void {
   if (event && event.type !== 'selected') {
     const hint = activeHint;
@@ -1075,6 +1056,8 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
   timerValueEl.textContent = formatTimeMs(snap.clearTimeMs ?? snap.elapsedMs);
   movesValueEl.textContent = t.hudMoves(snap.moveCount);
 
+  const powerRose = evaluation.poweredCount > lastPoweredCount;
+  lastPoweredCount = evaluation.poweredCount;
   powerCountEl.textContent = `${evaluation.poweredCount} / ${evaluation.totalCount}`;
   powerPillEl.classList.toggle('complete', snap.isCleared);
 
@@ -1097,6 +1080,14 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
 
   if (event && screen !== 'opening') {
     const isPlaying = screen === 'playing';
+    // The clearing move is left to the clear fanfare.
+    const clearing = isPlaying && evaluation.isCleared;
+    if (powerRose && !clearing && event.type !== 'selected' && event.type !== 'reset' && event.type !== 'cleared') {
+      // Level 1 is the plain snap, so the first powered device starts at the first combo tier.
+      const level = evaluation.poweredCount + 1;
+      sfx.playSnap(level);
+      if (isPlaying) celebratePowerUp(level);
+    }
     switch (event.type) {
       case 'placed':
       case 'placed_on_adapter':
@@ -1114,18 +1105,10 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
             totalUsbWrongWay: isUsbWrongWay ? 1 : 0,
           });
         }
-        if (event.valid) {
-          if (isPlaying) {
-            comboCount += 1;
-            incrementStats({ maxCombo: comboCount });
-            sfx.playSnap(comboCount);
-            triggerComboPop(comboCount);
-          } else {
-            sfx.playSnap(1);
-          }
-        } else {
-          resetCombo();
+        if (!event.valid) {
           sfx.playConflict();
+        } else if (!powerRose) {
+          sfx.playSnap();
         }
         break;
       }
@@ -1142,11 +1125,10 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
             totalUsbWrongWay: isUsbWrongWay ? 1 : 0,
           });
         }
-        if (event.valid) {
-          sfx.playRotate();
-        } else {
-          resetCombo();
+        if (!event.valid) {
           sfx.playConflict();
+        } else if (!powerRose) {
+          sfx.playRotate();
         }
         break;
       }
@@ -1155,8 +1137,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         if (isPlaying) {
           incrementStats({ totalDrags: 1 });
         }
-        resetCombo();
-        sfx.playUnplug();
+        if (!powerRose) sfx.playUnplug();
         break;
       case 'cleared': {
         screen = 'cleared';
@@ -1191,7 +1172,6 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         if (isPlaying) {
           incrementStats({ totalResets: 1 });
         }
-        resetCombo();
         hideResultModal();
         stageScene.resetCamera();
         break;
@@ -1413,7 +1393,6 @@ btnConfirmResetYes.addEventListener('click', () => {
   } else if (confirmModalMode === 'home') {
     showTitleScreen();
   } else {
-    resetCombo();
     game.resetStage(true);
     stageScene.resetCamera();
   }

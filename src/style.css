@@ -157,7 +157,7 @@ textarea {
   cursor: grabbing;
 }
 
-/* In-game No-Mistake Combo FX */
+/* In-game plug spark FX */
 .play-fx-canvas {
   position: absolute;
   inset: 0;
@@ -165,49 +165,6 @@ textarea {
   height: 100%;
   pointer-events: none;
   z-index: 12;
-}
-
-.combo-pop {
-  position: absolute;
-  top: max(68px, calc(env(safe-area-inset-top) + 58px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 13;
-  pointer-events: none;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  padding: 5px 16px;
-  border-radius: 999px;
-  color: #ffffff;
-  background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%);
-  box-shadow: 0 8px 22px rgba(2, 132, 199, 0.38);
-  white-space: nowrap;
-}
-
-.combo-pop.tier-3 {
-  font-size: 22px;
-  background: linear-gradient(135deg, #f59e0b 0%, #facc15 100%);
-  color: #0f172a;
-  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.45);
-}
-
-.combo-pop.tier-4 {
-  font-size: 24px;
-  background: linear-gradient(135deg, #ef4444 0%, #f59e0b 100%);
-  color: #ffffff;
-  box-shadow: 0 10px 28px rgba(239, 68, 68, 0.5);
-}
-
-.combo-pop.tier-5 {
-  font-size: 26px;
-  background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #f59e0b 100%);
-  color: #ffffff;
-  box-shadow: 0 12px 32px rgba(236, 72, 153, 0.55);
-}
-
-.combo-pop.animate {
-  animation: combo-burst 0.85s cubic-bezier(0.16, 1.4, 0.3, 1) forwards;
 }
 
 /* Minimal Single-Row Top HUD */
@@ -287,6 +244,19 @@ textarea {
   background: rgba(22, 163, 74, 0.94);
   color: #ffffff;
   border-color: transparent;
+}
+
+.power-pill.jiggle {
+  animation: power-jiggle 0.5s ease-out;
+}
+
+@keyframes power-jiggle {
+  0% { transform: scale(1) rotate(0); }
+  18% { transform: scale(1.25) rotate(-8deg); }
+  36% { transform: scale(1.18) rotate(7deg); }
+  54% { transform: scale(1.1) rotate(-5deg); }
+  72% { transform: scale(1.04) rotate(3deg); }
+  100% { transform: scale(1) rotate(0); }
 }
 
 .timer-dot {
@@ -2473,28 +2443,5 @@ textarea {
   100% {
     opacity: 1;
     transform: scale(1) translateY(0);
-  }
-}
-
-@keyframes combo-burst {
-  0% {
-    opacity: 0;
-    transform: translateX(-50%) scale(0.55) translateY(10px);
-  }
-  22% {
-    opacity: 1;
-    transform: translateX(-50%) scale(1.12) translateY(0);
-  }
-  42% {
-    opacity: 1;
-    transform: translateX(-50%) scale(1) translateY(0);
-  }
-  78% {
-    opacity: 1;
-    transform: translateX(-50%) scale(1) translateY(-4px);
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(-50%) scale(0.92) translateY(-14px);
   }
 }

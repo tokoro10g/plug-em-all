@@ -180,7 +180,6 @@ export interface UIStrings {
   statsTotalUsbWrongWay: string;
   statsTotalResets: string;
   statsTotalHints: string;
-  statsMaxCombo: string;
   statsCountSuffix: string;
   // Result card renderer
   resultCardBrand: string;
@@ -349,7 +348,6 @@ const STRINGS: Record<Language, UIStrings> = {
     statsTotalUsbWrongWay: 'USB裏表ミス',
     statsTotalResets: 'リセット回数',
     statsTotalHints: 'ヒント使用回数',
-    statsMaxCombo: '最大コンボ',
     statsCountSuffix: '回',
     resultCardBrand: "PLUG 'EM ALL! — 全部挿したい！",
     resultCardSpoilerFree: '🙈 ネタバレ防止',
@@ -513,7 +511,6 @@ const STRINGS: Record<Language, UIStrings> = {
     statsTotalUsbWrongWay: 'USB Flip Fails',
     statsTotalResets: 'Resets',
     statsTotalHints: 'Hints Used',
-    statsMaxCombo: 'Max Combo',
     statsCountSuffix: '×',
     resultCardBrand: "PLUG 'EM ALL!",
     resultCardSpoilerFree: '🙈 Spoiler Free',
