@@ -23,6 +23,7 @@ npm test               # Unit tests (Vitest)
 npm run build          # Type-check and production build
 npm run verify-stages  # Verify main-stage solutions and special achievements
 npm run sweep-stage -- --stage stage-2 --set top-ac-gap=0.78,0.86 --target-rate 10 --sort
+npm run sync-daily     # Fetch daily challenges from the daily-data branch
 npm run generate-daily -- --days 14   # Pre-generate daily challenges
 ```
 

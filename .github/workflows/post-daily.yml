@@ -17,7 +17,7 @@ on:
         default: false
 
 permissions:
-  contents: write # push screenshots to the daily-images branch
+  contents: write # push screenshots to the daily-data branch
 
 concurrency:
   group: post-daily
@@ -40,6 +40,9 @@ jobs:
           npm ci
           npm i --no-save playwright
           npx playwright install --with-deps chromium
+
+      - name: Fetch daily challenges
+        run: npm run sync-daily
 
       - name: Send daily SNS post
         env:

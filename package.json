@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "verify-stages": "node scripts/verify-stages.mjs",
     "sweep-stage": "node scripts/sweep-stage.mjs",
-    "generate-daily": "node scripts/generate-daily.mjs"
+    "generate-daily": "node scripts/generate-daily.mjs",
+    "sync-daily": "node scripts/sync-daily.mjs"
   },
   "dependencies": {
     "three": "^0.174.0"

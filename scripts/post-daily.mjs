@@ -53,7 +53,7 @@ async function loadDifficulty() {
   }
 }
 
-/** Screenshot the board, push it to the `daily-images` branch, and return its raw URL. */
+/** Screenshot the board, push it to `images/` on the `daily-data` branch, and return its raw URL. */
 function buildAndPublishImage(dateKey, difficulty) {
   const out = path.resolve(`daily-shot/${dateKey}.jpg`);
   execFileSync(
@@ -66,26 +66,27 @@ function buildAndPublishImage(dateKey, difficulty) {
     console.log(`GITHUB_REPOSITORY not set; image saved locally only: ${out}`);
     return '';
   }
-  const dir = path.resolve('daily-images-worktree');
+  const dir = path.resolve('daily-data-worktree');
   const git = (args, cwd = dir) => execFileSync('git', args, { cwd, stdio: 'inherit' });
   const remote = `https://x-access-token:${process.env.GITHUB_TOKEN}@github.com/${repo}.git`;
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir);
-  git(['init', '-q', '-b', 'daily-images']);
+  git(['init', '-q', '-b', 'daily-data']);
   git(['config', 'user.name', 'github-actions[bot]']);
   git(['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com']);
   // Retry pull --rebase + push so overlapping runs cannot fail on a non-fast-forward
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      git(['pull', '-q', '--rebase', remote, 'daily-images']);
+      git(['pull', '-q', '--rebase', remote, 'daily-data']);
     } catch {
-      console.log('daily-images branch does not exist yet; creating it.');
+      console.log('daily-data branch does not exist yet; creating it.');
     }
-    fs.copyFileSync(out, path.join(dir, `${dateKey}.jpg`));
-    git(['add', '.']);
+    fs.mkdirSync(path.join(dir, 'images'), { recursive: true });
+    fs.copyFileSync(out, path.join(dir, 'images', `${dateKey}.jpg`));
+    git(['add', 'images']);
     git(['commit', '-q', '-m', `Daily image ${dateKey}`, '--allow-empty']);
     try {
-      git(['push', '-q', remote, 'daily-images']);
+      git(['push', '-q', remote, 'daily-data']);
       break;
     } catch (err) {
       if (attempt === 3) throw err;
@@ -97,7 +98,7 @@ function buildAndPublishImage(dateKey, difficulty) {
       }
     }
   }
-  return `https://raw.githubusercontent.com/${repo}/daily-images/${dateKey}.jpg`;
+  return `https://raw.githubusercontent.com/${repo}/daily-data/images/${dateKey}.jpg`;
 }
 
 async function postToIfttt({ text, url, imageUrl }) {
