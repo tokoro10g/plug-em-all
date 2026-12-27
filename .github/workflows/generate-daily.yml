@@ -17,7 +17,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   generate:
@@ -51,7 +51,11 @@ jobs:
           fi
           npm run generate-daily -- "${ARGS[@]}"
 
+      # `main` requires PRs, so push with a deploy key listed in the ruleset bypass.
+      # Unlike GITHUB_TOKEN pushes, this also triggers the Pages deployment.
       - name: Commit generated daily stages
+        env:
+          DAILY_DEPLOY_KEY: ${{ secrets.DAILY_DEPLOY_KEY }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -61,4 +65,13 @@ jobs:
             exit 0
           fi
           git commit -m "chore(daily): pre-generate upcoming daily challenges"
-          git push
+          if [ -z "$DAILY_DEPLOY_KEY" ]; then
+            echo "DAILY_DEPLOY_KEY secret is not set." >&2
+            exit 1
+          fi
+          KEY_FILE="$RUNNER_TEMP/daily_deploy_key"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          (umask 077 && printf '%s\n' "$DAILY_DEPLOY_KEY" > "$KEY_FILE")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $KEY_FILE -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts -o StrictHostKeyChecking=yes"
+          git push "git@github.com:${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
