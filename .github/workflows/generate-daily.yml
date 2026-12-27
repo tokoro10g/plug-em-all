@@ -17,7 +17,12 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: write # push to the daily-data branch
+  actions: write # start the Pages deployment
+
+concurrency:
+  group: generate-daily
+  cancel-in-progress: false
 
 jobs:
   generate:
@@ -35,6 +40,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Fetch published daily stages
+        run: npm run sync-daily
+
       - name: Generate upcoming daily stages
         env:
           INPUT_DAYS: ${{ github.event.inputs.days }}
@@ -51,8 +59,15 @@ jobs:
           fi
           npm run generate-daily -- "${ARGS[@]}"
 
-      - name: Commit generated daily stages
+      - name: Publish generated daily stages
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          git fetch origin daily-data
+          git worktree add --detach "$RUNNER_TEMP/daily-data" FETCH_HEAD
+          cp public/daily/*.json "$RUNNER_TEMP/daily-data/public/daily/"
+          cd "$RUNNER_TEMP/daily-data"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/daily/
@@ -61,4 +76,6 @@ jobs:
             exit 0
           fi
           git commit -m "chore(daily): pre-generate upcoming daily challenges"
-          git push
+          git push origin HEAD:daily-data
+          # GITHUB_TOKEN pushes don't trigger workflows, but workflow_dispatch does
+          gh workflow run deploy-pages.yml --ref main

@@ -41,6 +41,9 @@ jobs:
           npm i --no-save playwright
           npx playwright install --with-deps chromium
 
+      - name: Fetch daily challenges
+        run: npm run sync-daily
+
       - name: Send daily SNS post
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

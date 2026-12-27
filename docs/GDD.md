@@ -81,7 +81,7 @@ Times slower than the B threshold earn rank C.
 
 ### Daily Challenge (`#d=YYYY-MM-DD`)
 * Unlocked after clearing all main stages.
-* One board per date, generated and solver-verified in advance (`public/daily/`), so everyone plays the same one.
+* One board per date, generated and solver-verified in advance (stored on the `daily-data` branch), so everyone plays the same one.
 * The title screen offers today (local time) and earlier dates. Shared links also accept tomorrow, so posts made at midnight JST open in earlier time zones.
 * A scheduled post announces each day's board with a screenshot and difficulty.
 

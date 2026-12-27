@@ -37,6 +37,9 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Fetch daily challenges
+        run: npm run sync-daily
+
       - name: Build production bundle
         run: npm run build
 

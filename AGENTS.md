@@ -79,13 +79,14 @@ scripts/
   sweep-stage.mjs       # Parameter sweep & hypothesis testing CLI helper
   solver-worker.mjs     # Node worker_threads entry for verify-stages
   generate-daily.mjs    # Pre-generates public/daily/*.json and index.json
+  sync-daily.mjs        # Copies daily JSON from the `daily-data` branch into public/daily/
   post-daily.mjs        # Announces today's (JST) daily via IFTTT webhook
   daily-screenshot.mjs  # Playwright capture of the live daily board for the post image
 docs/
   GDD.md
   POWER_STRIP_VARIATIONS.md
 public/
-  daily/                # Committed daily challenge JSON + index.json manifest
+  daily/                # Git-ignored copy of the daily-data branch (`npm run sync-daily`)
   ogp.jpg               # 16:9 SNS share banner image
   favicon.svg
   x-icon.png            # App icon, also overlaid on daily post images
@@ -102,6 +103,7 @@ npm run test:watch     # Vitest in watch mode
 npm run build          # Type-check (tsc, src/ only) and build production bundle
 npm run preview        # Serve the production build
 npm run verify-stages  # Verify all 5 stages (solution counts, rates, special achievements)
+npm run sync-daily     # Fetch daily JSON (needed to play dailies locally; run before generate-daily)
 npm run generate-daily -- --days 14   # Also: --start YYYY-MM-DD, --force (default 7 days)
 node scripts/post-daily.mjs --date YYYY-MM-DD --dry-run   # Preview the daily SNS post text
 npm run sweep-stage -- --stage stage-2 --set top-ac-gap=0.78,0.86 --target-rate 10 --sort
@@ -123,11 +125,11 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 ## Daily Generation & Automation
 | Workflow | Trigger | What it does |
 | :--- | :--- | :--- |
-| `deploy-pages.yml` | push / PR to `main` | `npm test` + `npm run build` (job `build`, a required check); deploys on non-PR runs. Does not run `verify-stages`. |
-| `generate-daily.yml` | Sundays 00:00 UTC, manual | Generates upcoming dailies (default 14 days; manual `days` accepts any positive integer, today onward, skipping existing dates) and commits `public/daily/` |
+| `deploy-pages.yml` | push / PR to `main`, manual | `npm test`, `npm run sync-daily`, `npm run build` (job `build`, a required check); deploys on non-PR runs. Does not run `verify-stages`. |
+| `generate-daily.yml` | Sundays 00:00 UTC, manual | Generates upcoming dailies (default 14 days; manual `days` accepts any positive integer, today onward, skipping existing dates), pushes them to `daily-data` and starts `deploy-pages.yml` |
 | `post-daily.yml` | 15:00 UTC (00:00 JST), manual (`date`, `dry_run`) | Checks the JSON is live, screenshots the board, pushes the image to the `daily-images` branch, calls IFTTT (`IFTTT_WEBHOOK_KEY`, `IFTTT_EVENT_NAME` secrets) |
 
-* **Known issue:** generation works, but the final `git push` in `generate-daily.yml` goes directly to `main`, which the branch ruleset rejects (failed on 2026-12-27 UTC). Until fixed, generate locally and open a PR before the last date in `public/daily/index.json`. Note also that commits pushed with `GITHUB_TOKEN` don't trigger `deploy-pages.yml`.
+* **Daily data lives on the `daily-data` branch**, not on `main`, so automation never needs to bypass the `main` ruleset. `public/daily/` is git-ignored. To change published JSON by hand, commit to `daily-data` and re-run `deploy-pages.yml`. Treat that branch as untrusted data: `sync-daily.mjs` only copies date-named files and `index.json`. A `GITHUB_TOKEN` push triggers no workflows, hence the explicit `gh workflow run`.
 * **Daily JSON is a frozen `StageDefinition` snapshot** rendered by current code: keep `types.ts` changes backward compatible. Existing dates are skipped unless `--force`; don't force-regenerate published dates (changes boards players already cleared).
 * The daily generator uses the `v1` prefix (`'plug-em-all-v3'`, despite the name) and classic features, sharing `buildCandidate()` with random links. Gate new parts/RNG calls behind `GeneratorFeatures`.
 * `generate-daily.mjs` and `post-daily.mjs` load `src/core/*.ts` through Vite SSR, so those modules must stay Node-loadable.

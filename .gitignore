@@ -4,3 +4,6 @@ dist
 *.local
 
 daily-shot/
+
+# Stored on the daily-data branch; fetch with `npm run sync-daily`
+public/daily/
