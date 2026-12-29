@@ -186,19 +186,41 @@ describe('Reusable AC-to-USB adapter bricks, scoring & Stage 1 solutions', () =>
     expect(fastSnap.tapCount).toBe(8);
     expect(fastSnap.dragCount).toBe(5);
 
-    // Slow clear (past A threshold 9s, within B threshold 15s) -> B rank despite minimal 5 moves!
+    // Slow clear (past A threshold 13.5s, within B threshold 22.5s) -> B despite minimal 5 moves.
     gm.restartFresh();
     gm.placeDevice('lamp', 'ac-1');
     gm.placeDevice('laptop', 'ac-2');
     gm.placeDevice('monitor', 'ac-3');
     gm.placeAdapter('charger-white', 'ac-4');
-    gm.tick(12_000);
+    gm.tick(18_000);
     gm.placeDevice('earbuds', 'usb-a-2');
 
     const slowSnap = gm.getSnapshot();
     expect(slowSnap.isCleared).toBe(true);
     expect(slowSnap.moveCount).toBe(5);
     expect(slowSnap.rank).toBe('B');
+  });
+
+  it('applies the 1.5x rank thresholds inclusively', () => {
+    const gm = new GameStateManager(STAGE_1);
+    expect(gm.computeRank(7_500)).toBe('S');
+    expect(gm.computeRank(7_501)).toBe('A');
+    expect(gm.computeRank(13_500)).toBe('A');
+    expect(gm.computeRank(13_501)).toBe('B');
+    expect(gm.computeRank(22_500)).toBe('B');
+    expect(gm.computeRank(22_501)).toBe('C');
+  });
+
+  it('uses relaxed thresholds for a saved daily snapshot without changing it', () => {
+    const stage = {
+      ...STAGE_1,
+      id: 'daily-2026-01-01',
+      rankThresholds: { S: 1_001, A: 2_001, B: 3_001 },
+    };
+    const gm = new GameStateManager(stage);
+    expect(gm.computeRank(1_501)).toBe('S');
+    expect(gm.computeRank(1_502)).toBe('A');
+    expect(stage.rankThresholds).toEqual({ S: 1_001, A: 2_001, B: 3_001 });
   });
 
   it('formats timer strings accurately', () => {

@@ -1153,7 +1153,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         const saved = recordStageClear(
           stage.id,
           event.clearTimeMs,
-          event.rank,
+          (timeMs) => game.computeRank(timeMs),
           snap.moveCount
         );
         const nowAllCleared = STAGES.every((s) => Boolean(loadProgress().stages[s.id]?.cleared));

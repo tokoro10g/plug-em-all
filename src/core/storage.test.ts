@@ -11,6 +11,7 @@ import {
   recordStageClear,
   type StorageLike,
 } from './storage';
+import type { ClearRank } from './types';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -33,7 +34,8 @@ describe('localStorage progress & best-time persistence', () => {
     expect(initial.cleared).toBe(false);
     expect(initial.bestTimeMs).toBeNull();
 
-    const first = recordStageClear('stage-1', 12_500, 'S', 7, store, 1000);
+    const rankForTime = (timeMs: number): ClearRank => timeMs <= 12_500 ? 'S' : 'A';
+    const first = recordStageClear('stage-1', 12_500, rankForTime, 7, store, 1000);
     expect(first.isNewBest).toBe(true);
     expect(first.prevBestTimeMs).toBeNull();
     expect(first.record.cleared).toBe(true);
@@ -43,7 +45,7 @@ describe('localStorage progress & best-time persistence', () => {
     expect(first.record.clearCount).toBe(1);
 
     // Slower run with fewer moves: bestTimeMs stays 12_500, but minMoves & clearCount update!
-    const slower = recordStageClear('stage-1', 19_000, 'A', 5, store, 2000);
+    const slower = recordStageClear('stage-1', 19_000, rankForTime, 5, store, 2000);
     expect(slower.isNewBest).toBe(false);
     expect(slower.prevBestTimeMs).toBe(12_500);
     expect(slower.record.bestTimeMs).toBe(12_500);
@@ -53,7 +55,7 @@ describe('localStorage progress & best-time persistence', () => {
     expect(slower.record.clearCount).toBe(2);
 
     // Faster run: replaces bestTimeMs and marks isNewBest = true!
-    const faster = recordStageClear('stage-1', 8_200, 'S', 6, store, 3000);
+    const faster = recordStageClear('stage-1', 8_200, rankForTime, 6, store, 3000);
     expect(faster.isNewBest).toBe(true);
     expect(faster.prevBestTimeMs).toBe(12_500);
     expect(faster.record.bestTimeMs).toBe(8_200);
@@ -69,6 +71,18 @@ describe('localStorage progress & best-time persistence', () => {
     expect(getStageRecord('stage-1', store).cleared).toBe(false);
   });
 
+  it('recalculates the saved best rank on a slower replay without changing the best time', () => {
+    const store = createMemoryStorage();
+    recordStageClear('stage-1', 7_000, () => 'A', 7, store, 1000);
+
+    const result = recordStageClear('stage-1', 12_000, (timeMs) => timeMs <= 7_500 ? 'S' : 'A', 5, store, 2000);
+    expect(result.isNewBest).toBe(false);
+    expect(result.record.bestTimeMs).toBe(7_000);
+    expect(result.record.bestTimeMoves).toBe(7);
+    expect(result.record.bestRank).toBe('S');
+    expect(getStageRecord('stage-1', store).bestRank).toBe('S');
+  });
+
   it('gracefully handles corrupted storage payloads', () => {
     const store = createMemoryStorage();
     store.setItem(PROGRESS_STORAGE_KEY, '{not valid json');
@@ -77,8 +91,9 @@ describe('localStorage progress & best-time persistence', () => {
 
   it('persists daily challenge clear state, best time, and best rank independently by date key', () => {
     const store = createMemoryStorage();
-    recordStageClear('daily-2026-12-25', 28_500, 'A', 12, store, 100);
-    recordStageClear('daily-2026-12-25', 19_200, 'S', 10, store, 200);
+    const rankForTime = (timeMs: number): ClearRank => timeMs <= 20_000 ? 'S' : 'A';
+    recordStageClear('daily-2026-12-25', 28_500, rankForTime, 12, store, 100);
+    recordStageClear('daily-2026-12-25', 19_200, rankForTime, 10, store, 200);
 
     const rec = getStageRecord('daily-2026-12-25', store);
     expect(rec.cleared).toBe(true);

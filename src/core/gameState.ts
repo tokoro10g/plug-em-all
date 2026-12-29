@@ -1213,9 +1213,10 @@ export class GameStateManager {
   /** Compute S / A / B / C clear rank strictly from clear time. */
   public computeRank(timeMs: number): ClearRank {
     const t = this.stage.rankThresholds;
-    if (timeMs <= t.S) return 'S';
-    if (timeMs <= t.A) return 'A';
-    if (timeMs <= t.B) return 'B';
+    const multiplier = 1.5;
+    if (timeMs <= t.S * multiplier) return 'S';
+    if (timeMs <= t.A * multiplier) return 'A';
+    if (timeMs <= t.B * multiplier) return 'B';
     return 'C';
   }
 
