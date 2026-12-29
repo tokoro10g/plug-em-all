@@ -123,6 +123,15 @@ const btnDailyDown = document.getElementById('btn-daily-down') as HTMLButtonElem
 const btnTitleTutorial = document.getElementById('btn-title-tutorial') as HTMLButtonElement;
 const btnTitleRandom = document.getElementById('btn-title-random') as HTMLButtonElement;
 const btnTitleStats = document.getElementById('btn-title-stats') as HTMLButtonElement;
+const btnTitleCredit = document.getElementById('btn-title-credit') as HTMLButtonElement;
+const titleKofiLink = document.getElementById('title-kofi-link') as HTMLAnchorElement;
+const creditDialog = document.getElementById('credit-dialog') as HTMLDialogElement;
+const creditHeadingEl = document.getElementById('credit-heading')!;
+const creditOfficialLabelEl = document.getElementById('credit-official-label')!;
+const creditDeveloperLabelEl = document.getElementById('credit-developer-label')!;
+const creditKofiLink = document.getElementById('credit-kofi-link')!;
+const creditLicensesHeadingEl = document.getElementById('credit-licenses-heading')!;
+const btnCreditClose = document.getElementById('btn-credit-close') as HTMLButtonElement;
 const statsOverlayEl = document.getElementById('stats-overlay')!;
 const statsKickerEl = document.getElementById('stats-kicker')!;
 const statsHeadingEl = document.getElementById('stats-heading')!;
@@ -553,7 +562,15 @@ function applyLanguageUI(): void {
   }
   btnTitleTutorial.textContent = t.tutorialButton;
   btnTitleStats.textContent = t.titleStatsBtn;
-
+  btnTitleCredit.textContent = t.titleCreditBtn;
+  creditHeadingEl.textContent = t.titleCreditBtn;
+  creditOfficialLabelEl.textContent = t.creditOfficial;
+  creditDeveloperLabelEl.textContent = t.creditDeveloper;
+  creditKofiLink.textContent = `☕ ${t.creditSupport}`;
+  creditLicensesHeadingEl.textContent = t.creditLicenses;
+  titleKofiLink.setAttribute('aria-label', t.creditSupport);
+  titleKofiLink.title = t.creditSupport;
+  btnCreditClose.textContent = t.statsCloseBtn;
 
   movesPillEl.title = t.hudMovesTooltip;
   btnReset.title = t.resetTooltip;
@@ -1458,6 +1475,13 @@ btnTitleStats.addEventListener('click', () => {
   showStatsModal();
 });
 
+btnTitleCredit.addEventListener('click', () => {
+  creditDialog.showModal();
+  creditHeadingEl.focus();
+});
+
+btnCreditClose.addEventListener('click', () => creditDialog.close());
+
 btnStatsClose.addEventListener('click', () => {
   hideStatsModal();
 });
@@ -1654,6 +1678,13 @@ btnDownloadShot.addEventListener('click', async () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (!stageScene || !game) return;
+  if (creditDialog.open) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      creditDialog.close();
+    }
+    return;
+  }
   if (isShareOpen()) {
     if (e.key === 'Escape') {
       e.preventDefault();
