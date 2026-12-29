@@ -80,13 +80,16 @@ Defined in `src/core/stages.ts`. Stages are unlocked in order. Stage 5 has the i
 
 Times slower than the B threshold earn rank C.
 
+The stage-select screen opens on the main stages until all are cleared. Afterwards it opens on a Challenges tab containing Daily and Random, with the main stages still available in their own tab.
+
 ### Daily Challenge (`#d=YYYY-MM-DD`)
 * Unlocked after clearing all main stages.
 * One board per date, generated and solver-verified in advance (stored on the `daily-data` branch), so everyone plays the same one.
-* The title screen offers today (local time) and earlier dates. Shared links also accept tomorrow, so posts made at midnight JST open in earlier time zones.
+* The stage-select screen initially lists today (local time) and the previous four days, with arrows to browse older available challenges one at a time. Shared links also accept tomorrow and older dates, so posts made at midnight JST open in earlier time zones.
 * A scheduled post announces each day's board with a screenshot and difficulty.
 
 ### Random Stage (`#r=v<N>-<code>-<seed>`)
+* Available from the Challenges tab after clearing all main stages; shared links remain playable via the new-player gate.
 * Generated in the browser from a seed; the link reproduces the same board.
 * Generator versions are frozen (currently up to `v3`) so old links keep working.
 
@@ -162,7 +165,8 @@ A better rating would account for both, for example by measuring how often sensi
 
 ### Sharing
 * Result card PNG (1200×630) with the board screenshot
-* One-tap sharing to X, Bluesky, Threads, LINE or clipboard; Web Share API on mobile
+* The result screen shows a 16:9 board capture and an eye control for inspecting the board.
+* A share modal offers X, Bluesky, Threads, LINE, clipboard, screenshot sharing and image saving; Web Share API on mobile
 * OGP banner for link previews
 
 ---

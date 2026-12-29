@@ -373,17 +373,18 @@ export class StageScene {
     const prevSize = new THREE.Vector2();
     this.renderer.getSize(prevSize);
 
-    // Normalize aspect ratio (1:1) and framing so every device captures the exact same composition!
-    const shotSize = 768;
+    // Keep framing consistent across devices while capturing a 16:9 result image.
+    const shotWidth = 1280;
+    const shotHeight = 720;
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const fixedDistance = THREE.MathUtils.clamp(Math.max(4.15 / tanHalfFov, 2.85 / tanHalfFov), 9.2, 13.5);
 
-    this.camera.aspect = 1;
+    this.camera.aspect = shotWidth / shotHeight;
     this.currentDistance = Math.max(fixedDistance, this.currentDistance * Math.min(prevAspect, 1));
     this.camera.updateProjectionMatrix();
     this.applyCameraPosition();
     this.renderer.setPixelRatio(1);
-    this.renderer.setSize(shotSize, shotSize, false);
+    this.renderer.setSize(shotWidth, shotHeight, false);
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
     const dataUrl = this.renderer.domElement.toDataURL('image/png');

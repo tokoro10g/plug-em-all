@@ -60,7 +60,7 @@ import { StageScene } from './scene/StageScene';
 import { TUTORIAL_STEP_COUNT, TutorialController } from './scene/TutorialController';
 import {
   isDailyUnlockedFromProgress,
-  renderDailyBar as renderDailyBarView,
+  renderDailyList as renderDailyListView,
 } from './ui/dailyBar';
 import { IssuePinOverlay } from './ui/issuePins';
 import { MegaSandboxController } from './ui/megaSandbox';
@@ -74,7 +74,7 @@ import { ShareActionsController } from './ui/shareActions';
 import { renderStatsModalContent } from './ui/statsRenderer';
 import { TitlePeekController } from './ui/titlePeek';
 
-type AppScreen = 'opening_gate' | 'opening' | 'title' | 'tutorial' | 'countdown' | 'playing' | 'cleared';
+type AppScreen = 'opening_gate' | 'opening' | 'title' | 'stage_select' | 'tutorial' | 'countdown' | 'playing' | 'cleared';
 
 const viewportEl = document.getElementById('viewport')!;
 const issuePinsLayerEl = document.getElementById('issue-pins-layer')!;
@@ -101,16 +101,26 @@ const hintPiecePinEl = document.getElementById('hint-piece-pin')!;
 const hintTargetPinEl = document.getElementById('hint-target-pin')!;
 
 const titleOverlayEl = document.getElementById('title-overlay')!;
+const titleCardEl = document.getElementById('title-card')!;
+const stageSelectCardEl = document.getElementById('stage-select-card')!;
+const stageSelectTabsEl = document.getElementById('stage-select-tabs')!;
+const stagePanelEl = document.getElementById('stage-panel')!;
+const unlockedPanelEl = document.getElementById('unlocked-panel')!;
+const btnStageTab = document.getElementById('btn-stage-tab') as HTMLButtonElement;
+const btnUnlockedTab = document.getElementById('btn-unlocked-tab') as HTMLButtonElement;
+const btnTitlePlay = document.getElementById('btn-title-play') as HTMLButtonElement;
+const btnStageSelectBack = document.getElementById('btn-stage-select-back') as HTMLButtonElement;
 const titleKickerEl = document.getElementById('title-kicker')!;
 const titleJpSubtitleEl = document.getElementById('title-jp-subtitle')!;
 const titleProgressPillEl = document.getElementById('title-progress-pill')!;
 const titleStageHintEl = document.getElementById('title-stage-hint')!;
 const titleStageListEl = document.getElementById('title-stage-list')!;
-const btnDailyPlay = document.getElementById('btn-daily-play') as HTMLButtonElement;
-const dailyPlayTitleEl = document.getElementById('daily-play-title')!;
-const dailyPlayMetaEl = document.getElementById('daily-play-meta')!;
-const btnDailyPrev = document.getElementById('btn-daily-prev') as HTMLButtonElement;
-const btnDailyNext = document.getElementById('btn-daily-next') as HTMLButtonElement;
+const btnStageUp = document.getElementById('btn-stage-up') as HTMLButtonElement;
+const btnStageDown = document.getElementById('btn-stage-down') as HTMLButtonElement;
+const dailyListEl = document.getElementById('daily-list')!;
+const dailyListHeadingEl = document.getElementById('daily-list-heading')!;
+const btnDailyUp = document.getElementById('btn-daily-up') as HTMLButtonElement;
+const btnDailyDown = document.getElementById('btn-daily-down') as HTMLButtonElement;
 const btnTitleTutorial = document.getElementById('btn-title-tutorial') as HTMLButtonElement;
 const btnTitleRandom = document.getElementById('btn-title-random') as HTMLButtonElement;
 const btnTitleStats = document.getElementById('btn-title-stats') as HTMLButtonElement;
@@ -181,7 +191,10 @@ const resultMovesEl = document.getElementById('result-moves')!;
 const resultBonusesEl = document.getElementById('result-bonuses')!;
 const resultSnapshotEl = document.getElementById('result-snapshot') as HTMLImageElement;
 
+const shareOverlayEl = document.getElementById('share-overlay')!;
 const shareLabelEl = document.getElementById('share-label')!;
+const btnResultShare = document.getElementById('btn-result-share') as HTMLButtonElement;
+const btnShareClose = document.getElementById('btn-share-close') as HTMLButtonElement;
 const btnShareImage = document.getElementById('btn-share-image') as HTMLButtonElement;
 const btnShareX = document.getElementById('btn-share-x') as HTMLButtonElement;
 const btnShareBsky = document.getElementById('btn-share-bsky') as HTMLButtonElement;
@@ -192,9 +205,8 @@ const btnShareCopy = document.getElementById('btn-share-copy') as HTMLButtonElem
 const btnNextStage = document.getElementById('btn-next-stage') as HTMLButtonElement;
 const btnRetry = document.getElementById('btn-retry') as HTMLButtonElement;
 const btnDownloadShot = document.getElementById('btn-download-shot') as HTMLButtonElement;
-const btnInspect = document.getElementById('btn-inspect') as HTMLButtonElement;
+const btnResultPeek = document.getElementById('btn-result-peek') as HTMLButtonElement;
 const btnResultTitle = document.getElementById('btn-result-title') as HTMLButtonElement;
-const btnReturnResult = document.getElementById('btn-return-result') as HTMLButtonElement;
 
 const sfx = new SoundEffects();
 const playFx = new ResultEffects(playFxCanvasEl);
@@ -204,24 +216,28 @@ let screen: AppScreen = 'title';
 
 /** True while the result modal is hidden so the player can look at the cleared board (View board). */
 const isInspectingBoard = (): boolean =>
-  screen === 'cleared' && !btnReturnResult.classList.contains('hidden');
+  screen === 'cleared' && btnResultPeek.classList.contains('active');
+const isShareOpen = (): boolean =>
+  screen === 'cleared' && !shareOverlayEl.classList.contains('hidden');
 
 // Browser Back (Android button / iOS edge swipe) must not leave the page mid-stage
 const backGuard = createBackGuard({
   isGuardedScreen: () =>
-    screen === 'countdown' || screen === 'playing' || isInspectingBoard() || titlePeek.isActive(),
+    screen === 'stage_select' || screen === 'countdown' || screen === 'playing' || isShareOpen() || isInspectingBoard() || titlePeek.isActive(),
   onBackBlocked: () => {
-    if (isInspectingBoard()) btnReturnResult.click();
+    if (isShareOpen()) closeShareModal();
+    else if (isInspectingBoard()) setResultPeek(false);
     else if (titlePeek.isActive()) setTitlePeek(false);
+    else if (screen === 'stage_select' && pendingSharedGate) hideSharedLinkGate(false);
+    else if (screen === 'stage_select') closeStageSelect();
     else btnHome.click();
   },
 });
 window.addEventListener('popstate', () => {
   backGuard.handlePopState();
 });
-let selectedStageId = STAGES[0].id;
 let dailyEntries: DailyIndexEntry[] = [];
-let dailyIndex = 0;
+let dailyManifestLoaded = false;
 let activeStage: StageDefinition = STAGES[0];
 let game: GameStateManager;
 let stageScene: StageScene;
@@ -348,6 +364,7 @@ function startTutorialMode(): void {
   zoomControlsEl.classList.remove('hidden');
   tutorialPanelEl.classList.remove('hidden');
   screen = 'tutorial';
+  backGuard.disarm();
   syncTitlePullToRefreshState();
 
   if (activeStage.id !== STAGES[0].id) {
@@ -517,6 +534,20 @@ function applyLanguageUI(): void {
   titleJpSubtitleEl.style.visibility = t.titleSubtitle ? 'visible' : 'hidden';
   titleJpSubtitleEl.classList.toggle('hidden', !t.titleSubtitle);
   titleStageHintEl.textContent = t.titleStageHint;
+  stageSelectTabsEl.setAttribute('aria-label', t.stageSelectTabs);
+  btnStageTab.textContent = t.stageSelectStages;
+  btnUnlockedTab.textContent = t.stageSelectUnlocked;
+  btnStageUp.setAttribute('aria-label', t.stageScrollUp);
+  btnStageUp.title = t.stageScrollUp;
+  btnStageDown.setAttribute('aria-label', t.stageScrollDown);
+  btnStageDown.title = t.stageScrollDown;
+  btnTitlePlay.textContent = t.playButton;
+  btnStageSelectBack.textContent = t.titleBtn;
+  dailyListHeadingEl.textContent = t.dailyTitle;
+  btnDailyUp.setAttribute('aria-label', t.dailyScrollUp);
+  btnDailyUp.title = t.dailyScrollUp;
+  btnDailyDown.setAttribute('aria-label', t.dailyScrollDown);
+  btnDailyDown.title = t.dailyScrollDown;
   btnTitleRandom.textContent = t.titleRandomBtn;
   if (pendingSharedGate) {
     renderSharedLinkGate();
@@ -534,12 +565,16 @@ function applyLanguageUI(): void {
   btnHome.title = t.homeTooltip;
   btnZoomIn.title = t.zoomInTooltip;
   btnZoomOut.title = t.zoomOutTooltip;
-  btnReturnResult.textContent = t.returnResult;
+  const resultPeekLabel = isInspectingBoard() ? t.peekShowResult : t.peekBoard;
+  btnResultPeek.title = resultPeekLabel;
+  btnResultPeek.setAttribute('aria-label', resultPeekLabel);
 
   resultKickerEl.textContent = t.resultKicker;
   resultTimeLabelEl.textContent = t.clearTimeLabel;
   resultNewBestEl.textContent = t.newBestBadge;
   shareLabelEl.textContent = t.shareLabel;
+  btnResultShare.textContent = t.shareLabel;
+  btnShareClose.textContent = t.statsCloseBtn;
   btnShareImage.textContent = t.shareWithImageBtn;
   btnShareImage.classList.remove('copied');
   btnShareCopy.textContent = t.copyLabel;
@@ -548,7 +583,6 @@ function applyLanguageUI(): void {
   btnNextStage.textContent = t.nextStageBtn;
   btnRetry.textContent = t.retryBtn;
   btnDownloadShot.textContent = t.saveShotBtn;
-  btnInspect.textContent = t.inspectBtn;
   btnResultTitle.textContent = t.titleBtn;
 
   renderTitleScreen();
@@ -656,44 +690,71 @@ function isDailyUnlocked(): boolean {
   return isDailyUnlockedFromProgress(loadProgress(), isDev);
 }
 
-function renderDailyBar(): void {
-  dailyIndex = renderDailyBarView(
-    {
-      titleEl: dailyPlayTitleEl,
-      metaEl: dailyPlayMetaEl,
-      btnPlay: btnDailyPlay,
-      btnPrev: btnDailyPrev,
-      btnNext: btnDailyNext,
+function bindListPager(
+  list: HTMLElement,
+  up: HTMLButtonElement,
+  down: HTMLButtonElement
+): { update: () => void; reset: () => void } {
+  const visibleCount = 5;
+  let firstVisible = 0;
+  const update = (): void => {
+    const maxFirst = Math.max(0, list.children.length - visibleCount);
+    firstVisible = Math.min(firstVisible, maxFirst);
+    Array.from(list.children).forEach((item, index) => {
+      item.classList.toggle('hidden', index < firstVisible || index >= firstVisible + visibleCount);
+    });
+    up.disabled = firstVisible === 0;
+    down.disabled = firstVisible === maxFirst;
+  };
+  const move = (direction: number): void => {
+    firstVisible = Math.max(0, firstVisible + direction);
+    update();
+  };
+  up.addEventListener('click', () => move(-1));
+  down.addEventListener('click', () => move(1));
+  return {
+    update,
+    reset: () => {
+      firstVisible = 0;
+      update();
     },
-    {
-      lang,
-      isDev,
-      entries: dailyEntries,
-      index: dailyIndex,
-    }
-  );
+  };
+}
+
+const stageListControls = bindListPager(titleStageListEl, btnStageUp, btnStageDown);
+const dailyListControls = bindListPager(dailyListEl, btnDailyUp, btnDailyDown);
+
+function renderDailyList(): void {
+  renderDailyListView(dailyListEl, {
+    lang,
+    entries: dailyEntries,
+    todayKey: getLocalDateKey(),
+    manifestLoaded: dailyManifestLoaded,
+    onPlay: (dateKey) => {
+      if (isDailyUnlocked()) launchDailyStage(dateKey);
+    },
+  });
+  dailyListControls.update();
 }
 
 void loadDailyManifest().then((manifest) => {
+  dailyManifestLoaded = true;
   if (!manifest || manifest.entries.length === 0) {
-    renderDailyBar();
+    renderDailyList();
     return;
   }
-  const todayKey = getLocalDateKey();
-  // Local dev server unlocks all pre-generated dates (including future) for QA playtesting
-  dailyEntries = isDev
-    ? manifest.entries
-    : filterAvailableDailyEntries(manifest.entries, todayKey);
-  const exactIdx = dailyEntries.findIndex((e) => e.dateKey === todayKey);
-  dailyIndex = exactIdx >= 0 ? exactIdx : Math.max(0, dailyEntries.length - 1);
-  renderDailyBar();
+  dailyEntries = manifest.entries;
+  renderDailyList();
 });
 
 function renderTitleScreen(): void {
-  renderDailyBar();
+  renderDailyList();
   const t = getStrings(lang);
   const progress = loadProgress();
   const clearedCount = STAGES.filter((s) => progress.stages[s.id]?.cleared).length;
+  const latestUnlockedId = STAGES.filter(
+    (_, idx) => idx === 0 || Boolean(progress.stages[STAGES[idx - 1].id]?.cleared)
+  ).at(-1)?.id;
   titleProgressPillEl.textContent = `CLEAR ${clearedCount} / ${STAGES.length}`;
   titleProgressPillEl.classList.toggle('all-cleared', clearedCount === STAGES.length && STAGES.length > 0);
 
@@ -705,7 +766,7 @@ function renderTitleScreen(): void {
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `stage-item${stage.id === selectedStageId ? ' selected' : ''}${isUnlocked ? '' : ' locked'}`;
+    btn.className = `stage-item${stage.id === latestUnlockedId ? ' latest' : ''}${isUnlocked ? '' : ' locked'}${isUnlocked && rec.bestRank === 'S' ? ' rank-s' : ''}`;
     btn.dataset.stageId = stage.id;
     btn.disabled = !isUnlocked;
 
@@ -746,7 +807,6 @@ function renderTitleScreen(): void {
 
     if (isUnlocked) {
       btn.addEventListener('click', () => {
-        selectedStageId = stage.id;
         if (stage.number === 1 && !rec.cleared && !hasSeenTutorial()) {
           showSharedLinkGate('stage1', '1', () => startStageWithCountdown(stage, true));
           return;
@@ -757,6 +817,44 @@ function renderTitleScreen(): void {
 
     titleStageListEl.appendChild(btn);
   });
+  stageListControls.update();
+}
+
+function selectStageTab(tab: 'stages' | 'unlocked'): void {
+  const stagesSelected = tab === 'stages';
+  btnStageTab.setAttribute('aria-selected', String(stagesSelected));
+  btnUnlockedTab.setAttribute('aria-selected', String(!stagesSelected));
+  btnStageTab.tabIndex = stagesSelected ? 0 : -1;
+  btnUnlockedTab.tabIndex = stagesSelected ? -1 : 0;
+  stagePanelEl.classList.toggle('hidden', !stagesSelected);
+  unlockedPanelEl.classList.toggle('hidden', stagesSelected);
+  (stagesSelected ? stageListControls : dailyListControls).update();
+}
+
+function openStageSelect(): void {
+  if (screen !== 'title') return;
+  const unlocked = isDailyUnlockedFromProgress(loadProgress(), false);
+  btnUnlockedTab.classList.toggle('hidden', !unlocked);
+  selectStageTab(unlocked ? 'unlocked' : 'stages');
+  screen = 'stage_select';
+  titleCardEl.classList.add('hidden');
+  stageSelectCardEl.classList.remove('hidden');
+  renderTitleScreen();
+  stageListControls.reset();
+  dailyListControls.reset();
+  backGuard.arm();
+  syncTitlePullToRefreshState();
+  (unlocked ? btnUnlockedTab : btnStageTab).focus();
+}
+
+function closeStageSelect(): void {
+  if (screen !== 'stage_select') return;
+  screen = 'title';
+  stageSelectCardEl.classList.add('hidden');
+  titleCardEl.classList.remove('hidden');
+  backGuard.disarm();
+  syncTitlePullToRefreshState();
+  btnTitlePlay.focus();
 }
 
 function clearLastResultData(): void {
@@ -901,6 +999,8 @@ function showTitleScreen(): void {
   hideResultModal();
   clearLastResultData();
   screen = 'title';
+  stageSelectCardEl.classList.add('hidden');
+  titleCardEl.classList.remove('hidden');
   backGuard.disarm();
   syncTitlePullToRefreshState();
   hudTopEl.classList.add('hidden');
@@ -921,7 +1021,7 @@ function showTitleScreen(): void {
     dailyUnlockDescEl.textContent = t.dailyUnlockDesc(STAGES.length);
     btnDailyUnlockPlay.textContent = t.dailyUnlockPlayBtn;
     btnDailyUnlockClose.textContent = t.dailyUnlockCloseBtn;
-    btnDailyUnlockPlay.disabled = dailyEntries.length === 0;
+    btnDailyUnlockPlay.disabled = filterAvailableDailyEntries(dailyEntries).length === 0;
     dailyUnlockOverlayEl.classList.remove('hidden');
   }
 }
@@ -948,7 +1048,6 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
   titleOverlayEl.classList.add('hidden');
   hudTopEl.classList.remove('hidden');
   zoomControlsEl.classList.add('hidden');
-  selectedStageId = stage.id;
   screen = 'countdown';
   backGuard.arm();
   syncTitlePullToRefreshState();
@@ -1239,7 +1338,7 @@ function playResultDopamineSequence(snap: GameSnapshot, saved: ClearRecordResult
 }
 
 function showResultModal(snap: GameSnapshot, saved: ClearRecordResult): void {
-  btnReturnResult.classList.add('hidden');
+  btnResultPeek.classList.add('hidden');
   let opened = false;
 
   const openModalWithShot = (shotDataUrl: string): void => {
@@ -1249,6 +1348,7 @@ function showResultModal(snap: GameSnapshot, saved: ClearRecordResult): void {
     resultSnapshotEl.src = lastSnapshotDataUrl;
     populateResultTexts(snap, saved);
     resultOverlayEl.classList.remove('hidden');
+    btnResultPeek.classList.remove('hidden');
     playResultDopamineSequence(snap, saved);
   };
 
@@ -1269,8 +1369,16 @@ function hideResultModal(): void {
   resultSafetyTimer = 0;
   clearShareTimers();
   clearResultAnimations();
+  shareOverlayEl.classList.add('hidden');
   resultOverlayEl.classList.add('hidden');
-  btnReturnResult.classList.add('hidden');
+  resultOverlayEl.removeAttribute('aria-hidden');
+  btnResultPeek.classList.add('hidden');
+  btnResultPeek.classList.remove('active');
+  btnResultPeek.setAttribute('aria-pressed', 'false');
+  btnResultPeek.title = getStrings(lang).peekBoard;
+  btnResultPeek.setAttribute('aria-label', getStrings(lang).peekBoard);
+  btnResultPeek.querySelector('.result-eye-open')!.classList.remove('hidden');
+  btnResultPeek.querySelector('.result-eye-off')!.classList.add('hidden');
 }
 
 function getCurrentSharePayload(): SharePayload | null {
@@ -1303,23 +1411,17 @@ btnGateLangJa.addEventListener('click', () => setLanguage('ja'));
 btnGateLangEn.addEventListener('click', () => setLanguage('en'));
 
 // Title Screen buttons
-btnDailyPlay.addEventListener('click', () => {
-  if (!isDailyUnlocked()) return;
-  const entry = dailyEntries[dailyIndex];
-  if (!entry) return;
-  launchDailyStage(entry.dateKey);
-});
-
-btnDailyPrev.addEventListener('click', () => {
-  if (dailyEntries.length === 0 || dailyIndex <= 0) return;
-  dailyIndex -= 1;
-  renderDailyBar();
-});
-
-btnDailyNext.addEventListener('click', () => {
-  if (dailyEntries.length === 0 || dailyIndex >= dailyEntries.length - 1) return;
-  dailyIndex += 1;
-  renderDailyBar();
+btnTitlePlay.addEventListener('click', openStageSelect);
+btnStageSelectBack.addEventListener('click', closeStageSelect);
+btnStageTab.addEventListener('click', () => selectStageTab('stages'));
+btnUnlockedTab.addEventListener('click', () => selectStageTab('unlocked'));
+stageSelectTabsEl.addEventListener('keydown', (event) => {
+  if (btnUnlockedTab.classList.contains('hidden')) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
+  event.preventDefault();
+  const stagesSelected = event.key === 'Home' || (event.key !== 'End' && document.activeElement === btnUnlockedTab);
+  selectStageTab(stagesSelected ? 'stages' : 'unlocked');
+  (stagesSelected ? btnStageTab : btnUnlockedTab).focus();
 });
 
 btnTitleRandom.addEventListener('click', () => {
@@ -1333,6 +1435,7 @@ btnSharedGateTutorial.addEventListener('click', () => {
 
 btnSharedGateStages.addEventListener('click', () => {
   hideSharedLinkGate(true);
+  openStageSelect();
 });
 
 btnSharedGatePlay.addEventListener('click', () => {
@@ -1387,7 +1490,6 @@ btnConfirmResetYes.addEventListener('click', () => {
   confirmResetOverlayEl.classList.add('hidden');
   if (confirmModalMode === 'data') {
     clearAllProgress();
-    selectedStageId = STAGES[0].id;
     renderStatsModal();
     renderTitleScreen();
   } else if (confirmModalMode === 'home') {
@@ -1456,7 +1558,27 @@ btnHome.addEventListener('click', () => {
   showTitleScreen();
 });
 
-// 1-Click Share buttons
+function closeShareModal(): void {
+  if (!isShareOpen()) return;
+  shareOverlayEl.classList.add('hidden');
+  resultOverlayEl.removeAttribute('aria-hidden');
+  btnResultPeek.classList.remove('hidden');
+  backGuard.disarm();
+  btnResultShare.focus();
+}
+
+btnResultShare.addEventListener('click', () => {
+  shareOverlayEl.classList.remove('hidden');
+  btnResultPeek.classList.add('hidden');
+  btnShareClose.focus();
+  resultOverlayEl.setAttribute('aria-hidden', 'true');
+  backGuard.arm();
+});
+btnShareClose.addEventListener('click', closeShareModal);
+shareOverlayEl.addEventListener('click', (event) => {
+  if (event.target === shareOverlayEl) closeShareModal();
+});
+
 btnShareImage.addEventListener('click', () => {
   void shareActions.shareWithScreenshot();
 });
@@ -1480,24 +1602,28 @@ btnRetry.addEventListener('click', () => {
   startStageWithCountdown(activeStage, true);
 });
 
-btnInspect.addEventListener('click', () => {
-  backGuard.arm(); // Back returns to the result card
-  resultOverlayEl.classList.add('hidden');
-  btnReturnResult.classList.remove('hidden');
-  zoomControlsEl.classList.remove('hidden');
-});
+function setResultPeek(active: boolean): void {
+  btnResultPeek.classList.toggle('active', active);
+  btnResultPeek.setAttribute('aria-pressed', String(active));
+  btnResultPeek.querySelector('.result-eye-open')!.classList.toggle('hidden', active);
+  btnResultPeek.querySelector('.result-eye-off')!.classList.toggle('hidden', !active);
+  const label = active ? getStrings(lang).peekShowResult : getStrings(lang).peekBoard;
+  btnResultPeek.title = label;
+  btnResultPeek.setAttribute('aria-label', label);
+  resultOverlayEl.classList.toggle('hidden', active);
+  hudTopEl.classList.toggle('hidden', active);
+  zoomControlsEl.classList.toggle('hidden', !active);
+  if (active) backGuard.arm();
+  else backGuard.disarm();
+}
 
-btnReturnResult.addEventListener('click', () => {
-  backGuard.disarm();
-  btnReturnResult.classList.add('hidden');
-  zoomControlsEl.classList.add('hidden');
-  resultOverlayEl.classList.remove('hidden');
-});
+btnResultPeek.addEventListener('click', () => setResultPeek(!isInspectingBoard()));
 
 btnDailyUnlockPlay.addEventListener('click', () => {
   dailyUnlockOverlayEl.classList.add('hidden');
   const todayKey = getLocalDateKey();
-  const entry = dailyEntries.find((e) => e.dateKey === todayKey) ?? dailyEntries[dailyEntries.length - 1];
+  const availableEntries = filterAvailableDailyEntries(dailyEntries, todayKey);
+  const entry = availableEntries.find((e) => e.dateKey === todayKey) ?? availableEntries[availableEntries.length - 1];
   if (entry) launchDailyStage(entry.dateKey);
 });
 
@@ -1522,6 +1648,30 @@ btnDownloadShot.addEventListener('click', async () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (!stageScene || !game) return;
+  if (isShareOpen()) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeShareModal();
+    } else if (e.key === 'Tab') {
+      const buttons = Array.from(shareOverlayEl.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
+  if (isInspectingBoard() && e.key === 'Escape') {
+    e.preventDefault();
+    setResultPeek(false);
+    btnResultPeek.focus();
+    return;
+  }
   if (screen === 'opening_gate') {
     return;
   }
@@ -1549,8 +1699,15 @@ window.addEventListener('keydown', (e) => {
     if (target?.closest('a, button, input, select, textarea, [role="button"]')) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      const stage = STAGES.find((s) => s.id === selectedStageId) ?? STAGES[0];
-      startStageWithCountdown(stage, true);
+      openStageSelect();
+    }
+    return;
+  }
+  if (screen === 'stage_select') {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (pendingSharedGate) hideSharedLinkGate(false);
+      else closeStageSelect();
     }
     return;
   }
