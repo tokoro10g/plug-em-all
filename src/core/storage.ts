@@ -142,7 +142,7 @@ export function getStageRecord(
 export function recordStageClear(
   stageId: string,
   clearTimeMs: number,
-  rank: ClearRank,
+  rankForTime: (timeMs: number) => ClearRank,
   moveCount: number,
   storage: StorageLike | null = getDefaultStorage(),
   nowMs = Date.now()
@@ -151,12 +151,13 @@ export function recordStageClear(
   const existing = data.stages[stageId] ?? createEmptyStageRecord(stageId);
   const prevBestTimeMs = existing.bestTimeMs;
   const isNewBest = prevBestTimeMs === null || clearTimeMs < prevBestTimeMs;
+  const bestTimeMs = isNewBest ? clearTimeMs : prevBestTimeMs;
 
   const updated: StageRecord = {
     stageId,
     cleared: true,
-    bestTimeMs: isNewBest ? clearTimeMs : prevBestTimeMs,
-    bestRank: isNewBest ? rank : existing.bestRank,
+    bestTimeMs,
+    bestRank: rankForTime(bestTimeMs),
     bestTimeMoves: isNewBest ? moveCount : existing.bestTimeMoves,
     minMoves:
       existing.minMoves === null ? moveCount : Math.min(existing.minMoves, moveCount),

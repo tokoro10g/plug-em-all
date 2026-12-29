@@ -138,6 +138,7 @@ export interface PowerStripDefinition {
   obstacles: ObstacleBox[];
 }
 
+/** Stored base cutoffs in milliseconds, multiplied by 1.5 when computing ranks. */
 interface StageRankThresholds {
   S: number; // ms
   A: number; // ms
