@@ -19,13 +19,15 @@ interface Particle {
 const COLORS_DEFAULT = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#ffffff'];
 const COLORS_GOLD = ['#facc15', '#fb923c', '#f59e0b', '#fde047', '#38bdf8', '#f43f5e', '#ffffff'];
 
-/** Lightweight 60fps 2D Canvas confetti + electric spark burst for the clear result screen. */
+/** 2D Canvas confetti and electric sparks for the result screen and gameplay. */
 export class ResultEffects {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private particles: Particle[] = [];
   private rafId = 0;
   private lastTime = 0;
+  private lastFrameTime = 0;
+  private frameInterval = 0;
   private running = false;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -33,10 +35,10 @@ export class ResultEffects {
     this.ctx = canvas.getContext('2d')!;
   }
 
-  private resize(): void {
+  private resize(maxDpr: number): void {
     const parent = this.canvas.parentElement;
     if (!parent) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const w = Math.max(parent.clientWidth, 1);
     const h = Math.max(parent.clientHeight, 1);
     if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
@@ -47,11 +49,11 @@ export class ResultEffects {
   }
 
   public burst(rank: ClearRank, isNewBest: boolean): void {
-    this.resize();
+    this.resize(1);
     const w = this.canvas.parentElement?.clientWidth || 420;
     const h = this.canvas.parentElement?.clientHeight || 600;
     const palette = rank === 'S' || isNewBest ? COLORS_GOLD : COLORS_DEFAULT;
-    const count = rank === 'S' || isNewBest ? 120 : 75;
+    const count = rank === 'S' || isNewBest ? 60 : 40;
 
     // 1. Twin side confetti cannons (bottom-left & bottom-right)
     for (let i = 0; i < count; i++) {
@@ -81,7 +83,7 @@ export class ResultEffects {
     }
 
     // 2. Central electric spark ring burst!
-    const sparkCount = rank === 'S' || isNewBest ? 42 : 24;
+    const sparkCount = rank === 'S' || isNewBest ? 20 : 12;
     for (let i = 0; i < sparkCount; i++) {
       const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.15;
       const speed = 220 + Math.random() * 340;
@@ -105,13 +107,15 @@ export class ResultEffects {
     if (!this.running) {
       this.running = true;
       this.lastTime = performance.now();
+      this.lastFrameTime = this.lastTime - 1000 / 30;
+      this.frameInterval = 1000 / 30 - 1;
       this.loop(this.lastTime);
     }
   }
 
   /** Snappy localized electric spark burst that grows with the level. */
   public sparkAt(normX: number, normY: number, level: number): void {
-    this.resize();
+    this.resize(2);
     const w = this.canvas.parentElement?.clientWidth || 420;
     const h = this.canvas.parentElement?.clientHeight || 600;
     const cx = w * normX;
@@ -147,6 +151,8 @@ export class ResultEffects {
     if (!this.running) {
       this.running = true;
       this.lastTime = performance.now();
+      this.lastFrameTime = this.lastTime;
+      this.frameInterval = 0;
       this.loop(this.lastTime);
     }
   }
@@ -160,6 +166,11 @@ export class ResultEffects {
 
   private loop = (now: number): void => {
     if (!this.running) return;
+    if (now - this.lastFrameTime < this.frameInterval) {
+      this.rafId = requestAnimationFrame(this.loop);
+      return;
+    }
+    this.lastFrameTime = now;
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
 
