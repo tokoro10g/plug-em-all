@@ -11,6 +11,7 @@ import {
   recordStageClear,
   type StorageLike,
 } from './storage';
+import type { ClearRank } from './types';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -33,7 +34,7 @@ describe('localStorage progress & best-time persistence', () => {
     expect(initial.cleared).toBe(false);
     expect(initial.bestTimeMs).toBeNull();
 
-    const rankForTime = (timeMs: number) => timeMs <= 12_500 ? 'S' : 'A';
+    const rankForTime = (timeMs: number): ClearRank => timeMs <= 12_500 ? 'S' : 'A';
     const first = recordStageClear('stage-1', 12_500, rankForTime, 7, store, 1000);
     expect(first.isNewBest).toBe(true);
     expect(first.prevBestTimeMs).toBeNull();
@@ -90,7 +91,7 @@ describe('localStorage progress & best-time persistence', () => {
 
   it('persists daily challenge clear state, best time, and best rank independently by date key', () => {
     const store = createMemoryStorage();
-    const rankForTime = (timeMs: number) => timeMs <= 20_000 ? 'S' : 'A';
+    const rankForTime = (timeMs: number): ClearRank => timeMs <= 20_000 ? 'S' : 'A';
     recordStageClear('daily-2026-12-25', 28_500, rankForTime, 12, store, 100);
     recordStageClear('daily-2026-12-25', 19_200, rankForTime, 10, store, 200);
 

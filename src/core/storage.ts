@@ -151,7 +151,7 @@ export function recordStageClear(
   const existing = data.stages[stageId] ?? createEmptyStageRecord(stageId);
   const prevBestTimeMs = existing.bestTimeMs;
   const isNewBest = prevBestTimeMs === null || clearTimeMs < prevBestTimeMs;
-  const bestTimeMs = isNewBest ? clearTimeMs : prevBestTimeMs;
+  const bestTimeMs = prevBestTimeMs !== null && !isNewBest ? prevBestTimeMs : clearTimeMs;
 
   const updated: StageRecord = {
     stageId,
