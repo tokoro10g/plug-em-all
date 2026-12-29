@@ -730,6 +730,7 @@ function renderDailyList(): void {
     entries: dailyEntries,
     todayKey: getLocalDateKey(),
     manifestLoaded: dailyManifestLoaded,
+    isDev,
     onPlay: (dateKey) => {
       if (isDailyUnlocked()) launchDailyStage(dateKey);
     },
@@ -833,7 +834,7 @@ function selectStageTab(tab: 'stages' | 'unlocked'): void {
 
 function openStageSelect(): void {
   if (screen !== 'title') return;
-  const unlocked = isDailyUnlockedFromProgress(loadProgress(), false);
+  const unlocked = isDailyUnlocked();
   btnUnlockedTab.classList.toggle('hidden', !unlocked);
   selectStageTab(unlocked ? 'unlocked' : 'stages');
   screen = 'stage_select';

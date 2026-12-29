@@ -18,13 +18,16 @@ export interface DailySlot {
   entry: DailyIndexEntry | undefined;
 }
 
-export function getRecentDailySlots(entries: DailyIndexEntry[], todayKey: string): DailySlot[] {
+export function getRecentDailySlots(entries: DailyIndexEntry[], todayKey: string, includeFuture = false): DailySlot[] {
   const entriesByDate = new Map(entries.map((entry) => [entry.dateKey, entry]));
   const recentDates = Array.from({ length: 5 }, (_, offset) => shiftDateKey(todayKey, -offset));
+  const futureDates = includeFuture
+    ? [...entriesByDate.keys()].filter((dateKey) => dateKey > todayKey).sort((a, b) => b.localeCompare(a))
+    : [];
   const olderDates = [...entriesByDate.keys()]
     .filter((dateKey) => dateKey < recentDates[4])
     .sort((a, b) => b.localeCompare(a));
-  return [...recentDates, ...olderDates].map((dateKey) => ({
+  return [...futureDates, ...recentDates, ...olderDates].map((dateKey) => ({
     dateKey,
     entry: entriesByDate.get(dateKey),
   }));
@@ -44,6 +47,7 @@ export interface DailyListRenderState {
   entries: DailyIndexEntry[];
   todayKey: string;
   manifestLoaded: boolean;
+  isDev: boolean;
   onPlay: (dateKey: string) => void;
 }
 
@@ -51,7 +55,7 @@ export function renderDailyList(container: HTMLElement, state: DailyListRenderSt
   const t = getStrings(state.lang);
   const progress = loadProgress();
   container.replaceChildren();
-  for (const { dateKey, entry } of getRecentDailySlots(state.entries, state.todayKey)) {
+  for (const { dateKey, entry } of getRecentDailySlots(state.entries, state.todayKey, state.isDev)) {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.dateKey = dateKey;

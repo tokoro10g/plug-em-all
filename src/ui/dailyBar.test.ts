@@ -49,6 +49,25 @@ describe('recent daily challenges', () => {
     ]);
   });
 
+  it('includes available future dates in development, newest first and without duplicates', () => {
+    const entries = [
+      entry('2027-01-02'),
+      entry('2027-01-04'),
+      entry('2027-01-02'),
+      entry('2026-12-20'),
+    ];
+    expect(getRecentDailySlots(entries, '2027-01-01', true).map((slot) => slot.dateKey)).toEqual([
+      '2027-01-04',
+      '2027-01-02',
+      '2027-01-01',
+      '2026-12-31',
+      '2026-12-30',
+      '2026-12-29',
+      '2026-12-28',
+      '2026-12-20',
+    ]);
+  });
+
   it('formats the calendar weekday in the selected language', () => {
     expect(formatDailyTitle('2026-12-28', 'en')).toBe('2026-12-28 (Mon)');
     expect(formatDailyTitle('2027-01-01', 'ja')).toBe('2027-01-01 (金)');
