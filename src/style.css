@@ -355,8 +355,7 @@ textarea {
 }
 
 /* Reset and hint follow the HUD: not offered on title peek or the gallery. */
-.game-frame:not(:has(#btn-result-peek.active)) #hud-top.hidden ~ .zoom-controls :is(#btn-reset, #btn-hint),
-.game-frame:has(#btn-result-peek.active) #btn-hint,
+.game-frame #hud-top.hidden ~ .zoom-controls :is(#btn-reset, #btn-hint),
 .game-frame:has(#tutorial-panel:not(.hidden)) :is(#btn-zoom-in, #btn-zoom-out) {
   display: none;
 }
@@ -562,7 +561,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 32px 20px;
   animation: fade-in 0.2s ease;
 }
 
@@ -1076,7 +1075,7 @@ textarea {
 
 @media (max-height: 500px) {
   .title-overlay:has(#stage-select-card:not(.hidden)) {
-    padding: 8px;
+    padding: 24px 8px;
   }
 
   #stage-select-card {
@@ -1161,7 +1160,7 @@ textarea {
 
 @media (max-height: 700px) {
   .title-overlay:has(#stage-select-card:not(.hidden)) {
-    padding: 10px;
+    padding: 24px 10px;
   }
 
   #stage-select-card {

@@ -458,7 +458,7 @@ const STRINGS: Record<Language, UIStrings> = {
     bonusNoReset: '🔥 No Resets',
     bonusDirectUsb: (c) => `🔌 Direct USB ×${c}`,
     secretMonochromeFaces: '🎨 Monochrome Faces',
-    shareLabel: 'SHARE RESULT',
+    shareLabel: 'Share Result',
     shareWithImageBtn: '📤 Share with Screenshot',
     shareImageCopied: '✓ Image Copied (Ctrl+V)',
     copyLabel: '📋 Copy',
