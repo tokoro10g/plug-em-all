@@ -93,6 +93,7 @@ export interface UIStrings {
   hintError: string;
   hintOffscreen: string;
   returnResult: string;
+  peekShowResult: string;
   resultKicker: string;
   stageClearHeading: (num: number) => string;
   clearTimeLabel: string;
@@ -119,6 +120,11 @@ export interface UIStrings {
   defaultConflict: string;
   // Title, HUD, and loading
   titleStageHint: string;
+  stageSelectTabs: string;
+  stageSelectStages: string;
+  stageSelectUnlocked: string;
+  stageScrollUp: string;
+  stageScrollDown: string;
   titleRandomBtn: string;
   titleStatsBtn: string;
   stageLockedStatus: (prevStageNum: number) => string;
@@ -134,12 +140,12 @@ export interface UIStrings {
   peekReroll: string;
   peekSavePng: string;
   // Daily bar
-  dailyLockedTitle: string;
-  dailyLockedMeta: (stageCount: number) => string;
   dailyTitle: string;
+  dailyScrollUp: string;
+  dailyScrollDown: string;
   dailyPreparing: string;
-  dailyClearedMeta: (badge: string, dateKey: string, rank: string, time: string) => string;
-  dailyMeta: (dateKey: string, ratePct: string) => string;
+  dailyUnavailable: string;
+  dailyRate: (ratePct: string) => string;
   // Daily unlock notice
   dailyUnlockHeading: string;
   dailyUnlockDesc: (stageCount: number) => string;
@@ -269,6 +275,7 @@ const STRINGS: Record<Language, UIStrings> = {
     muteTooltip: '音声オン/オフ',
     homeTooltip: 'タイトル画面へ',
     returnResult: '🏆 リザルトへ',
+    peekShowResult: 'リザルトに戻る',
     resultKicker: 'ALL PLUGGED IN!',
     stageClearHeading: (num) => `STAGE ${num} CLEAR`,
     clearTimeLabel: 'CLEAR TIME',
@@ -294,6 +301,11 @@ const STRINGS: Record<Language, UIStrings> = {
     titleBtn: '🏠 タイトル',
     defaultConflict: '物理的に干渉しています',
     titleStageHint: 'ステージをタップしてスタート',
+    stageSelectTabs: 'ステージ選択',
+    stageSelectStages: 'ステージ',
+    stageSelectUnlocked: 'チャレンジ',
+    stageScrollUp: 'ステージを上にスクロール',
+    stageScrollDown: 'ステージを下にスクロール',
     titleRandomBtn: '🎲 ランダム生成',
     titleStatsBtn: '📊 スタッツ',
     stageLockedStatus: (n) => `STAGE ${n} クリアで開放`,
@@ -306,12 +318,12 @@ const STRINGS: Record<Language, UIStrings> = {
     peekBoard: '背景の盤面を見る',
     peekReroll: 'ランダムに組み直す',
     peekSavePng: '高画質画像を保存',
-    dailyLockedTitle: '🔒 デイリーチャレンジ',
-    dailyLockedMeta: (n) => `全${n}ステージクリアで解放`,
     dailyTitle: '📅 デイリーチャレンジ',
-    dailyPreparing: '本日の問題を準備中...',
-    dailyClearedMeta: (badge, dateKey, rank, time) => `${badge} ${dateKey} · ランク ${rank} · ${time}`,
-    dailyMeta: (dateKey, ratePct) => `${dateKey} · 正解率 ${ratePct}%`,
+    dailyScrollUp: 'デイリーを上にスクロール',
+    dailyScrollDown: 'デイリーを下にスクロール',
+    dailyPreparing: '準備中...',
+    dailyUnavailable: '利用できません',
+    dailyRate: (ratePct) => `正解率 ${ratePct}%`,
     dailyUnlockHeading: '🎉 デイリーが解放されました！',
     dailyUnlockDesc: (n) => `全${n}ステージクリアおめでとうございます！毎日新しい応用パズルに挑戦できます。`,
     dailyUnlockPlayBtn: '📅 本日のデイリーを遊ぶ',
@@ -432,6 +444,7 @@ const STRINGS: Record<Language, UIStrings> = {
     muteTooltip: 'Toggle Sound',
     homeTooltip: 'Title Screen',
     returnResult: '🏆 Results',
+    peekShowResult: 'Show results',
     resultKicker: 'ALL PLUGGED IN!',
     stageClearHeading: (num) => `STAGE ${num} CLEAR`,
     clearTimeLabel: 'CLEAR TIME',
@@ -445,7 +458,7 @@ const STRINGS: Record<Language, UIStrings> = {
     bonusNoReset: '🔥 No Resets',
     bonusDirectUsb: (c) => `🔌 Direct USB ×${c}`,
     secretMonochromeFaces: '🎨 Monochrome Faces',
-    shareLabel: 'SHARE RESULT',
+    shareLabel: 'Share Result',
     shareWithImageBtn: '📤 Share with Screenshot',
     shareImageCopied: '✓ Image Copied (Ctrl+V)',
     copyLabel: '📋 Copy',
@@ -457,6 +470,11 @@ const STRINGS: Record<Language, UIStrings> = {
     titleBtn: '🏠 Title',
     defaultConflict: 'Physical interference detected',
     titleStageHint: 'Tap a stage to start',
+    stageSelectTabs: 'Stage selection',
+    stageSelectStages: 'Stages',
+    stageSelectUnlocked: 'Challenges',
+    stageScrollUp: 'Scroll stages up',
+    stageScrollDown: 'Scroll stages down',
     titleRandomBtn: '🎲 Random Stage',
     titleStatsBtn: '📊 Stats',
     stageLockedStatus: (n) => `Clear Stage ${n} to unlock`,
@@ -469,12 +487,12 @@ const STRINGS: Record<Language, UIStrings> = {
     peekBoard: 'Peek board',
     peekReroll: 'Reroll & assemble',
     peekSavePng: 'Save hi-res PNG',
-    dailyLockedTitle: '🔒 Daily Challenge',
-    dailyLockedMeta: (n) => `Clear all ${n} stages to unlock`,
     dailyTitle: '📅 Daily Challenge',
-    dailyPreparing: 'Preparing today...',
-    dailyClearedMeta: (badge, dateKey, rank, time) => `${badge} ${dateKey} · Rank ${rank} · ${time}`,
-    dailyMeta: (dateKey, ratePct) => `${dateKey} · ${ratePct}%`,
+    dailyScrollUp: 'Scroll daily challenges up',
+    dailyScrollDown: 'Scroll daily challenges down',
+    dailyPreparing: 'Preparing...',
+    dailyUnavailable: 'Unavailable',
+    dailyRate: (ratePct) => `${ratePct}%`,
     dailyUnlockHeading: '🎉 Daily Challenge Unlocked!',
     dailyUnlockDesc: (n) => `Congrats on clearing all ${n} stages! Try a brand-new challenge every day.`,
     dailyUnlockPlayBtn: "📅 Play Today's Daily",

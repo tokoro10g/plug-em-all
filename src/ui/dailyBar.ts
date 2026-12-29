@@ -1,8 +1,9 @@
 import type { DailyIndexEntry } from '../core/dailyClient';
 import { formatTimeMs } from '../core/gameState';
 import { getStrings, type Language } from '../core/i18n';
+import { shiftDateKey } from '../core/seededRandom';
 import { STAGES } from '../core/stages';
-import { getStageRecord, loadProgress } from '../core/storage';
+import { loadProgress } from '../core/storage';
 
 export function isDailyUnlockedFromProgress(
   progress: ReturnType<typeof loadProgress>,
@@ -12,70 +13,91 @@ export function isDailyUnlockedFromProgress(
   return STAGES.every((s) => Boolean(progress.stages[s.id]?.cleared));
 }
 
-export interface DailyBarViewElements {
-  titleEl: HTMLElement;
-  metaEl: HTMLElement;
-  btnPlay: HTMLButtonElement;
-  btnPrev: HTMLButtonElement;
-  btnNext: HTMLButtonElement;
+export interface DailySlot {
+  dateKey: string;
+  entry: DailyIndexEntry | undefined;
 }
 
-export interface DailyBarRenderState {
+export function getRecentDailySlots(entries: DailyIndexEntry[], todayKey: string, includeFuture = false): DailySlot[] {
+  const entriesByDate = new Map(entries.map((entry) => [entry.dateKey, entry]));
+  const recentDates = Array.from({ length: 5 }, (_, offset) => shiftDateKey(todayKey, -offset));
+  const futureDates = includeFuture
+    ? [...entriesByDate.keys()].filter((dateKey) => dateKey > todayKey).sort((a, b) => b.localeCompare(a))
+    : [];
+  const olderDates = [...entriesByDate.keys()]
+    .filter((dateKey) => dateKey < recentDates[4])
+    .sort((a, b) => b.localeCompare(a));
+  return [...futureDates, ...recentDates, ...olderDates].map((dateKey) => ({
+    dateKey,
+    entry: entriesByDate.get(dateKey),
+  }));
+}
+
+export function formatDailyTitle(dateKey: string, lang: Language): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  const weekday = new Intl.DateTimeFormat(lang === 'ja' ? 'ja-JP' : 'en-US', {
+    weekday: 'short',
+  }).format(date);
+  return `${dateKey} (${weekday})`;
+}
+
+export interface DailyListRenderState {
   lang: Language;
-  isDev: boolean;
   entries: DailyIndexEntry[];
-  index: number;
+  todayKey: string;
+  manifestLoaded: boolean;
+  isDev: boolean;
+  onPlay: (dateKey: string) => void;
 }
 
-/**
- * Renders the title-screen Daily Challenge bar and returns the clamped index.
- */
-export function renderDailyBar(
-  els: DailyBarViewElements,
-  state: DailyBarRenderState
-): number {
+export function renderDailyList(container: HTMLElement, state: DailyListRenderState): void {
   const t = getStrings(state.lang);
   const progress = loadProgress();
-  const unlocked = isDailyUnlockedFromProgress(progress, state.isDev);
-
-  if (!unlocked) {
-    els.titleEl.textContent = t.dailyLockedTitle;
-    els.metaEl.textContent = t.dailyLockedMeta(STAGES.length);
-    els.btnPlay.disabled = true;
-    els.btnPrev.disabled = true;
-    els.btnNext.disabled = true;
-    return state.index;
+  container.replaceChildren();
+  for (const { dateKey, entry } of getRecentDailySlots(state.entries, state.todayKey, state.isDev)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.dateKey = dateKey;
+    button.disabled = !entry;
+    const record = progress.stages[`daily-${dateKey}`];
+    button.className = `stage-item${dateKey === state.todayKey ? ' latest' : ''}${entry ? '' : ' locked'}${entry && record?.bestRank === 'S' ? ' rank-s' : ''}`;
+    button.innerHTML = `
+      <div class="stage-item-left">
+        <div class="stage-mini-rank"></div>
+        <div class="stage-item-info">
+          <div class="stage-item-title"></div>
+          <div class="stage-item-status"></div>
+        </div>
+      </div>
+      <div class="stage-item-right">
+        <div class="stage-best-time"></div>
+        <div class="stage-best-moves"></div>
+      </div>
+    `;
+    const rank = button.querySelector<HTMLElement>('.stage-mini-rank')!;
+    const title = button.querySelector<HTMLElement>('.stage-item-title')!;
+    const status = button.querySelector<HTMLElement>('.stage-item-status')!;
+    const time = button.querySelector<HTMLElement>('.stage-best-time')!;
+    const moves = button.querySelector<HTMLElement>('.stage-best-moves')!;
+    rank.classList.add(!entry ? 'locked' : record?.bestRank ? `rank-${record.bestRank}` : 'unplayed');
+    rank.textContent = !entry ? '–' : record?.bestRank ?? '📅';
+    title.textContent = formatDailyTitle(dateKey, state.lang);
+    if (!entry) {
+      status.textContent = state.manifestLoaded ? t.dailyUnavailable : t.dailyPreparing;
+    } else if (record?.cleared) {
+      status.classList.add('cleared');
+      status.textContent = t.clearCount(record.clearCount);
+    } else {
+      status.textContent = t.dailyRate((entry.solutionRate * 100).toFixed(1));
+    }
+    const bestTime = entry ? record?.bestTimeMs : null;
+    time.textContent = bestTime != null ? formatTimeMs(bestTime) : '--:--.--';
+    time.classList.toggle('empty', bestTime == null);
+    moves.textContent = entry && record?.bestTimeMoves != null
+      ? t.refMovesShort(record.bestTimeMoves)
+      : entry ? t.bestTimeLabel : '';
+    button.addEventListener('click', () => state.onPlay(dateKey));
+    container.appendChild(button);
   }
-
-  els.titleEl.textContent = t.dailyTitle;
-  if (state.entries.length === 0) {
-    els.metaEl.textContent = t.dailyPreparing;
-    els.btnPlay.disabled = true;
-    els.btnPrev.disabled = true;
-    els.btnNext.disabled = true;
-    return state.index;
-  }
-
-  const safeIndex = Math.max(0, Math.min(state.index, state.entries.length - 1));
-  const entry = state.entries[safeIndex];
-  const ratePct = (entry.solutionRate * 100).toFixed(1);
-  const rec =
-    progress.stages[`daily-${entry.dateKey}`] ?? getStageRecord(`daily-${entry.dateKey}`);
-
-  els.btnPlay.disabled = false;
-  els.btnPlay.classList.toggle('cleared', Boolean(rec.cleared));
-  els.btnPlay.classList.toggle('rank-s', Boolean(rec.cleared && rec.bestRank === 'S'));
-  els.btnPrev.disabled = safeIndex <= 0;
-  els.btnNext.disabled = safeIndex >= state.entries.length - 1;
-
-  if (rec.cleared && rec.bestTimeMs !== null) {
-    const rankStr = rec.bestRank ?? '-';
-    const timeStr = formatTimeMs(rec.bestTimeMs);
-    const badge = rec.bestRank === 'S' ? '👑' : '✅';
-    els.metaEl.textContent = t.dailyClearedMeta(badge, entry.dateKey, rankStr, timeStr);
-  } else {
-    els.metaEl.textContent = t.dailyMeta(entry.dateKey, ratePct);
-  }
-
-  return safeIndex;
 }

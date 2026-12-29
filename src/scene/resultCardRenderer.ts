@@ -129,11 +129,11 @@ export async function renderResultCardDataUrl(opts: ResultCardOptions): Promise<
     let ox = shotX;
     let oy = shotY;
     if (imgRatio > 1) {
-      drawW = shotSize * imgRatio;
-      ox = shotX - (drawW - shotSize) / 2;
-    } else if (imgRatio < 1) {
       drawH = shotSize / imgRatio;
-      oy = shotY - (drawH - shotSize) / 2;
+      oy = shotY + (shotSize - drawH) / 2;
+    } else if (imgRatio < 1) {
+      drawW = shotSize * imgRatio;
+      ox = shotX + (shotSize - drawW) / 2;
     }
     if (isDaily) {
       // Cross-browser spoiler blur (works even on older Safari where ctx.filter may be ignored)

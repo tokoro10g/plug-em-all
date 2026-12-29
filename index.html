@@ -162,7 +162,7 @@
 
         <!-- Title Screen Overlay -->
         <div class="title-overlay" id="title-overlay">
-          <div class="title-card">
+          <div class="title-card" id="title-card">
             <div class="title-top-row">
               <div class="title-kicker" id="title-kicker">3D POWER STRIP PUZZLE</div>
               <div class="lang-toggle" role="group" aria-label="Language">
@@ -182,32 +182,15 @@
               <div class="title-progress-pill" id="title-progress-pill">CLEAR 0 / 1</div>
             </div>
 
+            <button type="button" class="primary-btn title-play-btn" id="btn-title-play">▶ スタート</button>
+
             <button type="button" class="secondary-btn title-tutorial-btn" id="btn-title-tutorial">
               📖 チュートリアル
             </button>
 
-            <div class="stage-list-hint" id="title-stage-hint">ステージをタップしてスタート</div>
-            <div class="stage-list" id="title-stage-list"></div>
-
-            <!-- Daily Challenge Quick Bar (feat/daily-challenge prototype) -->
-            <div class="daily-bar" id="daily-bar">
-              <button type="button" class="daily-nav-btn" id="btn-daily-prev" title="前日">◀</button>
-              <button type="button" class="daily-play-btn" id="btn-daily-play">
-                <span class="daily-play-title" id="daily-play-title">📅 デイリーチャレンジ</span>
-                <span class="daily-play-meta" id="daily-play-meta">2026-12-25</span>
-              </button>
-              <button type="button" class="daily-nav-btn" id="btn-daily-next" title="翌日">▶</button>
-            </div>
-
-            <div class="title-actions">
-              <button type="button" class="secondary-btn title-random-btn" id="btn-title-random">
-                🎲 ランダム生成
-              </button>
-              <button type="button" class="secondary-btn title-stats-btn" id="btn-title-stats">
-                📊 スタッツ
-              </button>
-            </div>
-
+            <button type="button" class="secondary-btn title-stats-btn" id="btn-title-stats">
+              📊 スタッツ
+            </button>
             <div class="title-credit">
               <a
                 class="title-credit-link"
@@ -248,6 +231,37 @@
                 ☕ Support (Ko-fi)
               </a>
             </div>
+          </div>
+          <div class="title-card hidden" id="stage-select-card">
+            <div class="stage-select-tabs" role="tablist" id="stage-select-tabs" aria-label="ステージ選択">
+              <button type="button" class="stage-select-tab" role="tab" id="btn-stage-tab" aria-controls="stage-panel" aria-selected="true">ステージ</button>
+              <button type="button" class="stage-select-tab hidden" role="tab" id="btn-unlocked-tab" aria-controls="unlocked-panel" aria-selected="false" tabindex="-1">チャレンジ</button>
+            </div>
+            <div class="stage-select-panel" role="tabpanel" id="stage-panel" aria-labelledby="btn-stage-tab">
+              <h2 class="stage-select-heading" id="title-stage-hint">ステージをタップしてスタート</h2>
+              <div class="daily-list-area">
+                <button type="button" class="daily-scroll-btn" id="btn-stage-up" aria-controls="title-stage-list" aria-label="上にスクロール" disabled>▲</button>
+                <div class="stage-list" id="title-stage-list"></div>
+                <button type="button" class="daily-scroll-btn" id="btn-stage-down" aria-controls="title-stage-list" aria-label="下にスクロール" disabled>▼</button>
+              </div>
+            </div>
+
+            <div class="stage-select-panel hidden" role="tabpanel" id="unlocked-panel" aria-labelledby="btn-unlocked-tab">
+              <h2 class="stage-select-heading" id="daily-list-heading">📅 デイリーチャレンジ</h2>
+              <div class="daily-list-area">
+                <button type="button" class="daily-scroll-btn" id="btn-daily-up" aria-controls="daily-list" aria-label="上にスクロール" disabled>▲</button>
+                <div class="daily-list" id="daily-list"></div>
+                <button type="button" class="daily-scroll-btn" id="btn-daily-down" aria-controls="daily-list" aria-label="下にスクロール" disabled>▼</button>
+              </div>
+
+              <div class="title-actions">
+                <button type="button" class="secondary-btn title-random-btn" id="btn-title-random">
+                  🎲 ランダム生成
+                </button>
+              </div>
+            </div>
+
+            <button type="button" class="secondary-btn stage-select-back" id="btn-stage-select-back">🏠 タイトル</button>
           </div>
         </div>
 
@@ -393,10 +407,12 @@
           </div>
         </div>
 
-        <!-- Floating Return-to-Result Pill (when inspecting cleared board) -->
-        <button type="button" class="inspect-return-btn hidden" id="btn-return-result">
-          🏆 リザルトへ
-        </button>
+        <div class="title-peek-controls result-peek-controls">
+          <button type="button" class="title-peek-btn hidden" id="btn-result-peek" aria-pressed="false" aria-label="盤面を見る" title="盤面を見る">
+            <svg class="result-eye-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="result-eye-off hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+          </button>
+        </div>
 
         <!-- Stage Clear Overlay -->
         <div class="result-overlay hidden" id="result-overlay">
@@ -430,50 +446,34 @@
               <img id="result-snapshot" class="result-snapshot" alt="Clear board snapshot" />
             </div>
 
-            <!-- 1-Click SNS Share Bar -->
-            <div class="share-section">
-              <div class="share-label" id="share-label">結果をシェア</div>
-              <button type="button" class="share-image-btn" id="btn-share-image">
-                📤 スクショ付きでシェア
-              </button>
-              <div class="share-row">
-                <button type="button" class="share-btn share-x" id="btn-share-x" title="X">
-                  𝕏
-                </button>
-                <button type="button" class="share-btn share-bsky" id="btn-share-bsky" title="Bluesky">
-                  Bluesky
-                </button>
-                <button type="button" class="share-btn share-threads" id="btn-share-threads" title="Threads">
-                  Threads
-                </button>
-                <button type="button" class="share-btn share-line" id="btn-share-line" title="LINE">
-                  LINE
-                </button>
-                <button type="button" class="share-btn share-copy" id="btn-share-copy">
-                  📋 コピー
-                </button>
-              </div>
-            </div>
-
             <div class="result-actions">
               <button type="button" class="primary-btn hidden" id="btn-next-stage">
                 ▶ 次のステージへ
               </button>
+              <button type="button" class="primary-btn" id="btn-result-share">結果をシェア</button>
               <button type="button" class="primary-btn" id="btn-retry">
                 ⚡ もう一度挑戦
               </button>
-              <div class="result-secondary-row result-secondary-3">
-                <button type="button" class="secondary-btn" id="btn-download-shot">
-                  📸 保存
-                </button>
-                <button type="button" class="secondary-btn" id="btn-inspect">
-                  👀 盤面
-                </button>
-                <button type="button" class="secondary-btn" id="btn-result-title">
-                  🏠 タイトル
-                </button>
-              </div>
+              <button type="button" class="secondary-btn" id="btn-result-title">🏠 タイトル</button>
             </div>
+          </div>
+        </div>
+
+        <div class="result-overlay share-overlay hidden" id="share-overlay" role="dialog" aria-modal="true" aria-labelledby="share-label">
+          <div class="result-card share-card">
+            <h2 class="share-label" id="share-label">結果をシェア</h2>
+            <button type="button" class="share-image-btn" id="btn-share-image">📤 スクショ付きでシェア</button>
+            <div class="share-row">
+              <button type="button" class="share-btn share-x" id="btn-share-x" title="X">𝕏</button>
+              <button type="button" class="share-btn share-bsky" id="btn-share-bsky" title="Bluesky">Bluesky</button>
+              <button type="button" class="share-btn share-threads" id="btn-share-threads" title="Threads">Threads</button>
+              <button type="button" class="share-btn share-line" id="btn-share-line" title="LINE">LINE</button>
+            </div>
+            <div class="share-save-row">
+              <button type="button" class="secondary-btn share-save-btn share-copy" id="btn-share-copy">📋 コピー</button>
+              <button type="button" class="secondary-btn share-save-btn" id="btn-download-shot">📸 保存</button>
+            </div>
+            <button type="button" class="secondary-btn share-save-btn" id="btn-share-close">閉じる</button>
           </div>
         </div>
       </div>
