@@ -112,7 +112,6 @@ const btnTitlePlay = document.getElementById('btn-title-play') as HTMLButtonElem
 const btnStageSelectBack = document.getElementById('btn-stage-select-back') as HTMLButtonElement;
 const titleKickerEl = document.getElementById('title-kicker')!;
 const titleJpSubtitleEl = document.getElementById('title-jp-subtitle')!;
-const titleProgressPillEl = document.getElementById('title-progress-pill')!;
 const titleStageHintEl = document.getElementById('title-stage-hint')!;
 const titleStageListEl = document.getElementById('title-stage-list')!;
 const btnStageUp = document.getElementById('btn-stage-up') as HTMLButtonElement;
@@ -725,14 +724,20 @@ const stageListControls = bindListPager(titleStageListEl, btnStageUp, btnStageDo
 const dailyListControls = bindListPager(dailyListEl, btnDailyUp, btnDailyDown);
 
 function renderDailyList(): void {
+  const unlocked = isDailyUnlockedFromProgress(loadProgress(), false);
   renderDailyListView(dailyListEl, {
     lang,
     entries: dailyEntries,
     todayKey: getLocalDateKey(),
     manifestLoaded: dailyManifestLoaded,
     isDev,
+    isUnlocked: unlocked,
     onPlay: (dateKey) => {
-      if (isDailyUnlocked()) launchDailyStage(dateKey);
+      if (unlocked) {
+        launchDailyStage(dateKey);
+      } else {
+        showSharedLinkGate('daily', dateKey, () => launchDailyStage(dateKey));
+      }
     },
   });
   dailyListControls.update();
@@ -752,12 +757,9 @@ function renderTitleScreen(): void {
   renderDailyList();
   const t = getStrings(lang);
   const progress = loadProgress();
-  const clearedCount = STAGES.filter((s) => progress.stages[s.id]?.cleared).length;
   const latestUnlockedId = STAGES.filter(
     (_, idx) => idx === 0 || Boolean(progress.stages[STAGES[idx - 1].id]?.cleared)
   ).at(-1)?.id;
-  titleProgressPillEl.textContent = `CLEAR ${clearedCount} / ${STAGES.length}`;
-  titleProgressPillEl.classList.toggle('all-cleared', clearedCount === STAGES.length && STAGES.length > 0);
 
   titleStageListEl.innerHTML = '';
   STAGES.forEach((stage, idx) => {
@@ -834,8 +836,7 @@ function selectStageTab(tab: 'stages' | 'unlocked'): void {
 
 function openStageSelect(): void {
   if (screen !== 'title') return;
-  const unlocked = isDailyUnlocked();
-  btnUnlockedTab.classList.toggle('hidden', !unlocked);
+  const unlocked = isDailyUnlockedFromProgress(loadProgress(), false);
   selectStageTab(unlocked ? 'unlocked' : 'stages');
   screen = 'stage_select';
   titleCardEl.classList.add('hidden');
@@ -1417,7 +1418,6 @@ btnStageSelectBack.addEventListener('click', closeStageSelect);
 btnStageTab.addEventListener('click', () => selectStageTab('stages'));
 btnUnlockedTab.addEventListener('click', () => selectStageTab('unlocked'));
 stageSelectTabsEl.addEventListener('keydown', (event) => {
-  if (btnUnlockedTab.classList.contains('hidden')) return;
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
   event.preventDefault();
   const stagesSelected = event.key === 'Home' || (event.key !== 'End' && document.activeElement === btnUnlockedTab);
@@ -1436,7 +1436,12 @@ btnSharedGateTutorial.addEventListener('click', () => {
 
 btnSharedGateStages.addEventListener('click', () => {
   hideSharedLinkGate(true);
-  openStageSelect();
+  if (screen === 'stage_select') {
+    selectStageTab('stages');
+    btnStageTab.focus();
+  } else {
+    openStageSelect();
+  }
 });
 
 btnSharedGatePlay.addEventListener('click', () => {
