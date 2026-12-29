@@ -606,4 +606,64 @@ describe('Multi-port adapters, daisy-chaining, cable/desk/strip collisions & pre
     expect(ev.devices['l-usbc-1'].status).toBe('unplugged');
     expect(ev.conflictCount).toBe(0);
   });
+
+  it('detects collisions among children of a nested adapter hosted by an unplugged root adapter', () => {
+    const rtap = createRotatedTopTripleTap({ id: 'rtap', homePosition: { x: 0, y: -0.84, z: 2.5 } });
+    const slim = createSlimDualUsbACharger({ id: 'slim', homePosition: { x: 1, y: -0.84, z: 2.5 } });
+    const gan = createComboUsbCharger({ id: 'gan', homePosition: { x: 2, y: -0.84, z: 2.5 } });
+    const usbA1 = createLShapedUsbACable({ id: 'l-usb-1', homePosition: { x: -1, y: -0.84, z: -2.5 } });
+    const usbA2 = createLShapedUsbACable({ id: 'l-usb-2', homePosition: { x: 0, y: -0.84, z: -2.5 } });
+    const usbC1 = createLShapedUsbCCable({ id: 'l-usbc-1', homePosition: { x: 1, y: -0.84, z: -2.5 } });
+
+    const gm = new GameStateManager({
+      id: 'nested-desk-adapter-collision',
+      number: 0,
+      title: 'Test',
+      parMoves: 4,
+      rankThresholds: { S: 1000, A: 2000, B: 3000 },
+      strip: {
+        centerX: 0,
+        centerZ: 0,
+        width: 4,
+        height: 0.84,
+        depth: 1.5,
+        deskY: -0.84,
+        sockets: [{ id: 's-1', label: 'AC1', type: 'ac', x: 0, y: 0, z: 0 }],
+        obstacles: [],
+      },
+      adapters: [rtap, slim, gan],
+      devices: [usbA1, usbA2, usbC1],
+    });
+
+    // Nest slim into rtap's side AC port while rtap rests on its blank (-X) side on the desk.
+    expect(gm.placeAdapterOnAdapter('slim', 'rtap', 'ac-front')).toBe(true);
+    expect(gm.placeDeviceOnAdapter('l-usb-1', 'slim', 'usb-1')).toBe(true);
+    expect(gm.placeDeviceOnAdapter('l-usb-2', 'slim', 'usb-2')).toBe(true);
+    gm.rotateDevice('l-usb-2');
+    gm.rotateDevice('l-usb-2');
+
+    let ev = gm.evaluateBoard();
+    expect(ev.adapters['rtap'].status).toBe('unplugged');
+    expect(ev.adapters['slim'].status).toBe('unplugged');
+    expect(ev.devices['l-usb-1'].status).toBe('conflict');
+    expect(ev.devices['l-usb-1'].issueCode).toBe('entity_overlap');
+    expect(ev.devices['l-usb-1'].collidingWith).toContain('l-usb-2');
+    expect(ev.devices['l-usb-2'].status).toBe('conflict');
+    expect(ev.devices['l-usb-2'].collidingWith).toContain('l-usb-1');
+    expect(ev.conflictCount).toBe(2);
+
+    // Non-colliding control: parallel USB cables on a nested gan charger in the same unplugged tree.
+    expect(gm.unplugDevice('l-usb-1')).toBe(true);
+    expect(gm.unplugDevice('l-usb-2')).toBe(true);
+    expect(gm.unplugAdapter('slim')).toBe(true);
+    expect(gm.placeAdapterOnAdapter('gan', 'rtap', 'ac-front')).toBe(true);
+    expect(gm.placeDeviceOnAdapter('l-usb-1', 'gan', 'usb-a1')).toBe(true);
+    expect(gm.placeDeviceOnAdapter('l-usbc-1', 'gan', 'usb-c1')).toBe(true);
+
+    ev = gm.evaluateBoard();
+    expect(ev.adapters['gan'].status).toBe('unplugged');
+    expect(ev.devices['l-usb-1'].status).toBe('unplugged');
+    expect(ev.devices['l-usbc-1'].status).toBe('unplugged');
+    expect(ev.conflictCount).toBe(0);
+  });
 });
