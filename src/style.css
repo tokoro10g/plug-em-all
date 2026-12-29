@@ -715,22 +715,6 @@ textarea {
   margin-top: 2px;
 }
 
-.title-progress-pill {
-  margin-top: 4px;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  padding: 5px 16px;
-  border-radius: 999px;
-  background: #e2e8f0;
-  color: #334155;
-}
-
-.title-progress-pill.all-cleared {
-  background: rgba(22, 163, 74, 0.14);
-  color: #15803d;
-}
-
 .stage-list {
   width: 100%;
   display: flex;
@@ -777,6 +761,10 @@ textarea {
   background: #f1f5f9;
   border-color: #e2e8f0;
   transform: none;
+}
+
+.stage-item.locked:not(:disabled) {
+  cursor: pointer;
 }
 
 .stage-item.rank-s {

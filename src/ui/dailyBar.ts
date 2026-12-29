@@ -48,6 +48,7 @@ export interface DailyListRenderState {
   todayKey: string;
   manifestLoaded: boolean;
   isDev: boolean;
+  isUnlocked: boolean;
   onPlay: (dateKey: string) => void;
 }
 
@@ -61,7 +62,8 @@ export function renderDailyList(container: HTMLElement, state: DailyListRenderSt
     button.dataset.dateKey = dateKey;
     button.disabled = !entry;
     const record = progress.stages[`daily-${dateKey}`];
-    button.className = `stage-item${dateKey === state.todayKey ? ' latest' : ''}${entry ? '' : ' locked'}${entry && record?.bestRank === 'S' ? ' rank-s' : ''}`;
+    const locked = !entry || !state.isUnlocked;
+    button.className = `stage-item${dateKey === state.todayKey ? ' latest' : ''}${locked ? ' locked' : ''}${!locked && record?.bestRank === 'S' ? ' rank-s' : ''}`;
     button.innerHTML = `
       <div class="stage-item-left">
         <div class="stage-mini-rank"></div>
@@ -80,11 +82,13 @@ export function renderDailyList(container: HTMLElement, state: DailyListRenderSt
     const status = button.querySelector<HTMLElement>('.stage-item-status')!;
     const time = button.querySelector<HTMLElement>('.stage-best-time')!;
     const moves = button.querySelector<HTMLElement>('.stage-best-moves')!;
-    rank.classList.add(!entry ? 'locked' : record?.bestRank ? `rank-${record.bestRank}` : 'unplayed');
-    rank.textContent = !entry ? '–' : record?.bestRank ?? '📅';
+    rank.classList.add(locked ? 'locked' : record?.bestRank ? `rank-${record.bestRank}` : 'unplayed');
+    rank.textContent = !entry ? '–' : locked ? '🔒' : record?.bestRank ?? '📅';
     title.textContent = formatDailyTitle(dateKey, state.lang);
     if (!entry) {
       status.textContent = state.manifestLoaded ? t.dailyUnavailable : t.dailyPreparing;
+    } else if (!state.isUnlocked) {
+      status.textContent = t.stageLockedStatus(STAGES.length);
     } else if (record?.cleared) {
       status.classList.add('cleared');
       status.textContent = t.clearCount(record.clearCount);

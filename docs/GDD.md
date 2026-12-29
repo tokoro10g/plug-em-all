@@ -80,10 +80,11 @@ Defined in `src/core/stages.ts`. Stages are unlocked in order. Stage 5 has the i
 
 Times slower than the B threshold earn rank C. All stage types use 1.5 times their stored rank thresholds; existing best times are re-ranked when the stage is cleared again.
 
-The stage-select screen opens on the main stages until all are cleared. Afterwards it opens on a Challenges tab containing Daily and Random, with the main stages still available in their own tab.
+The stage-select screen always shows both Stages and Challenges tabs. It opens on the main stages until all are cleared, including in development. Afterwards it opens on Challenges, containing Daily and Random.
 
 ### Daily Challenge (`#d=YYYY-MM-DD`)
 * Unlocked after clearing all main stages.
+* Before unlocking, available daily entries look locked but remain clickable. Selecting one opens the existing gate recommending the tutorial or all main stages, with an option to play anyway. Choosing the main stages returns to the Stages tab.
 * One board per date, generated and solver-verified in advance (stored on the `daily-data` branch), so everyone plays the same one.
 * The stage-select screen initially lists today (local time) and the previous four days, with arrows to browse older available challenges one at a time. Shared links also accept tomorrow and older dates, so posts made at midnight JST open in earlier time zones.
 * A scheduled post announces each day's board with a screenshot and difficulty.
