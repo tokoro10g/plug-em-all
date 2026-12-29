@@ -5,6 +5,7 @@ import {
   getActiveVariant,
   getAdapterPortExpectedOrientation,
   getAdapterPortSeatedAnchor,
+  getAdapterRestingOrientation,
   getAdapterWorldBoxes,
   getAllStripObstacles,
   getPlacedDeviceBoxes,
@@ -14,7 +15,7 @@ import {
   STRIP_BODY_OBSTACLE_ID,
   STRIP_CORD_OBSTACLE_ID,
 } from './collision';
-import { buildSocketBaseOrientation, type Orientation3D } from './orientation';
+import { buildSocketBaseOrientation, multiplyOrientation, type Orientation3D } from './orientation';
 import type {
   AdapterDefinition,
   AdapterPlacementState,
@@ -339,12 +340,12 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
   );
   const unpluggedAdapterPose = new Map<
     string,
-    { rootId: string; anchor: Vec3; orientation: Orientation3D }
+    { rootId: string; rootRestingOri: Orientation3D; anchor: Vec3; orientation: Orientation3D }
   >();
   const resolveUnpluggedAdapterPose = (
     adapterId: string,
     visited = new Set<string>()
-  ): { rootId: string; anchor: Vec3; orientation: Orientation3D } | null => {
+  ): { rootId: string; rootRestingOri: Orientation3D; anchor: Vec3; orientation: Orientation3D } | null => {
     const cached = unpluggedAdapterPose.get(adapterId);
     if (cached) return cached;
     if (visited.has(adapterId)) return null;
@@ -355,10 +356,12 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
     if (!adState || !adDef || adState.socketId) return null;
 
     if (!adState.hostAdapterId) {
+      const rootRestingOri = getAdapterRestingOrientation(adDef.ports);
       const pose = {
         rootId: adapterId,
+        rootRestingOri,
         anchor: { x: 0, y: 0, z: 0 },
-        orientation: adState.orientation,
+        orientation: multiplyOrientation(rootRestingOri, adState.orientation),
       };
       unpluggedAdapterPose.set(adapterId, pose);
       return pose;
@@ -371,20 +374,24 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
 
     const pose = {
       rootId: parentPose.rootId,
+      rootRestingOri: parentPose.rootRestingOri,
       anchor: getAdapterPortSeatedAnchor(
         parentPort,
         parentPose.anchor,
         parentPose.orientation,
         adDef.pinType
       ),
-      orientation: adState.orientation,
+      orientation: multiplyOrientation(parentPose.rootRestingOri, adState.orientation),
     };
     unpluggedAdapterPose.set(adapterId, pose);
     return pose;
   };
 
   const unpluggedTrees = new Map<string, AttachedEntityBoxes[]>();
-  const ensureUnpluggedRootEntry = (rootId: string): AttachedEntityBoxes[] => {
+  const ensureUnpluggedRootEntry = (
+    rootId: string,
+    rootRestingOri: Orientation3D
+  ): AttachedEntityBoxes[] => {
     let list = unpluggedTrees.get(rootId);
     if (!list) {
       const rootDef = adapterById.get(rootId)!;
@@ -393,7 +400,11 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
         {
           kind: 'adapter',
           id: rootId,
-          boxes: getAdapterWorldBoxes(rootDef, { x: 0, y: 0, z: 0 }, rootState.orientation),
+          boxes: getAdapterWorldBoxes(
+            rootDef,
+            { x: 0, y: 0, z: 0 },
+            multiplyOrientation(rootRestingOri, rootState.orientation)
+          ),
         },
       ];
       unpluggedTrees.set(rootId, list);
@@ -407,7 +418,7 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
     if (adaptersEval[ad.id]?.status !== 'unplugged') continue;
     const pose = resolveUnpluggedAdapterPose(ad.id);
     if (!pose) continue;
-    const list = ensureUnpluggedRootEntry(pose.rootId);
+    const list = ensureUnpluggedRootEntry(pose.rootId, pose.rootRestingOri);
     list.push({
       kind: 'adapter',
       id: ad.id,
@@ -429,11 +440,15 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
       hostPose.orientation,
       variant.pinType
     );
-    const list = ensureUnpluggedRootEntry(hostPose.rootId);
+    const list = ensureUnpluggedRootEntry(hostPose.rootId, hostPose.rootRestingOri);
     list.push({
       kind: 'device',
       id: dev.id,
-      boxes: getPlugWorldBoxes(variant, anchor, p.orientation),
+      boxes: getPlugWorldBoxes(
+        variant,
+        anchor,
+        multiplyOrientation(hostPose.rootRestingOri, p.orientation)
+      ),
     });
   }
 
