@@ -4,6 +4,7 @@ import {
   DESK_SURFACE_OBSTACLE_ID,
   getActiveVariant,
   getAdapterPortExpectedOrientation,
+  getAdapterPortSeatedAnchor,
   getAdapterWorldBoxes,
   getAllStripObstacles,
   getPlacedDeviceBoxes,
@@ -15,6 +16,7 @@ import {
 } from './collision';
 import { buildSocketBaseOrientation, type Orientation3D } from './orientation';
 import type {
+  AdapterDefinition,
   AdapterPlacementState,
   AdapterPortDefinition,
   BoardEvaluation,
@@ -313,16 +315,131 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
   }
 
   // Pass 4: Pairwise 3D interference between all attached entities (including cables & siblings!)
-  const entities = Array.from(boxesByEntity.values());
-  for (let i = 0; i < entities.length; i++) {
-    const a = entities[i];
-    const evA = getEval(a);
-    for (let j = i + 1; j < entities.length; j++) {
-      const b = entities[j];
-      if (boxListsIntersect(a.boxes, b.boxes)) {
-        recordConflict(evA, b.id, 'entity_overlap');
-        recordConflict(getEval(b), a.id, 'entity_overlap');
+  // Also evaluate pairwise interference within each unplugged adapter tree on the desk so
+  // colliding sub-assemblies (e.g. two L-shaped USB cables on a desk charger) are caught immediately.
+  const checkPairwiseInterference = (list: AttachedEntityBoxes[]): void => {
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      const evA = getEval(a);
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j];
+        if (boxListsIntersect(a.boxes, b.boxes)) {
+          recordConflict(evA, b.id, 'entity_overlap');
+          recordConflict(getEval(b), a.id, 'entity_overlap');
+        }
       }
+    }
+  };
+
+  checkPairwiseInterference(Array.from(boxesByEntity.values()));
+
+  // Unplugged adapter trees (adapters resting on the desk with hosted devices/adapters)
+  const adapterById = new Map<string, AdapterDefinition>(
+    ctx.stage.adapters.map((ad) => [ad.id, ad])
+  );
+  const unpluggedAdapterPose = new Map<
+    string,
+    { rootId: string; anchor: Vec3; orientation: Orientation3D }
+  >();
+  const resolveUnpluggedAdapterPose = (
+    adapterId: string,
+    visited = new Set<string>()
+  ): { rootId: string; anchor: Vec3; orientation: Orientation3D } | null => {
+    const cached = unpluggedAdapterPose.get(adapterId);
+    if (cached) return cached;
+    if (visited.has(adapterId)) return null;
+    visited.add(adapterId);
+
+    const adState = ctx.adapters[adapterId];
+    const adDef = adapterById.get(adapterId);
+    if (!adState || !adDef || adState.socketId) return null;
+
+    if (!adState.hostAdapterId) {
+      const pose = {
+        rootId: adapterId,
+        anchor: { x: 0, y: 0, z: 0 },
+        orientation: adState.orientation,
+      };
+      unpluggedAdapterPose.set(adapterId, pose);
+      return pose;
+    }
+
+    if (!adState.hostPortId) return null;
+    const parentPose = resolveUnpluggedAdapterPose(adState.hostAdapterId, visited);
+    const parentPort = ctx.getAdapterPort(adState.hostAdapterId, adState.hostPortId);
+    if (!parentPose || !parentPort) return null;
+
+    const pose = {
+      rootId: parentPose.rootId,
+      anchor: getAdapterPortSeatedAnchor(
+        parentPort,
+        parentPose.anchor,
+        parentPose.orientation,
+        adDef.pinType
+      ),
+      orientation: adState.orientation,
+    };
+    unpluggedAdapterPose.set(adapterId, pose);
+    return pose;
+  };
+
+  const unpluggedTrees = new Map<string, AttachedEntityBoxes[]>();
+  const ensureUnpluggedRootEntry = (rootId: string): AttachedEntityBoxes[] => {
+    let list = unpluggedTrees.get(rootId);
+    if (!list) {
+      const rootDef = adapterById.get(rootId)!;
+      const rootState = ctx.adapters[rootId];
+      list = [
+        {
+          kind: 'adapter',
+          id: rootId,
+          boxes: getAdapterWorldBoxes(rootDef, { x: 0, y: 0, z: 0 }, rootState.orientation),
+        },
+      ];
+      unpluggedTrees.set(rootId, list);
+    }
+    return list;
+  };
+
+  for (const ad of ctx.stage.adapters) {
+    const adState = ctx.adapters[ad.id];
+    if (!adState || adState.socketId || !adState.hostAdapterId) continue;
+    if (adaptersEval[ad.id]?.status !== 'unplugged') continue;
+    const pose = resolveUnpluggedAdapterPose(ad.id);
+    if (!pose) continue;
+    const list = ensureUnpluggedRootEntry(pose.rootId);
+    list.push({
+      kind: 'adapter',
+      id: ad.id,
+      boxes: getAdapterWorldBoxes(ad, pose.anchor, pose.orientation),
+    });
+  }
+
+  for (const dev of ctx.stage.devices) {
+    const p = ctx.placements[dev.id];
+    if (!p || p.socketId || !p.hostAdapterId || !p.hostPortId) continue;
+    if (devicesEval[dev.id]?.status !== 'unplugged') continue;
+    const hostPose = resolveUnpluggedAdapterPose(p.hostAdapterId);
+    const port = ctx.getAdapterPort(p.hostAdapterId, p.hostPortId);
+    if (!hostPose || !port) continue;
+    const variant = getActiveVariant(dev, p.mode);
+    const anchor = getAdapterPortSeatedAnchor(
+      port,
+      hostPose.anchor,
+      hostPose.orientation,
+      variant.pinType
+    );
+    const list = ensureUnpluggedRootEntry(hostPose.rootId);
+    list.push({
+      kind: 'device',
+      id: dev.id,
+      boxes: getPlugWorldBoxes(variant, anchor, p.orientation),
+    });
+  }
+
+  for (const treeEntities of unpluggedTrees.values()) {
+    if (treeEntities.length >= 2) {
+      checkPairwiseInterference(treeEntities);
     }
   }
 

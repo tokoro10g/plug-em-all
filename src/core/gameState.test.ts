@@ -10,7 +10,15 @@ import {
   orientationsEqual,
   rotateOrientationWorld,
 } from './orientation';
-import { createPlain2PinPlug, createRotatedTopTripleTap, createShortBentExtension } from './parts';
+import {
+  createComboUsbCharger,
+  createLShapedUsbACable,
+  createLShapedUsbCCable,
+  createPlain2PinPlug,
+  createRotatedTopTripleTap,
+  createShortBentExtension,
+  createSlimDualUsbACharger,
+} from './parts';
 import { STAGE_1 } from './stages';
 import type { StageDefinition } from './types';
 
@@ -505,5 +513,97 @@ describe('Multi-port adapters, daisy-chaining, cable/desk/strip collisions & pre
     const ev = gm.evaluateBoard();
     expect(ev.adapters['ext-l'].status).toBe('valid');
     expect(ev.adapters['rtap'].status).toBe('valid');
+  });
+
+  it('detects colliding L-shaped USB cables on an adapter resting on the desk', () => {
+    const slim = createSlimDualUsbACharger({ id: 'slim', homePosition: { x: 0, y: -0.84, z: 2.5 } });
+    const gan = createComboUsbCharger({ id: 'gan', homePosition: { x: 0, y: -0.84, z: 2.5 } });
+    const usbA1 = createLShapedUsbACable({ id: 'l-usb-1', homePosition: { x: -1, y: -0.84, z: -2.5 } });
+    const usbA2 = createLShapedUsbACable({ id: 'l-usb-2', homePosition: { x: 0, y: -0.84, z: -2.5 } });
+    const usbC1 = createLShapedUsbCCable({ id: 'l-usbc-1', homePosition: { x: 1, y: -0.84, z: -2.5 } });
+
+    const gm = new GameStateManager({
+      id: 'desk-usb-collision',
+      number: 0,
+      title: 'Test',
+      parMoves: 4,
+      rankThresholds: { S: 1000, A: 2000, B: 3000 },
+      strip: {
+        centerX: 0,
+        centerZ: 0,
+        width: 4,
+        height: 0.84,
+        depth: 1.5,
+        deskY: -0.84,
+        sockets: [{ id: 's-1', label: 'AC1', type: 'ac', x: 0, y: 0, z: 0 }],
+        obstacles: [],
+      },
+      adapters: [slim, gan],
+      devices: [usbA1, usbA2, usbC1],
+    });
+
+    // Plug two L-shaped USB-A cables into slim-2 (ports at z = -0.16, rot 0 and z = 0.4, rot 2).
+    // Rotate l-usb-2 180° to match port usb-2 (rot 2) so both point toward each other!
+    expect(gm.placeDeviceOnAdapter('l-usb-1', 'slim', 'usb-1')).toBe(true);
+    expect(gm.placeDeviceOnAdapter('l-usb-2', 'slim', 'usb-2')).toBe(true);
+    gm.rotateDevice('l-usb-2');
+    gm.rotateDevice('l-usb-2');
+
+    let ev = gm.evaluateBoard();
+    expect(ev.adapters['slim'].status).toBe('unplugged');
+    expect(ev.devices['l-usb-1'].status).toBe('conflict');
+    expect(ev.devices['l-usb-1'].issueCode).toBe('entity_overlap');
+    expect(ev.devices['l-usb-1'].collidingWith).toContain('l-usb-2');
+    expect(ev.devices['l-usb-2'].status).toBe('conflict');
+    expect(ev.devices['l-usb-2'].collidingWith).toContain('l-usb-1');
+    expect(ev.conflictCount).toBe(2);
+
+    // Unplugging l-usb-1 clears the collision on l-usb-2 (back to unplugged, 0 conflicts).
+    expect(gm.unplugDevice('l-usb-1')).toBe(true);
+    ev = gm.evaluateBoard();
+    expect(ev.devices['l-usb-2'].status).toBe('unplugged');
+    expect(ev.conflictCount).toBe(0);
+
+    // Plugging l-usb-1 and l-usbc-1 into gan's parallel ports (same +Z direction) has no collision.
+    expect(gm.placeDeviceOnAdapter('l-usb-1', 'gan', 'usb-a1')).toBe(true);
+    expect(gm.placeDeviceOnAdapter('l-usbc-1', 'gan', 'usb-c1')).toBe(true);
+    ev = gm.evaluateBoard();
+    expect(ev.devices['l-usbc-1'].status).toBe('unplugged');
+    expect(ev.devices['l-usb-1'].status).toBe('unplugged');
+    expect(ev.conflictCount).toBe(0);
+  });
+
+  it('does not falsely collide separate unplugged adapters on the desk with each other', () => {
+    const slim = createSlimDualUsbACharger({ id: 'slim', homePosition: { x: 0, y: -0.84, z: 2.5 } });
+    const gan = createComboUsbCharger({ id: 'gan', homePosition: { x: 0, y: -0.84, z: 2.5 } });
+    const usbA1 = createLShapedUsbACable({ id: 'l-usb-1', homePosition: { x: -1, y: -0.84, z: -2.5 } });
+    const usbC1 = createLShapedUsbCCable({ id: 'l-usbc-1', homePosition: { x: 1, y: -0.84, z: -2.5 } });
+
+    const gm = new GameStateManager({
+      id: 'separate-desk-adapters',
+      number: 0,
+      title: 'Test',
+      parMoves: 4,
+      rankThresholds: { S: 1000, A: 2000, B: 3000 },
+      strip: {
+        centerX: 0,
+        centerZ: 0,
+        width: 4,
+        height: 0.84,
+        depth: 1.5,
+        deskY: -0.84,
+        sockets: [{ id: 's-1', label: 'AC1', type: 'ac', x: 0, y: 0, z: 0 }],
+        obstacles: [],
+      },
+      adapters: [slim, gan],
+      devices: [usbA1, usbC1],
+    });
+
+    expect(gm.placeDeviceOnAdapter('l-usb-1', 'slim', 'usb-1')).toBe(true);
+    expect(gm.placeDeviceOnAdapter('l-usbc-1', 'gan', 'usb-c1')).toBe(true);
+    const ev = gm.evaluateBoard();
+    expect(ev.devices['l-usb-1'].status).toBe('unplugged');
+    expect(ev.devices['l-usbc-1'].status).toBe('unplugged');
+    expect(ev.conflictCount).toBe(0);
   });
 });
