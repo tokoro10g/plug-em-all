@@ -97,6 +97,50 @@ function recordConflict(
   if (reason !== undefined) target.reason = reason;
 }
 
+function getSocketMismatchCode(
+  ctx: BoardEvaluatorContext,
+  sock: SocketDefinition,
+  pinType: PinType,
+  orientation: Orientation3D
+): IssueCode | null {
+  if (ctx.isOrientationAccepted3D(sock, pinType, orientation)) return null;
+  const expectedBase = buildSocketBaseOrientation(
+    sock.normal ?? { x: 0, y: 1, z: 0 },
+    sock.baseRotation ?? 0
+  );
+  return ctx.getMismatchIssueCode(expectedBase, pinType, sock.supports3Pin !== false, orientation);
+}
+
+function getPortMismatchCode(
+  ctx: BoardEvaluatorContext,
+  port: AdapterPortDefinition,
+  hostOrientation: Orientation3D,
+  pinType: PinType,
+  orientation: Orientation3D
+): IssueCode | null {
+  if (ctx.isOrientationAcceptedByAdapterPort(port, hostOrientation, pinType, orientation)) return null;
+  const expectedBase = getAdapterPortExpectedOrientation(port, hostOrientation);
+  return ctx.getMismatchIssueCode(expectedBase, pinType, port.supports3Pin !== false, orientation);
+}
+
+function propagateHostFailure(
+  target: DeviceEvaluation | AdapterEvaluation,
+  hostEval: AdapterEvaluation | undefined
+): boolean {
+  if (
+    !hostEval ||
+    target.status !== 'valid' ||
+    (hostEval.status !== 'conflict' && hostEval.status !== 'wrong_orientation')
+  ) {
+    return false;
+  }
+  target.status = hostEval.status;
+  target.issueCode = hostEval.issueCode;
+  target.obstacleId = hostEval.obstacleId;
+  target.reason = hostEval.reason;
+  return true;
+}
+
 /**
  * Pure 5-pass board evaluation:
  * 1. Validate adapters (strip socket or daisy-chained host port).
@@ -136,26 +180,10 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
       );
       boxesByEntity.set(`adapter:${ad.id}`, { kind: 'adapter', id: ad.id, boxes });
 
-      if (!ctx.isOrientationAccepted3D(sock, ad.pinType, adState.orientation)) {
-        const expectedBase = buildSocketBaseOrientation(
-          sock.normal ?? { x: 0, y: 1, z: 0 },
-          sock.baseRotation ?? 0
-        );
-        const issueCode = ctx.getMismatchIssueCode(
-          expectedBase,
-          ad.pinType,
-          sock.supports3Pin !== false,
-          adState.orientation
-        );
-        adaptersEval[ad.id] = {
-          adapterId: ad.id,
-          status: 'wrong_orientation',
-          collidingWith: [],
-          issueCode,
-        };
-      } else {
-        adaptersEval[ad.id] = { adapterId: ad.id, status: 'valid', collidingWith: [] };
-      }
+      const issueCode = getSocketMismatchCode(ctx, sock, ad.pinType, adState.orientation);
+      adaptersEval[ad.id] = issueCode
+        ? { adapterId: ad.id, status: 'wrong_orientation', collidingWith: [], issueCode }
+        : { adapterId: ad.id, status: 'valid', collidingWith: [] };
     } else if (adState.hostAdapterId && adState.hostPortId) {
       const hostPort = ctx.getAdapterPort(adState.hostAdapterId, adState.hostPortId);
       const hostState = ctx.adapters[adState.hostAdapterId];
@@ -169,21 +197,14 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
         continue;
       }
 
-      if (
-        !ctx.isOrientationAcceptedByAdapterPort(
-          hostPort,
-          hostState.orientation,
-          ad.pinType,
-          adState.orientation
-        )
-      ) {
-        const expectedBase = getAdapterPortExpectedOrientation(hostPort, hostState.orientation);
-        const issueCode = ctx.getMismatchIssueCode(
-          expectedBase,
-          ad.pinType,
-          hostPort.supports3Pin !== false,
-          adState.orientation
-        );
+      const issueCode = getPortMismatchCode(
+        ctx,
+        hostPort,
+        hostState.orientation,
+        ad.pinType,
+        adState.orientation
+      );
+      if (issueCode) {
         adaptersEval[ad.id] = {
           adapterId: ad.id,
           status: 'wrong_orientation',
@@ -224,26 +245,10 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
       const boxes = getPlacedDeviceBoxes(dev, p, sock);
       boxesByEntity.set(`device:${dev.id}`, { kind: 'device', id: dev.id, boxes });
 
-      if (!ctx.isOrientationAccepted3D(sock, variant.pinType, p.orientation)) {
-        const expectedBase = buildSocketBaseOrientation(
-          sock.normal ?? { x: 0, y: 1, z: 0 },
-          sock.baseRotation ?? 0
-        );
-        const issueCode = ctx.getMismatchIssueCode(
-          expectedBase,
-          variant.pinType,
-          sock.supports3Pin !== false,
-          p.orientation
-        );
-        devicesEval[dev.id] = {
-          deviceId: dev.id,
-          status: 'wrong_orientation',
-          collidingWith: [],
-          issueCode,
-        };
-      } else {
-        devicesEval[dev.id] = { deviceId: dev.id, status: 'valid', collidingWith: [] };
-      }
+      const issueCode = getSocketMismatchCode(ctx, sock, variant.pinType, p.orientation);
+      devicesEval[dev.id] = issueCode
+        ? { deviceId: dev.id, status: 'wrong_orientation', collidingWith: [], issueCode }
+        : { deviceId: dev.id, status: 'valid', collidingWith: [] };
     } else if (p.hostAdapterId && p.hostPortId) {
       const port = ctx.getAdapterPort(p.hostAdapterId, p.hostPortId);
       const hostState = ctx.adapters[p.hostAdapterId];
@@ -252,21 +257,14 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
         continue;
       }
 
-      if (
-        !ctx.isOrientationAcceptedByAdapterPort(
-          port,
-          hostState.orientation,
-          variant.pinType,
-          p.orientation
-        )
-      ) {
-        const expectedBase = getAdapterPortExpectedOrientation(port, hostState.orientation);
-        const issueCode = ctx.getMismatchIssueCode(
-          expectedBase,
-          variant.pinType,
-          port.supports3Pin !== false,
-          p.orientation
-        );
+      const issueCode = getPortMismatchCode(
+        ctx,
+        port,
+        hostState.orientation,
+        variant.pinType,
+        p.orientation
+      );
+      if (issueCode) {
         devicesEval[dev.id] = {
           deviceId: dev.id,
           status: 'wrong_orientation',
@@ -467,18 +465,7 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
     for (const ad of ctx.stage.adapters) {
       const st = ctx.adapters[ad.id];
       if (!st?.hostAdapterId) continue;
-      const parentEval = adaptersEval[st.hostAdapterId];
-      const selfEval = adaptersEval[ad.id];
-      if (
-        parentEval &&
-        selfEval &&
-        selfEval.status === 'valid' &&
-        (parentEval.status === 'conflict' || parentEval.status === 'wrong_orientation')
-      ) {
-        selfEval.status = parentEval.status;
-        selfEval.issueCode = parentEval.issueCode;
-        selfEval.obstacleId = parentEval.obstacleId;
-        selfEval.reason = parentEval.reason;
+      if (propagateHostFailure(adaptersEval[ad.id], adaptersEval[st.hostAdapterId])) {
         changed = true;
       }
     }
@@ -487,16 +474,7 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
   for (const dev of ctx.stage.devices) {
     const p = ctx.placements[dev.id];
     if (!p.hostAdapterId) continue;
-    const hostEval = adaptersEval[p.hostAdapterId];
-    if (hostEval && (hostEval.status === 'conflict' || hostEval.status === 'wrong_orientation')) {
-      const devEv = devicesEval[dev.id];
-      if (devEv.status === 'valid') {
-        devEv.status = hostEval.status;
-        devEv.issueCode = hostEval.issueCode;
-        devEv.obstacleId = hostEval.obstacleId;
-        devEv.reason = hostEval.reason;
-      }
-    }
+    propagateHostFailure(devicesEval[dev.id], adaptersEval[p.hostAdapterId]);
   }
 
   let poweredCount = 0;
