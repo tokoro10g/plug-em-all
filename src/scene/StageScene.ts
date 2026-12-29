@@ -1553,7 +1553,14 @@ export class StageScene {
 
     const hits = this.raycaster
       .intersectObjects(pickables, true)
-      .filter((h) => !h.object.userData.isOutline);
+      .filter((h) => {
+        let object: THREE.Object3D | null = h.object;
+        while (object) {
+          if (!object.visible || object.userData.isOutline) return false;
+          object = object.parent;
+        }
+        return true;
+      });
 
     if (hits.length === 0) return null;
 

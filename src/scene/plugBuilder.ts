@@ -1,6 +1,7 @@
 import { createDShapeGroundHoleGeometry } from './powerStripBuilder';
 import {
   BRAID_REPEATS_PER_UNIT,
+  addProngGrabTarget,
   buildMetallicBlades,
   buildStraightFadingCable,
   buildUsbMarkDecal,
@@ -382,6 +383,7 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
       prongsGroup.add(usbCTongue);
     }
   }
+  addProngGrabTarget(prongsGroup, ownerData, variant.pinType);
   root.add(prongsGroup);
 
   const cableHandle = buildStraightFadingCable(
@@ -909,6 +911,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
   }
 
   const prongsGroup = buildMetallicBlades(ownerData, adapter.pinType === 'ac-3pin');
+  addProngGrabTarget(prongsGroup, ownerData, adapter.pinType);
   root.add(prongsGroup);
 
   // Iconic 2P-to-3P conversion adapter visual: ribbed body, curved green/yellow ground wire & metallic Y-fork terminal
