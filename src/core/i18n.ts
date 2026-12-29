@@ -127,6 +127,11 @@ export interface UIStrings {
   stageScrollDown: string;
   titleRandomBtn: string;
   titleStatsBtn: string;
+  titleCreditBtn: string;
+  creditOfficial: string;
+  creditDeveloper: string;
+  creditSupport: string;
+  creditLicenses: string;
   stageLockedStatus: (prevStageNum: number) => string;
   loadingLabel: string;
   zoomInTooltip: string;
@@ -308,6 +313,11 @@ const STRINGS: Record<Language, UIStrings> = {
     stageScrollDown: 'ステージを下にスクロール',
     titleRandomBtn: '🎲 ランダム生成',
     titleStatsBtn: '📊 スタッツ',
+    titleCreditBtn: 'クレジット',
+    creditOfficial: '公式アカウント',
+    creditDeveloper: '開発者',
+    creditSupport: 'Ko-fiで応援',
+    creditLicenses: 'オープンソースのライセンス',
     stageLockedStatus: (n) => `STAGE ${n} クリアで開放`,
     loadingLabel: 'ロード中…',
     zoomInTooltip: 'ズームイン',
@@ -477,6 +487,11 @@ const STRINGS: Record<Language, UIStrings> = {
     stageScrollDown: 'Scroll stages down',
     titleRandomBtn: '🎲 Random Stage',
     titleStatsBtn: '📊 Stats',
+    titleCreditBtn: 'Credits',
+    creditOfficial: 'Official accounts',
+    creditDeveloper: 'Developer',
+    creditSupport: 'Support on Ko-fi',
+    creditLicenses: 'Open-source licenses',
     stageLockedStatus: (n) => `Clear Stage ${n} to unlock`,
     loadingLabel: 'Loading...',
     zoomInTooltip: 'Zoom in',
