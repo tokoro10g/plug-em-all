@@ -525,3 +525,22 @@ export function buildMetallicBlades(ownerData: Record<string, unknown>, includeG
 
   return group;
 }
+
+export function addProngGrabTarget(
+  group: THREE.Group,
+  ownerData: Record<string, unknown>,
+  pinType: PinType
+): void {
+  const [width, height, depth, centerZ] =
+    pinType === 'ac-3pin' ? [0.45, 0.44, 0.46, 0.045] :
+    pinType === 'ac-2pin' ? [0.45, 0.4, 0.28, 0] :
+    pinType === 'usb-a' ? [0.27, 0.4, 0.44, 0] :
+    [0.22, 0.31, 0.31, 0];
+  const target = new THREE.Mesh(
+    new THREE.BoxGeometry(width, height, depth),
+    new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+  );
+  target.position.set(0, -height / 2, centerZ);
+  target.userData = ownerData;
+  group.add(target);
+}
