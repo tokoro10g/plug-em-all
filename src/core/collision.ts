@@ -3,6 +3,8 @@ import {
   buildSocketBaseOrientation,
   localBoxToWorldBox3D,
   multiplyOrientation,
+  ORIENTATION_IDENTITY,
+  rotateOrientationWorld,
   type Orientation3D,
 } from './orientation';
 import type {
@@ -343,6 +345,18 @@ export function getAdapterRestingDownAxis(
   const hasZPort = ports.some((p) => Math.abs(p.normal?.z ?? 0) > 0.5);
   const hasXPort = ports.some((p) => Math.abs(p.normal?.x ?? 0) > 0.5);
   return hasZPort && !hasXPort ? 'x' : 'z';
+}
+
+/**
+ * Return the exact 3D desk-resting orientation prefix for an unplugged root adapter
+ * (matching `getAdapterRestingQuat` in `src/scene/restingPose.ts`).
+ */
+export function getAdapterRestingOrientation(
+  ports: { normal?: { x: number; y: number; z: number } }[]
+): Orientation3D {
+  return getAdapterRestingDownAxis(ports) === 'x'
+    ? rotateOrientationWorld(ORIENTATION_IDENTITY, 'z', 1)
+    : rotateOrientationWorld(ORIENTATION_IDENTITY, 'x', -1);
 }
 
 /**
