@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { estimatedRateToStars } from '../core/difficulty';
-import { fittedRankThresholds } from '../core/rankThresholds';
+import { challengeRankThresholds } from '../core/rankThresholds';
 import { generateStageForVersion } from '../core/stageGenerator';
 import type { RandomWorkerRequest, RandomWorkerResponse } from './randomGenerator.worker';
 
@@ -25,7 +25,9 @@ describe('random stage worker rank thresholds', () => {
       scope.onmessage({ data: request } as MessageEvent<RandomWorkerRequest>);
       const response = scope.postMessage.mock.lastCall?.[0];
       expect(response).toBeDefined();
-      expect(response!.stage.rankThresholds).toEqual(fittedRankThresholds(estimatedRateToStars(response!.solutionRate)));
+      expect(response!.stage.rankThresholds).toEqual(
+        challengeRankThresholds(estimatedRateToStars(response!.solutionRate))
+      );
       const original = generateStageForVersion(version, `rand-${version}:abc123`, 'cube-compact');
       expect(response!.stage.strip).toEqual(original.stage.strip);
       expect(response!.stage.devices).toEqual(original.stage.devices);

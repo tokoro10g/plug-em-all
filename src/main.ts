@@ -25,7 +25,11 @@ import {
   parseRandomStageId,
   pickRandomArchetype,
 } from './core/randomLink';
-import { effectiveRankThresholds, fittedRankThresholds, RANK_POLICY_VERSION } from './core/rankThresholds';
+import {
+  challengeRankThresholds,
+  effectiveRankThresholds,
+  RANK_POLICY_VERSION,
+} from './core/rankThresholds';
 import type {
   RandomWorkerRequest,
   RandomWorkerResponse,
@@ -517,7 +521,7 @@ function launchDailyStage(dateKey: string, requireTapToStart = false): void {
     const difficultyLabelEn = getStrings('en').difficultyLabel(stars, ` (${pct}%)`);
     const dailyStage = {
       ...data.stage,
-      rankThresholds: fittedRankThresholds(difficulty),
+      rankThresholds: challengeRankThresholds(difficulty),
       introLineJa: `📅 ${dateKey}\n${difficultyLabelJa}`,
       introLineEn: `📅 ${dateKey}\n${difficultyLabelEn}`,
       difficultyLabelJa,
@@ -784,7 +788,7 @@ void loadDailyManifest().then((manifest) => {
   dailyEntries = manifest.entries;
   if (!rerankStageRecords(manifest.entries.map((entry) => ({
     id: `daily-${entry.dateKey}`,
-    rankThresholds: fittedRankThresholds(solutionRateToStars(entry.solutionRate)),
+    rankThresholds: challengeRankThresholds(solutionRateToStars(entry.solutionRate)),
   })))) console.warn('Could not update saved daily stage ranks.');
   if (Object.entries(loadProgress().stages).some(([id, record]) =>
     id.startsWith('daily-') && record.bestTimeMs !== null &&
