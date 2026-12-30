@@ -1,4 +1,6 @@
-import { generateStageForVersion } from '../core/stageGenerator';
+import { generateRandomStageFast, generateStageForVersion } from '../core/stageGenerator';
+import { analyzeStageSolutions, type StageSolution } from '../core/solver';
+import type { StageDefinition } from '../core/types';
 import { getStrings } from '../core/i18n';
 import type { DailyArchetype } from '../core/dailyClient';
 import {
@@ -15,12 +17,19 @@ import {
 import { encodeRandomHash } from '../core/randomLink';
 import { challengeRankThresholds } from '../core/rankThresholds';
 
-export interface RandomWorkerRequest {
-  requestId: number;
-  archetype: DailyArchetype;
-  seed: string;
-  version?: GeneratorVersion;
-}
+export type RandomWorkerRequest =
+  | {
+      mode?: 'random';
+      requestId: number;
+      archetype: DailyArchetype;
+      seed: string;
+      version?: GeneratorVersion;
+    }
+  | {
+      mode: 'opening';
+      requestId: number;
+      seed: string;
+    };
 
 export interface RandomWorkerResponse {
   requestId: number;
@@ -32,8 +41,57 @@ export interface RandomWorkerResponse {
   patterns: number;
 }
 
+export interface OpeningWorkerResponse {
+  mode: 'opening';
+  requestId: number;
+  stage: StageDefinition;
+  solution: StageSolution | null;
+}
+
+function stripInitialHosts(stage: StageDefinition): StageDefinition {
+  return {
+    ...stage,
+    adapters: stage.adapters.map((a) => ({
+      ...a,
+      initialSocketId: undefined,
+      initialOrientation: undefined,
+      initialHostAdapterId: undefined,
+      initialHostPortId: undefined,
+      ports: a.ports.map((p) => ({ ...p, initialDeviceId: undefined })),
+    })),
+    devices: stage.devices.map((d) => ({
+      ...d,
+      initialSocketId: undefined,
+      initialOrientation: undefined,
+      initialHostAdapterId: undefined,
+      initialHostPortId: undefined,
+    })),
+  };
+}
+
 self.onmessage = (event: MessageEvent<RandomWorkerRequest>) => {
-  const { requestId, archetype, seed, version = LATEST_GENERATOR_VERSION } = event.data;
+  const req = event.data;
+  if (req.mode === 'opening') {
+    const generated = generateRandomStageFast(req.seed);
+    const stage = stripInitialHosts(generated.stage);
+    const analysis = analyzeStageSolutions(stage, {
+      sampleCount: 1,
+      maxSolutionsToStore: 1,
+      collectUniqueSets: false,
+      stopAfterSolutions: 1,
+    });
+    const solution = analysis.solutions[0] ?? analysis.sampleUniqueSolutions[0] ?? null;
+    const payload: OpeningWorkerResponse = {
+      mode: 'opening',
+      requestId: req.requestId,
+      stage,
+      solution,
+    };
+    self.postMessage(payload);
+    return;
+  }
+
+  const { requestId, archetype, seed, version = LATEST_GENERATOR_VERSION } = req;
   const profile = getGeneratorProfile(version);
   const result = generateStageForVersion(version, `rand-${version}:${seed}`, archetype);
   const hash = encodeRandomHash(archetype, seed, version);

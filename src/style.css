@@ -146,6 +146,25 @@ textarea {
   height: 100%;
 }
 
+@keyframes viewportFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.viewport.fade-in {
+  animation: viewportFadeIn 0.2s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewport.fade-in {
+    animation: none;
+  }
+}
+
 .viewport canvas {
   display: block;
   width: 100%;

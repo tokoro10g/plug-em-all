@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import type { GameStateManager } from '../core/gameState';
-import { findHint, type HintResult } from '../core/hint';
+import type { HintResult } from '../core/hint';
 import type { StageScene } from './StageScene';
+
+const TUTORIAL_STEP_HINT: Extract<HintResult, { type: 'place' }> = {
+  type: 'place',
+  kind: 'device',
+  id: 'lamp',
+  target: { socketId: 'ac-2' },
+  orientation: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+};
 
 export const TUTORIAL_STEP_COUNT = 6;
 
@@ -548,13 +556,9 @@ export class TutorialController {
     this.setCursorScreen(btnPt.x, btnPt.y, true);
     this.triggerRippleAt(btnPt.x, btnPt.y);
 
-    const hint = findHint(game.getSnapshot());
-    if (hint.type !== 'place' || hint.kind !== 'device' || !('socketId' in hint.target)) {
-      console.error('Unexpected tutorial hint:', hint);
-      return true;
-    }
+    const hint = TUTORIAL_STEP_HINT;
     const { id, orientation } = hint;
-    const { socketId } = hint.target;
+    const { socketId } = hint.target as { socketId: string };
     this.deps.showHint(hint);
     if (!(await this.wait(360, token))) return false;
     this.setCursorScreen(btnPt.x, btnPt.y, false);

@@ -8,8 +8,7 @@ import {
   rotateOrientationAroundNormal,
   type Orientation3D,
 } from '../core/orientation';
-import { analyzeStageSolutions, type StageSolution } from '../core/solver';
-import { generateRandomStageFast } from '../core/stageGenerator';
+import type { StageSolution } from '../core/solver';
 import { STAGES } from '../core/stages';
 import type { StageDefinition } from '../core/types';
 import type { StageScene } from './StageScene';
@@ -40,6 +39,7 @@ export interface OpeningControllerDeps {
   renderTitleScreen: () => void;
   showTitleScreen: () => void;
   onEnterTitleReveal: (stayInPeek?: boolean) => void;
+  requestOpeningSetup?: () => Promise<OpeningSetup | null>;
 }
 
 function orientationsEqual(a: Orientation3D, b: Orientation3D): boolean {
@@ -92,6 +92,7 @@ export class OpeningController {
   private readonly gateDifficultyEl: HTMLElement | null;
   private readonly gateCtaEl: HTMLElement | null;
   private readonly gateSoundEl: HTMLElement | null;
+  private readonly viewportEl: HTMLElement | null;
 
   private timers: number[] = [];
   private rafId = 0;
@@ -101,6 +102,8 @@ export class OpeningController {
   private lastEndTarget: { x: number; y: number; z: number } | undefined = undefined;
   private startedAtMs = 0;
   private preparedSetup: OpeningSetup | null = null;
+  private openingPrefetchPromise: Promise<OpeningSetup | null> | null = null;
+  private openingGenerationToken = 0;
   private pendingLandingAction: (() => void) | null = null;
   private activeStayInPeek = false;
 
@@ -111,6 +114,7 @@ export class OpeningController {
     this.gateDifficultyEl = document.getElementById('opening-gate-difficulty');
     this.gateCtaEl = document.getElementById('opening-gate-cta');
     this.gateSoundEl = document.getElementById('opening-gate-sound');
+    this.viewportEl = document.getElementById('viewport');
 
     this.gateOverlayEl?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -119,6 +123,7 @@ export class OpeningController {
   }
 
   public clear(): void {
+    this.openingGenerationToken++;
     for (const id of this.timers) window.clearTimeout(id);
     this.timers = [];
     if (this.rafId) {
@@ -220,17 +225,12 @@ export class OpeningController {
     this.deps.statusBannerEl.classList.add('hidden');
     this.deps.titleOverlayEl.classList.add('hidden');
 
-    this.preparedSetup = this.generateOpeningSetup();
+    this.preparedSetup = null;
     this.pendingLandingAction = null;
-    this.deps.mountStage(this.preparedSetup.stage);
-    this.deps.getGame().restartFresh();
-    const scene = this.deps.getScene();
-    scene.setInteractionLocked(true);
-    scene.setTitleOrbit(false);
-    scene.resetCamera();
+    this.viewportEl?.classList.remove('fade-in');
     this.startZoom = 0.22 + Math.random() * 0.05;
     this.startAzimuth = (Math.random() < 0.5 ? -1 : 1) * (0.58 + Math.random() * 0.22);
-    scene.setOpeningZoom(this.startZoom, true, this.startAzimuth);
+    this.prefetchOpeningSetup();
 
     this.gateMetaEl?.classList.add('hidden');
     this.gateDifficultyEl?.classList.add('hidden');
@@ -317,9 +317,23 @@ export class OpeningController {
     this.deps.statusBannerEl.classList.add('hidden');
     this.deps.titleOverlayEl.classList.add('hidden');
 
-    const chosen = precomputed ?? this.generateOpeningSetup();
+    const precomputedSetup = precomputed ?? (this.preparedSetup?.steps.length ? this.preparedSetup : undefined);
     this.preparedSetup = null;
-    if (!precomputed || stayInPeek) {
+    const token = this.openingGenerationToken;
+    if (!precomputedSetup) {
+      const pending = this.openingPrefetchPromise ?? this.deps.requestOpeningSetup?.() ?? null;
+      this.openingPrefetchPromise = null;
+      if (pending) {
+        void pending.then((asyncSetup) => {
+          if (token !== this.openingGenerationToken) return;
+          const resolved = asyncSetup ?? this.buildFallbackOpeningPreset();
+          this.playOpeningAnimation(resolved, options);
+        });
+        return;
+      }
+    }
+    const chosen = precomputedSetup ?? this.buildFallbackOpeningPreset();
+    if (!precomputedSetup || stayInPeek) {
       this.deps.mountStage(chosen.stage);
       this.deps.getGame().restartFresh();
       const scene = this.deps.getScene();
@@ -560,53 +574,62 @@ export class OpeningController {
     return steps;
   }
 
-  private buildFallbackOpeningPreset(): OpeningSetup {
-    const candidates = [STAGES[0], STAGES[1], STAGES[3]].filter((s): s is StageDefinition =>
-      Boolean(s)
-    );
-    const rawStage = candidates[Math.floor(Math.random() * candidates.length)] ?? STAGES[0];
-    const stage = cloneStageWithoutInitialHosts(rawStage);
-    try {
-      const analysis = analyzeStageSolutions(stage, {
-        sampleCount: 1,
-        maxSolutionsToStore: 1,
-        collectUniqueSets: false,
-        stopAfterSolutions: 1,
-      });
-      const sol = analysis.solutions[0] ?? analysis.sampleUniqueSolutions[0];
-      if (sol) {
-        const steps = this.buildOpeningStepsFromSolution(stage, sol);
-        if (steps.length > 0) {
-          return { stage, steps };
-        }
-      }
-    } catch (err) {
-      console.warn('Fallback opening solver failed:', err);
-    }
-    return { stage, steps: [] };
+  public buildOpeningSetupFromSolution(
+    stage: StageDefinition,
+    solution: StageSolution | null
+  ): OpeningSetup {
+    const cleanStage = cloneStageWithoutInitialHosts(stage);
+    if (!solution) return { stage: cleanStage, steps: [] };
+    const steps = this.buildOpeningStepsFromSolution(cleanStage, solution);
+    return { stage: cleanStage, steps };
   }
 
-  private generateOpeningSetup(): OpeningSetup {
-    try {
-      const seed = `opening-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-      const generated = generateRandomStageFast(seed);
-      const stage = cloneStageWithoutInitialHosts(generated.stage);
-      const analysis = analyzeStageSolutions(stage, {
-        sampleCount: 1,
-        maxSolutionsToStore: 1,
-        collectUniqueSets: false,
-        stopAfterSolutions: 1,
-      });
-      const sol = analysis.solutions[0] ?? analysis.sampleUniqueSolutions[0];
-      if (sol) {
-        const steps = this.buildOpeningStepsFromSolution(stage, sol);
-        if (steps.length > 0) {
-          return { stage, steps };
+  private mountGateBackground(stage: StageDefinition): void {
+    this.deps.mountStage(stage);
+    this.deps.getGame().restartFresh();
+    const scene = this.deps.getScene();
+    scene.setInteractionLocked(true);
+    scene.setTitleOrbit(false);
+    scene.resetCamera();
+    scene.setOpeningZoom(this.startZoom, true, this.startAzimuth);
+    if (this.viewportEl) {
+      this.viewportEl.classList.remove('fade-in');
+      void this.viewportEl.offsetWidth;
+      this.viewportEl.classList.add('fade-in');
+    }
+  }
+
+  private prefetchOpeningSetup(): void {
+    if (!this.deps.requestOpeningSetup) {
+      this.openingPrefetchPromise = null;
+      const fallback = this.buildFallbackOpeningPreset();
+      this.preparedSetup = fallback;
+      if (this.deps.getScreen() === 'opening_gate' && !this.pendingLandingAction) {
+        this.mountGateBackground(fallback.stage);
+      }
+      return;
+    }
+    const token = this.openingGenerationToken;
+    const promise = this.deps.requestOpeningSetup().then((setup) => {
+      const resolved = setup && setup.steps.length > 0 ? setup : this.buildFallbackOpeningPreset();
+      if (token === this.openingGenerationToken) {
+        this.preparedSetup = resolved;
+        if (this.deps.getScreen() === 'opening_gate' && !this.pendingLandingAction) {
+          this.mountGateBackground(resolved.stage);
         }
       }
-    } catch (err) {
-      console.warn('Opening random stage generation failed, falling back to preset:', err);
-    }
-    return this.buildFallbackOpeningPreset();
+      if (this.openingPrefetchPromise === promise) {
+        this.openingPrefetchPromise = null;
+      }
+      return resolved;
+    });
+    this.openingPrefetchPromise = promise;
+  }
+
+  private buildFallbackOpeningPreset(): OpeningSetup {
+    return {
+      stage: cloneStageWithoutInitialHosts(STAGES[0]),
+      steps: [],
+    };
   }
 }
