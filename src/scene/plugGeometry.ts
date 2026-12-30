@@ -5,6 +5,7 @@ import type { CableExit, DeviceDefinition, PinType, PortType } from '../core/typ
 export const OUTLINE_SCALE_HOVER = 1.05;
 export const OUTLINE_SCALE_SELECTED = 1.07;
 export const OUTLINE_SCALE_CONFLICT = 1.11;
+export const COMPACT_CABLE_SCALE = 0.22;
 
 let cachedFadeAlphaTexture: THREE.CanvasTexture | null = null;
 const usbMarkTextureCache = new Map<string, THREE.CanvasTexture>();

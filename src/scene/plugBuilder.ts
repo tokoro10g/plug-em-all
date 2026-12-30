@@ -1,6 +1,7 @@
 import { createDShapeGroundHoleGeometry } from './powerStripBuilder';
 import {
   BRAID_REPEATS_PER_UNIT,
+  COMPACT_CABLE_SCALE,
   addProngGrabTarget,
   buildMetallicBlades,
   buildStraightFadingCable,
@@ -399,7 +400,7 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
   root.add(cableGroup);
 
   const setCableCompact = (compact: boolean): void => {
-    cableHandle.setScaleY(compact ? 0.22 : 1);
+    cableHandle.setScaleY(compact ? COMPACT_CABLE_SCALE : 1);
   };
 
   const setHighlight = (highlightMode: PlugHighlightMode, pulsePhase = 0, xray = false): void => {

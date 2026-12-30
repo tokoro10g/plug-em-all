@@ -31,7 +31,8 @@ export function composeWorldQuat(ori: Orientation3D, prefixQuat?: THREE.Quaterni
 export function resolveRootRestingQuat(
   adapterId: string,
   adapters: Record<string, AdapterPlacementState>,
-  getAdapter: (id: string) => AdapterDefinition | undefined
+  getAdapter: (id: string) => AdapterDefinition | undefined,
+  deskRotations?: ReadonlyMap<string, THREE.Quaternion>
 ): THREE.Quaternion {
   let curr: string | null = adapterId;
   let rootId = adapterId;
@@ -44,5 +45,6 @@ export function resolveRootRestingQuat(
     curr = st.hostAdapterId;
   }
   const rootAd = getAdapter(rootId);
-  return rootAd ? getAdapterRestingQuat(rootAd.ports) : RESTING_SIDEWAYS_QUAT;
+  const base = rootAd ? getAdapterRestingQuat(rootAd.ports) : RESTING_SIDEWAYS_QUAT;
+  return deskRotations?.get(rootId)?.clone().multiply(base) ?? base;
 }
