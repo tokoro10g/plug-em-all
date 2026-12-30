@@ -31,6 +31,7 @@ import {
   RANK_POLICY_VERSION,
 } from './core/rankThresholds';
 import type {
+  OpeningWorkerResponse,
   RandomWorkerRequest,
   RandomWorkerResponse,
 } from './workers/randomGenerator.worker';
@@ -60,25 +61,21 @@ import {
 } from './core/storage';
 import type { StageDefinition } from './core/types';
 import { ResultEffects } from './scene/ResultEffects';
-import { OpeningController } from './scene/OpeningController';
-import { buildPartsGalleryStage, type GalleryFilter } from './scene/partsGallery';
-import { renderResultCardDataUrl } from './scene/resultCardRenderer';
+import { OpeningController, type OpeningSetup } from './scene/OpeningController';
+import type { GalleryFilter } from './scene/partsGallery';
 import { StageScene } from './scene/StageScene';
-import { TUTORIAL_STEP_COUNT, TutorialController } from './scene/TutorialController';
+import type { TutorialController } from './scene/TutorialController';
 import {
   isDailyUnlockedFromProgress,
   renderDailyList as renderDailyListView,
 } from './ui/dailyBar';
 import { IssuePinOverlay } from './ui/issuePins';
-import { MegaSandboxController } from './ui/megaSandbox';
-import { mountPartsGalleryBar } from './ui/partsGalleryBar';
 import {
   computeResultBonuses,
   populateResultTexts as populateResultTextViews,
   ResultSequenceAnimator,
 } from './ui/resultSequence';
 import { ShareActionsController } from './ui/shareActions';
-import { renderStatsModalContent } from './ui/statsRenderer';
 import { TitlePeekController } from './ui/titlePeek';
 
 type AppScreen = 'opening_gate' | 'opening' | 'title' | 'stage_select' | 'tutorial' | 'countdown' | 'playing' | 'cleared';
@@ -293,6 +290,34 @@ const refreshTitlePeekLabels = (): void => titlePeek.refreshLabels();
 const setTitlePeek = (active: boolean): void => titlePeek.setActive(active);
 const syncTitlePullToRefreshState = (): void => titlePeek.syncScreenState();
 
+let openingWorkerSeq = 0;
+function requestOpeningSetupFromWorker(): Promise<OpeningSetup | null> {
+  return new Promise((resolve) => {
+    try {
+      const worker = new Worker(
+        new URL('./workers/randomGenerator.worker.ts', import.meta.url),
+        { type: 'module' }
+      );
+      const requestId = ++openingWorkerSeq;
+      const seed = `opening-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+      const cleanup = (): void => worker.terminate();
+      worker.onmessage = (event: MessageEvent<OpeningWorkerResponse>) => {
+        if (event.data?.mode !== 'opening' || event.data.requestId !== requestId) return;
+        cleanup();
+        resolve(opening.buildOpeningSetupFromSolution(event.data.stage, event.data.solution));
+      };
+      worker.onerror = () => {
+        cleanup();
+        resolve(null);
+      };
+      const req: RandomWorkerRequest = { mode: 'opening', requestId, seed };
+      worker.postMessage(req);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 const opening = new OpeningController({
   getGame: () => game,
   getScene: () => stageScene,
@@ -317,6 +342,7 @@ const opening = new OpeningController({
       setTitlePeek(true);
     }
   },
+  requestOpeningSetup: requestOpeningSetupFromWorker,
 });
 let resultSafetyTimer = 0;
 let lastPoweredCount = 0;
@@ -326,29 +352,41 @@ let lastResultCardDataUrl = '';
 let lastClearSnap: GameSnapshot | null = null;
 let lastClearSaved: ClearRecordResult | null = null;
 
-const tutorial = new TutorialController({
-  getGame: () => game,
-  getScene: () => stageScene,
-  viewportEl,
-  cursorEl: tutorialCursorEl,
-  rippleEl: tutorialRippleEl,
-  resetBtnEl: btnReset,
-  hintBtnEl: btnHint,
-  showHint: (hint) => (hint ? showHint(hint) : clearHint()),
-  onStepChange: () => {
-    tutorialCompleteOverlayEl.classList.add('hidden');
-    renderTutorialPanel();
-  },
-  onComplete: () => {
-    if (screen === 'tutorial') {
-      tutorialCompleteOverlayEl.classList.remove('hidden');
-    }
-  },
-});
+let tutorialInstance: TutorialController | null = null;
+let tutorialLoadPromise: Promise<TutorialController> | null = null;
+
+function getTutorial(): Promise<TutorialController> {
+  if (tutorialInstance) return Promise.resolve(tutorialInstance);
+  if (!tutorialLoadPromise) {
+    tutorialLoadPromise = import('./scene/TutorialController').then(({ TutorialController }) => {
+      tutorialInstance = new TutorialController({
+        getGame: () => game,
+        getScene: () => stageScene,
+        viewportEl,
+        cursorEl: tutorialCursorEl,
+        rippleEl: tutorialRippleEl,
+        resetBtnEl: btnReset,
+        hintBtnEl: btnHint,
+        showHint: (hint) => (hint ? showHint(hint) : clearHint()),
+        onStepChange: () => {
+          tutorialCompleteOverlayEl.classList.add('hidden');
+          renderTutorialPanel();
+        },
+        onComplete: () => {
+          if (screen === 'tutorial') {
+            tutorialCompleteOverlayEl.classList.remove('hidden');
+          }
+        },
+      });
+      return tutorialInstance;
+    });
+  }
+  return tutorialLoadPromise;
+}
 
 function renderTutorialPanel(): void {
   const t = getStrings(lang);
-  const idx = tutorial.getStepIndex();
+  const idx = tutorialInstance?.getStepIndex() ?? 0;
   const copy = t.tutorialSteps[idx] ?? t.tutorialSteps[0];
   tutorialStepBadgeEl.textContent = copy.badge;
   tutorialTitleEl.textContent = copy.title;
@@ -361,12 +399,14 @@ function renderTutorialPanel(): void {
   btnTutDoneTitle.textContent = t.tutorialDoneTitle;
 
   tutorialDotsEl.innerHTML = '';
-  for (let i = 0; i < TUTORIAL_STEP_COUNT; i++) {
+  for (let i = 0; i < t.tutorialSteps.length; i++) {
     const dot = document.createElement('button');
     dot.type = 'button';
     dot.className = `tutorial-dot${i === idx ? ' active' : ''}`;
     dot.setAttribute('aria-label', `Step ${i + 1}`);
-    dot.addEventListener('click', () => tutorial.goToStep(i));
+    dot.addEventListener('click', () => {
+      void getTutorial().then((ctrl) => ctrl.goToStep(i));
+    });
     tutorialDotsEl.appendChild(dot);
   }
 }
@@ -393,7 +433,9 @@ function startTutorialMode(): void {
   stageScene.setCameraLocked(true);
   stageScene.setTitleOrbit(false);
   stageScene.resetCamera();
-  tutorial.start(0);
+  void getTutorial().then((ctrl) => {
+    if (screen === 'tutorial') ctrl.start(0);
+  });
 }
 
 let activeShareHash: string | null = null;
@@ -684,26 +726,28 @@ function mountStage(stage: StageDefinition): void {
       getSnapshot: () => game.getSnapshot(),
       goToTutorialStep: (step: number) => {
         if (screen !== 'tutorial') startTutorialMode();
-        tutorial.goToStep(step);
+        void getTutorial().then((ctrl) => ctrl.goToStep(step));
       },
     };
   }
 }
 
 function renderStatsModal(): void {
-  renderStatsModalContent(
-    {
-      kicker: statsKickerEl,
-      heading: statsHeadingEl,
-      achTitle: statsAchTitleEl,
-      closeBtn: btnStatsClose,
-      resetBtn: btnStatsReset,
-      grid: statsGridEl,
-      achList: statsAchListEl,
-    },
-    loadStats(),
-    lang
-  );
+  void import('./ui/statsRenderer').then(({ renderStatsModalContent }) => {
+    renderStatsModalContent(
+      {
+        kicker: statsKickerEl,
+        heading: statsHeadingEl,
+        achTitle: statsAchTitleEl,
+        closeBtn: btnStatsClose,
+        resetBtn: btnStatsReset,
+        grid: statsGridEl,
+        achList: statsAchListEl,
+      },
+      loadStats(),
+      lang
+    );
+  });
 }
 
 function showStatsModal(): void {
@@ -1076,7 +1120,7 @@ function showTitleScreen(): void {
     window.history.replaceState(null, '', window.location.href.split('#')[0]);
   }
   playFx.stop();
-  tutorial.stop();
+  tutorialInstance?.stop();
   tutorialPanelEl.classList.add('hidden');
   tutorialCompleteOverlayEl.classList.add('hidden');
   clearCountdownTimers();
@@ -1124,7 +1168,7 @@ function triggerCountdownVisual(label: string, mode: 'digit' | 'go' | 'intro'): 
 function startStageWithCountdown(stage: StageDefinition): void {
   clearHint();
   playFx.stop();
-  tutorial.stop();
+  tutorialInstance?.stop();
   tutorialPanelEl.classList.add('hidden');
   tutorialCompleteOverlayEl.classList.add('hidden');
   clearCountdownTimers();
@@ -1381,6 +1425,7 @@ const resultAnimator = new ResultSequenceAnimator({
 async function ensureResultCardDataUrl(): Promise<string> {
   if (lastResultCardDataUrl) return lastResultCardDataUrl;
   if (!lastClearSnap || !lastClearSaved) return lastSnapshotDataUrl;
+  const { renderResultCardDataUrl } = await import('./scene/resultCardRenderer');
   lastResultCardDataUrl = await renderResultCardDataUrl({
     stage: lastClearSnap.stage,
     lang,
@@ -1613,7 +1658,7 @@ statsOverlayEl.addEventListener('click', (e) => {
 // Tutorial controls
 btnTutDoneReplay.addEventListener('click', () => {
   tutorialCompleteOverlayEl.classList.add('hidden');
-  tutorial.start(0);
+  void getTutorial().then((ctrl) => ctrl.start(0));
 });
 btnTutDoneTitle.addEventListener('click', () => showTitleScreen());
 
@@ -1621,7 +1666,7 @@ btnTutDoneTitle.addEventListener('click', () => showTitleScreen());
 btnReset.addEventListener('click', () => {
   if (screen === 'title' || screen === 'countdown') return;
   if (screen === 'tutorial') {
-    tutorial.replayCurrentStep();
+    tutorialInstance?.replayCurrentStep();
     return;
   }
   if (screen === 'cleared') {
@@ -1824,8 +1869,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (screen === 'tutorial') {
-    if (e.key === 'ArrowRight') tutorial.nextStep();
-    else if (e.key === 'ArrowLeft') tutorial.prevStep();
+    if (e.key === 'ArrowRight') tutorialInstance?.nextStep();
+    else if (e.key === 'ArrowLeft') tutorialInstance?.prevStep();
     else if (e.key === 'Escape') showTitleScreen();
     return;
   }
@@ -1892,48 +1937,9 @@ const initialSharedDaily =
 
 let galleryCollisionOverlay = false;
 
-const mountGalleryFilter = (filter: GalleryFilter): void => {
-  const stage = buildPartsGalleryStage(filter);
-  screen = 'playing';
-  syncTitlePullToRefreshState();
-  hudTopEl.classList.add('hidden');
-  titleOverlayEl.classList.add('hidden');
-  statusBannerEl.classList.add('hidden');
-  zoomControlsEl.classList.remove('hidden');
-  mountStage(stage);
-  game.setClearSuppressed(true);
-  stageScene.setCameraLocked(false);
-  stageScene.setInteractionLocked(false);
-  if (filter === 'new') {
-    game.placeAdapter('gal-ext-3p', 'g-3p', false);
-    game.placeDevice('gal-side-plug', 'g-side', false);
-    game.placeDevice('gal-l-plug', 'g-l', false);
-    game.placeDevice('gal-l-usba', 'g-lu-a', false);
-    game.placeDevice('gal-l-usbc', 'g-lu-c', false);
-    stageScene.zoomBy(-0.6);
-  } else {
-    stageScene.setSandboxZoomRange(40);
-    stageScene.zoomBy(3.8);
-  }
-  stageScene.setCollisionOverlayVisible(galleryCollisionOverlay);
-  appRootEl?.classList.add('ready');
-};
+let launchMegaSandbox = (): void => {};
 
 titlePeek.bindEvents();
-
-const megaSandbox = new MegaSandboxController({
-  getGame: () => game,
-  getScene: () => stageScene,
-  opening,
-  canRerollOnSlider: () => screen === 'title' || screen === 'opening',
-  tryResumeAudio: () => sfx.tryResume(),
-});
-
-if (forceMegaMode) {
-  megaSandbox.mountPanel();
-}
-
-const launchMegaSandbox = (): void => megaSandbox.launch();
 
 window.addEventListener('keydown', (e) => {
   if (opening.isOpeningGateActive() && (e.key === 'Enter' || e.key === ' ')) {
@@ -1956,21 +1962,64 @@ const prefersReducedMotion =
 const isSharedDailyBoot = Boolean(
   initialSharedDaily && (isDev || initialSharedDaily <= getMaxSharedDailyDateKey())
 );
-if (forceGalleryMode) {
-  mountGalleryFilter('new');
-  mountPartsGalleryBar({
-    initialFilter: 'new',
-    initialCollisionOverlay: galleryCollisionOverlay,
-    onSelectFilter: mountGalleryFilter,
-    onToggleCollisionOverlay: (visible) => {
-      galleryCollisionOverlay = visible;
-      stageScene.setCollisionOverlayVisible(visible);
-    },
+if (import.meta.env.DEV && forceGalleryMode) {
+  void Promise.all([
+    import('./scene/partsGallery'),
+    import('./ui/partsGalleryBar'),
+  ]).then(([{ buildPartsGalleryStage }, { mountPartsGalleryBar }]) => {
+    const mountGalleryFilter = (filter: GalleryFilter): void => {
+      const stage = buildPartsGalleryStage(filter);
+      screen = 'playing';
+      syncTitlePullToRefreshState();
+      hudTopEl.classList.add('hidden');
+      titleOverlayEl.classList.add('hidden');
+      statusBannerEl.classList.add('hidden');
+      zoomControlsEl.classList.remove('hidden');
+      mountStage(stage);
+      game.setClearSuppressed(true);
+      stageScene.setCameraLocked(false);
+      stageScene.setInteractionLocked(false);
+      if (filter === 'new') {
+        game.placeAdapter('gal-ext-3p', 'g-3p', false);
+        game.placeDevice('gal-side-plug', 'g-side', false);
+        game.placeDevice('gal-l-plug', 'g-l', false);
+        game.placeDevice('gal-l-usba', 'g-lu-a', false);
+        game.placeDevice('gal-l-usbc', 'g-lu-c', false);
+        stageScene.zoomBy(-0.6);
+      } else {
+        stageScene.setSandboxZoomRange(40);
+        stageScene.zoomBy(3.8);
+      }
+      stageScene.setCollisionOverlayVisible(galleryCollisionOverlay);
+      appRootEl?.classList.add('ready');
+    };
+
+    mountGalleryFilter('new');
+    mountPartsGalleryBar({
+      initialFilter: 'new',
+      initialCollisionOverlay: galleryCollisionOverlay,
+      onSelectFilter: mountGalleryFilter,
+      onToggleCollisionOverlay: (visible) => {
+        galleryCollisionOverlay = visible;
+        stageScene.setCollisionOverlayVisible(visible);
+      },
+    });
   });
-} else if (forceMegaMode) {
+} else if (import.meta.env.DEV && forceMegaMode) {
   mountStage(STAGES[0]);
   setTitlePeek(true);
-  launchMegaSandbox();
+  void import('./ui/megaSandbox').then(({ MegaSandboxController }) => {
+    const megaSandbox = new MegaSandboxController({
+      getGame: () => game,
+      getScene: () => stageScene,
+      opening,
+      canRerollOnSlider: () => screen === 'title' || screen === 'opening',
+      tryResumeAudio: () => sfx.tryResume(),
+    });
+    megaSandbox.mountPanel();
+    launchMegaSandbox = () => megaSandbox.launch();
+    launchMegaSandbox();
+  });
 } else if (initialSharedRandom || isSharedDailyBoot) {
   // Keep URL hash intact and avoid mounting/flashing STAGES[0] while the shared stage loads
   hudTopEl.classList.add('hidden');
