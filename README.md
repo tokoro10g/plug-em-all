@@ -1,3 +1,5 @@
+![Plug 'Em All!](public/ogp.jpg)
+
 # Plug 'Em All! (全部挿したい！)
 
 A 3D spatial-optimization and time-attack puzzle game for the browser.
