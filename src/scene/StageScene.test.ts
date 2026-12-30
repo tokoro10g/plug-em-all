@@ -271,7 +271,7 @@ describe('desk layout', () => {
   });
 });
 
-describe('pin picking', () => {
+describe('plug and adapter visuals', () => {
   beforeAll(() => {
     const context = new Proxy(
       { createLinearGradient: () => ({ addColorStop: () => {} }) },
@@ -281,6 +281,36 @@ describe('pin picking', () => {
   });
 
   afterAll(() => vi.unstubAllGlobals());
+
+  it.each(['device', 'adapter'] as const)(
+    'recompiles the %s outline when switching between solid and x-ray conflicts',
+    (kind) => {
+      const options = { id: 'part', homePosition: { x: 0, y: 0, z: 0 } };
+      const device = createPlain2PinPlug(options);
+      const visual = kind === 'device'
+        ? buildPlugVisual(device, device.defaultMode)
+        : buildAdapterVisual(createSingleUsbACharger({ ...options, variant: 'white' }));
+      const material = visual.outlineMaterial;
+
+      visual.setHighlight('conflict', 0, false);
+      const solidVersion = material.version;
+      expect(material.transparent).toBe(false);
+      expect(material.opacity).toBe(1);
+
+      visual.setHighlight('conflict', 0, true);
+      expect(material.version).toBe(solidVersion + 1);
+      expect(material.transparent).toBe(true);
+      expect(material.opacity).toBeLessThan(1);
+      visual.setHighlight('conflict', 1, true);
+      expect(material.version).toBe(solidVersion + 1);
+
+      visual.setHighlight('conflict', 0, false);
+      expect(material.version).toBe(solidVersion + 2);
+      expect(material.transparent).toBe(false);
+      expect(material.opacity).toBe(1);
+      visual.dispose();
+    },
+  );
 
   it('grabs an adapter just outside its blades', () => {
     const visual = buildAdapterVisual(createSingleUsbACharger({
