@@ -12,6 +12,7 @@ import {
   createUsbACable,
 } from './parts';
 import type { StageDefinition } from './types';
+import { fittedRankThresholds } from './rankThresholds';
 
 const STRIP_Z = 0.85;
 const DESK_Y = -0.72;
@@ -22,11 +23,7 @@ export const STAGE_1: StageDefinition = {
   number: 1,
   title: 'STAGE 1: はじまりのタップ',
   titleEn: 'STAGE 1: Hello, Outlet!',
-  rankThresholds: {
-    S: 5_000,
-    A: 9_000,
-    B: 15_000,
-  },
+  rankThresholds: fittedRankThresholds(1),
   parMoves: 7,
   strip: {
     centerX: -0.15,
@@ -125,11 +122,7 @@ const STAGE_2: StageDefinition = {
   titleEn: "STAGE 2: Wait, There's More!",
   introLineJa: '…あれ、横にも穴あるじゃん',
   introLineEn: 'Wait... outlets on the side too?',
-  rankThresholds: {
-    S: 8_000,
-    A: 14_000,
-    B: 24_000,
-  },
+  rankThresholds: fittedRankThresholds(2),
   parMoves: 6,
   strip: {
     centerX: -0.1,
@@ -256,7 +249,7 @@ const STAGE_3: StageDefinition = {
   introLineJa: 'おいおい、どれを使えばいいんだ…',
   introLineEn: 'Wait, which brick do I even use...?',
   parMoves: 7,
-  rankThresholds: { S: 12000, A: 20000, B: 32000 },
+  rankThresholds: fittedRankThresholds(3),
   strip: {
     centerX: 0,
     centerZ: S3_STRIP_Z,
@@ -389,7 +382,7 @@ const STAGE_4: StageDefinition = {
   introLineJa: 'アースは…取らなくていいか',
   introLineEn: "Ground wire? I'll probably be fine...",
   parMoves: 8,
-  rankThresholds: { S: 20_000, A: 35_000, B: 55_000 },
+  rankThresholds: fittedRankThresholds(4),
   strip: {
     centerX: 0,
     centerZ: S4_STRIP_Z,
@@ -511,7 +504,7 @@ export const STAGE_6: StageDefinition = {
   introLineJa: 'こんなタップ買ったやつ誰だよ…私か…',
   introLineEn: 'Who even bought this strip... oh, right.',
   parMoves: 12,
-  rankThresholds: { S: 38_000, A: 58_000, B: 80_000 },
+  rankThresholds: fittedRankThresholds(5),
   strip: {
     centerX: 0,
     centerZ: S6_STRIP_Z,

@@ -29,6 +29,7 @@ import {
   type CardinalAxis,
   type Orientation3D,
 } from './orientation';
+import { rankForTime } from './rankThresholds';
 import type {
   AdapterDefinition,
   AdapterPlacementState,
@@ -1212,12 +1213,7 @@ export class GameStateManager {
 
   /** Compute S / A / B / C clear rank strictly from clear time. */
   public computeRank(timeMs: number): ClearRank {
-    const t = this.stage.rankThresholds;
-    const multiplier = 1.5;
-    if (timeMs <= t.S * multiplier) return 'S';
-    if (timeMs <= t.A * multiplier) return 'A';
-    if (timeMs <= t.B * multiplier) return 'B';
-    return 'C';
+    return rankForTime(timeMs, this.stage.rankThresholds);
   }
 
   public setClearSuppressed(suppressed: boolean): void {

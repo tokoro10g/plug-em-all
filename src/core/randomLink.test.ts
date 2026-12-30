@@ -5,6 +5,7 @@ import {
   FAST_RANDOM_ARCHETYPES,
   generateRandomSeed,
   parseRandomHash,
+  parseRandomStageId,
 } from './randomLink';
 
 describe('randomLink share hash codec', () => {
@@ -28,6 +29,15 @@ describe('randomLink share hash codec', () => {
     expect(parseRandomHash('#r=v1-nope-abc123')).toBeNull();
     expect(parseRandomHash('#r=v1-cube-ab')).toBeNull();
     expect(parseRandomHash('#foo=bar')).toBeNull();
+  });
+
+  it('recovers versioned saved stage IDs without guessing legacy v1 archetypes', () => {
+    expect(parseRandomStageId('random-v2-dual-side-wing-abc123')).toEqual({
+      version: 'v2', archetype: 'dual-side-wing', code: 'wing', seed: 'abc123',
+    });
+    expect(parseRandomStageId('random-v3-twin-tower-3-abc123')?.archetype).toBe('twin-tower-3');
+    expect(parseRandomStageId('random-abc123')).toBeNull();
+    expect(parseRandomStageId('random-v2-unknown-abc123')).toBeNull();
   });
 });
 

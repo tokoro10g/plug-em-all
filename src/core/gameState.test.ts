@@ -19,7 +19,8 @@ import {
   createShortBentExtension,
   createSlimDualUsbACharger,
 } from './parts';
-import { STAGE_1 } from './stages';
+import { STAGE_1, STAGES } from './stages';
+import { effectiveRankThresholds } from './rankThresholds';
 import type { StageDefinition } from './types';
 
 describe('24-state 3D discrete orientation & collision math', () => {
@@ -194,7 +195,7 @@ describe('Reusable AC-to-USB adapter bricks, scoring & Stage 1 solutions', () =>
     expect(fastSnap.tapCount).toBe(8);
     expect(fastSnap.dragCount).toBe(5);
 
-    // Slow clear (past A threshold 13.5s, within B threshold 22.5s) -> B despite minimal 5 moves.
+    // Slow clear (past A threshold 15s, within B threshold 36s) -> B despite minimal 5 moves.
     gm.restartFresh();
     gm.placeDevice('lamp', 'ac-1');
     gm.placeDevice('laptop', 'ac-2');
@@ -209,14 +210,25 @@ describe('Reusable AC-to-USB adapter bricks, scoring & Stage 1 solutions', () =>
     expect(slowSnap.rank).toBe('B');
   });
 
-  it('applies the 1.5x rank thresholds inclusively', () => {
-    const gm = new GameStateManager(STAGE_1);
-    expect(gm.computeRank(7_500)).toBe('S');
-    expect(gm.computeRank(7_501)).toBe('A');
-    expect(gm.computeRank(13_500)).toBe('A');
-    expect(gm.computeRank(13_501)).toBe('B');
-    expect(gm.computeRank(22_500)).toBe('B');
-    expect(gm.computeRank(22_501)).toBe('C');
+  it('applies the rounded fitted thresholds inclusively for every main stage', () => {
+    const thresholds = [
+      [9, 15, 36],
+      [10, 19, 49],
+      [18, 32, 78],
+      [33, 54, 122],
+      [56, 87, 181],
+    ];
+    STAGES.forEach((stage, index) => {
+      const gm = new GameStateManager(stage);
+      const [s, a, b] = thresholds[index].map((seconds) => seconds * 1000);
+      expect(effectiveRankThresholds(stage.rankThresholds)).toEqual({ S: s, A: a, B: b });
+      expect(gm.computeRank(s)).toBe('S');
+      expect(gm.computeRank(s + 1)).toBe('A');
+      expect(gm.computeRank(a)).toBe('A');
+      expect(gm.computeRank(a + 1)).toBe('B');
+      expect(gm.computeRank(b)).toBe('B');
+      expect(gm.computeRank(b + 1)).toBe('C');
+    });
   });
 
   it('uses relaxed thresholds for a saved daily snapshot without changing it', () => {
@@ -228,6 +240,8 @@ describe('Reusable AC-to-USB adapter bricks, scoring & Stage 1 solutions', () =>
     const gm = new GameStateManager(stage);
     expect(gm.computeRank(1_501)).toBe('S');
     expect(gm.computeRank(1_502)).toBe('A');
+    expect(gm.computeRank(6_752)).toBe('B');
+    expect(gm.computeRank(6_753)).toBe('C');
     expect(stage.rankThresholds).toEqual({ S: 1_001, A: 2_001, B: 3_001 });
   });
 

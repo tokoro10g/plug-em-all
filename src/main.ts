@@ -22,8 +22,10 @@ import {
 import {
   generateRandomSeed,
   parseRandomHash,
+  parseRandomStageId,
   pickRandomArchetype,
 } from './core/randomLink';
+import { effectiveRankThresholds, fittedRankThresholds, RANK_POLICY_VERSION } from './core/rankThresholds';
 import type {
   RandomWorkerRequest,
   RandomWorkerResponse,
@@ -48,6 +50,7 @@ import {
   loadStats,
   markTutorialSeen,
   recordStageClear,
+  rerankStageRecords,
   unlockAchievements,
   type ClearRecordResult,
 } from './core/storage';
@@ -150,6 +153,10 @@ const btnLangEn = document.getElementById('btn-lang-en') as HTMLButtonElement;
 
 const countdownOverlayEl = document.getElementById('countdown-overlay')!;
 const countdownTextEl = document.getElementById('countdown-text')!;
+const countdownRanksEl = document.getElementById('countdown-ranks')!;
+const countdownRankSEl = document.getElementById('countdown-rank-s')!;
+const countdownRankAEl = document.getElementById('countdown-rank-a')!;
+const countdownRankBEl = document.getElementById('countdown-rank-b')!;
 
 const tutorialCursorEl = document.getElementById('tutorial-cursor')!;
 const tutorialRippleEl = document.getElementById('tutorial-ripple')!;
@@ -462,6 +469,7 @@ function launchRandomStage(
     if (event.data.requestId !== randomRequestSeq) return;
     btnTitleRandom.disabled = false;
     loadingOverlayEl.classList.add('hidden');
+    if (!rerankStageRecords([event.data.stage])) console.warn('Could not update saved random stage rank.');
     activeShareHash = event.data.hash;
     window.history.replaceState(null, '', `${window.location.href.split('#')[0]}${event.data.hash}`);
     if (requireTapToStart) {
@@ -502,17 +510,20 @@ function launchDailyStage(dateKey: string, requireTapToStart = false): void {
     const hash = encodeDailyHash(dateKey);
     activeShareHash = hash;
     window.history.replaceState(null, '', `${window.location.href.split('#')[0]}${hash}`);
-    const stars = formatDifficultyStars(solutionRateToStars(data.solutionRate));
+    const difficulty = solutionRateToStars(data.solutionRate);
+    const stars = formatDifficultyStars(difficulty);
     const pct = (data.solutionRate * 100).toFixed(1);
     const difficultyLabelJa = getStrings('ja').difficultyLabel(stars, ` (${pct}%)`);
     const difficultyLabelEn = getStrings('en').difficultyLabel(stars, ` (${pct}%)`);
     const dailyStage = {
       ...data.stage,
+      rankThresholds: fittedRankThresholds(difficulty),
       introLineJa: `📅 ${dateKey}\n${difficultyLabelJa}`,
       introLineEn: `📅 ${dateKey}\n${difficultyLabelEn}`,
       difficultyLabelJa,
       difficultyLabelEn,
     };
+    if (!rerankStageRecords([dailyStage])) console.warn('Could not update saved daily stage rank.');
     if (requireTapToStart) {
       opening.showStageLandingGate(dailyStage, `📅 ${dateKey}`, () => {
         startStageWithCountdown(dailyStage, true);
@@ -763,12 +774,62 @@ function renderDailyList(): void {
 void loadDailyManifest().then((manifest) => {
   dailyManifestLoaded = true;
   if (!manifest || manifest.entries.length === 0) {
+    if (Object.entries(loadProgress().stages).some(([id, record]) =>
+      id.startsWith('daily-') && record.bestTimeMs !== null &&
+      record.rankPolicyVersion !== RANK_POLICY_VERSION
+    )) console.warn('Could not update saved daily ranks without the daily manifest.');
     renderDailyList();
     return;
   }
   dailyEntries = manifest.entries;
+  if (!rerankStageRecords(manifest.entries.map((entry) => ({
+    id: `daily-${entry.dateKey}`,
+    rankThresholds: fittedRankThresholds(solutionRateToStars(entry.solutionRate)),
+  })))) console.warn('Could not update saved daily stage ranks.');
+  if (Object.entries(loadProgress().stages).some(([id, record]) =>
+    id.startsWith('daily-') && record.bestTimeMs !== null &&
+    record.rankPolicyVersion !== RANK_POLICY_VERSION
+  )) console.warn('Some saved daily ranks could not be updated from the daily manifest.');
   renderDailyList();
 });
+
+function migrateSavedRandomRanks(): void {
+  const pending = Object.entries(loadProgress().stages)
+    .filter(([, record]) => record.bestTimeMs !== null && record.rankPolicyVersion !== RANK_POLICY_VERSION)
+    .flatMap(([id]) => {
+      const parsed = parseRandomStageId(id);
+      return parsed ? [{ id, ...parsed }] : [];
+    });
+  if (pending.length === 0) return;
+
+  const worker = new Worker(new URL('./workers/randomGenerator.worker.ts', import.meta.url), { type: 'module' });
+  let index = 0;
+  const next = (): void => {
+    if (index >= pending.length) {
+      worker.terminate();
+      return;
+    }
+    const { archetype, seed, version } = pending[index];
+    worker.postMessage({ requestId: index, archetype, seed, version } satisfies RandomWorkerRequest);
+  };
+  worker.onmessage = (event: MessageEvent<RandomWorkerResponse>) => {
+    if (event.data.requestId !== index || event.data.stage.id !== pending[index].id) {
+      console.warn('Could not match saved random stage to regenerated board.');
+    } else if (!rerankStageRecords([event.data.stage])) {
+      console.warn('Could not update saved random stage rank.');
+    }
+    index += 1;
+    next();
+  };
+  worker.onerror = (event) => {
+    console.warn('Could not regenerate saved random stages for rank updates.', event.message);
+    worker.terminate();
+  };
+  next();
+}
+
+if (!rerankStageRecords(STAGES)) console.warn('Could not update saved main stage ranks.');
+migrateSavedRandomRanks();
 
 function renderTitleScreen(): void {
   renderDailyList();
@@ -1053,6 +1114,7 @@ function triggerCountdownVisual(label: string, mode: 'digit' | 'go' | 'intro'): 
   if (mode === 'go') countdownTextEl.classList.add('go');
   else if (mode === 'intro') countdownTextEl.classList.add('intro-line');
   else countdownTextEl.classList.add('pop');
+  countdownRanksEl.classList.toggle('hidden', mode === 'go');
 }
 
 function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean): void {
@@ -1080,6 +1142,13 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
   }
 
   const introLine = lang === 'ja' ? stage.introLineJa : stage.introLineEn;
+  const thresholds = effectiveRankThresholds(game.getStage().rankThresholds);
+  const formatRankTime = (timeMs: number): string => formatTimeMs(timeMs).replace(/\.00$/, '');
+  countdownRankSEl.textContent = formatRankTime(thresholds.S);
+  countdownRankAEl.textContent = formatRankTime(thresholds.A);
+  countdownRankBEl.textContent = formatRankTime(thresholds.B);
+  countdownRanksEl.setAttribute('aria-label', getStrings(lang).rankTimeLimits);
+  countdownRanksEl.classList.remove('hidden');
   const introOffsetMs = introLine ? 2000 : 0;
   stageScene.setInteractionLocked(true);
   stageScene.setCameraLocked(Boolean(introLine));

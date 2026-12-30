@@ -72,13 +72,15 @@ Defined in `src/core/stages.ts`. Stages are unlocked in order. Stage 5 has the i
 
 | Stage | Title (EN / JA) | Strip | Adapters | Devices | Lesson | S / A / B (s) | Par moves |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | Hello, Outlet! / はじまりのタップ | 4× grounded AC, 2× USB-A, switch | 2× 1-port USB charger | 5 | Rotating, collisions, pulling and flipping USB. The tutorial runs on this stage. | 7.5 / 13.5 / 22.5 | 7 |
-| 2 | Wait, There's More! / サイドストーリー | 3× top grounded AC, 2× side 2-pin AC, 1× USB-A | 2-port USB charger | 6 | Using top and side faces together | 12 / 21 / 36 | 6 |
-| 3 | Choose Your Fighter / キミに決めた！ | 3× top grounded AC, 1× side 2-pin AC | 5 differently shaped USB chargers | 5 | Picking the chargers that fit | 18 / 30 / 48 | 7 |
-| 4 | Stay Grounded / アースってどこ？ | 2 rows of 3× 2-pin AC, mixed 0°/90° | 2P-3P converter, 2-port USB charger | 7 | Not blocking the facing row; using the converter | 30 / 52.5 / 82.5 | 8 |
-| 5 | It's fine / どうしてこうなった | 1× top and 1× side 2-pin AC | 2× 3-way tap, 2P-3P converter, slim 2-port USB charger | 7 | Stacking splitters to power everything | 57 / 87 / 120 | 12 |
+| 1 | Hello, Outlet! / はじまりのタップ | 4× grounded AC, 2× USB-A, switch | 2× 1-port USB charger | 5 | Rotating, collisions, pulling and flipping USB. The tutorial runs on this stage. | 9 / 15 / 36 | 7 |
+| 2 | Wait, There's More! / サイドストーリー | 3× top grounded AC, 2× side 2-pin AC, 1× USB-A | 2-port USB charger | 6 | Using top and side faces together | 10 / 19 / 49 | 6 |
+| 3 | Choose Your Fighter / キミに決めた！ | 3× top grounded AC, 1× side 2-pin AC | 5 differently shaped USB chargers | 5 | Picking the chargers that fit | 18 / 32 / 78 | 7 |
+| 4 | Stay Grounded / アースってどこ？ | 2 rows of 3× 2-pin AC, mixed 0°/90° | 2P-3P converter, 2-port USB charger | 7 | Not blocking the facing row; using the converter | 33 / 54 / 122 | 8 |
+| 5 | It's fine / どうしてこうなった | 1× top and 1× side 2-pin AC | 2× 3-way tap, 2P-3P converter, slim 2-port USB charger | 7 | Stacking splitters to power everything | 56 / 87 / 181 | 12 |
 
-Times slower than the B threshold earn rank C. All stage types use 1.5 times their stored rank thresholds; existing best times are re-ranked when the stage is cleared again.
+Times slower than the B threshold earn rank C. The cutoffs come from separate quadratic fits, rounded up to whole seconds: S = 3.642857x² − 10.157143x + 15.3, A = 4.821429x² − 11.078571x + 21, B = 7.553571x² − 9.096429x + 36.9. For main stages, x is the displayed stage number; for daily and random boards, it is the displayed difficulty stars. The game applies these cutoffs to existing daily snapshots and random links without changing their boards. Saved best times are re-ranked at startup when their difficulty is available; legacy v1 random records are re-ranked when their original link is opened.
+
+The S, A and B time limits appear during the stage intro and countdown.
 
 The stage-select screen always shows both Stages and Challenges tabs. It opens on the main stages until all are cleared, including in development. Afterwards it opens on Challenges, containing Daily and Random.
 
