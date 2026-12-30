@@ -105,7 +105,28 @@ export function arrangeDeskAssembly(
     return { rotation, boxes: all, minY, overhang: rootMinY - minY };
   });
   const minimumOverhang = Math.min(...candidates.map((candidate) => candidate.overhang));
-  const candidate = candidates.find((item) => item.overhang <= minimumOverhang + 0.015)!;
+  const allowed = candidates.filter((item) => item.overhang <= minimumOverhang + 0.015);
+  for (const withinBounds of [true, false]) {
+    let closest: ReturnType<typeof searchDeskCandidate> = null;
+    for (const candidate of allowed) {
+      const next = searchDeskCandidate(candidate, withinBounds, preferred, deskY, occupied, bounds, resolvePreferred);
+      if (next && (!closest || next.distance < closest.distance)) closest = next;
+      if (closest?.distance === 0) return closest.result;
+    }
+    if (closest) return closest.result;
+  }
+  throw new Error('Could not find room for a desk assembly');
+}
+
+function searchDeskCandidate(
+  candidate: { rotation: THREE.Quaternion; boxes: Box3D[]; minY: number },
+  withinBounds: boolean,
+  preferred: THREE.Vector3,
+  deskY: number,
+  occupied: Box3D[],
+  bounds: DeskBounds,
+  resolvePreferred?: (anchorBounds: DeskBounds, rotation: THREE.Quaternion, y: number) => THREE.Vector3 | null,
+) {
   const y = deskY + 0.004 - candidate.minY;
   const anchorBounds: DeskBounds = {
     minX: bounds.minX - Math.min(...candidate.boxes.map((box) => box.minX)),
@@ -114,6 +135,7 @@ export function arrangeDeskAssembly(
     maxZ: bounds.maxZ - Math.max(...candidate.boxes.map((box) => box.maxZ)),
   };
   const fits = anchorBounds.minX <= anchorBounds.maxX && anchorBounds.minZ <= anchorBounds.maxZ;
+  if (withinBounds && !fits) return null;
   const resolved = fits ? resolvePreferred?.(anchorBounds, candidate.rotation, y) : null;
   const startX = THREE.MathUtils.clamp(resolved?.x ?? preferred.x, fits ? anchorBounds.minX : bounds.minX, fits ? anchorBounds.maxX : bounds.maxX);
   const startZ = THREE.MathUtils.clamp(resolved?.z ?? preferred.z, fits ? anchorBounds.minZ : bounds.minZ, fits ? anchorBounds.maxZ : bounds.maxZ);
@@ -129,6 +151,10 @@ export function arrangeDeskAssembly(
     }
     return null;
   };
+  const ranked = (result: ReturnType<typeof tryPosition>) => result && ({
+    result,
+    distance: (result.position.x - startX) ** 2 + (result.position.z - startZ) ** 2,
+  });
   const searchGrid = (withinBounds: boolean) => {
     const initial = tryPosition(startX, startZ);
     if (initial) return initial;
@@ -164,9 +190,9 @@ export function arrangeDeskAssembly(
     }
     return best;
   };
-  if (fits) {
+  if (withinBounds) {
     const bounded = searchGrid(true);
-    if (bounded && bounded.position.x === startX && bounded.position.z === startZ) return bounded;
+    if (bounded && bounded.position.x === startX && bounded.position.z === startZ) return ranked(bounded);
 
     // Collision edges preserve straight moves at the boundary and reveal gaps narrower than the grid.
     const xs = new Set([startX, anchorBounds.minX, anchorBounds.maxX]);
@@ -208,9 +234,7 @@ export function arrangeDeskAssembly(
         consider(x, z);
       }
     }
-    if (closest) return closest;
+    return ranked(closest);
   }
-  const expanded = searchGrid(false);
-  if (expanded) return expanded;
-  throw new Error('Could not find room for a desk assembly');
+  return ranked(searchGrid(false));
 }
