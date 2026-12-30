@@ -448,9 +448,9 @@ export class TutorialController {
     scene.setDemoHighlight(null);
     game.placeDevice('laptop', 'ac-1', false);
 
-    // Zoom & swing directly onto the red power switch collision so the overlap is unmistakable!
+    // Zoom onto the -X side so the red power switch and laptop's overlapping edge are unobstructed!
     // Leave laptop seated right here so Step 3 taps & rotates it in place without resetting!
-    scene.setDemoCameraView(0.58, 0.68, 6.2, new THREE.Vector3(-1.95, 0.14, 0.8));
+    scene.setDemoCameraView(-0.35, 0.86, 5.8, new THREE.Vector3(-2.25, 0.16, 0.85));
     return this.holdCursorAtWorld(() => scene.getDeviceCenterWorld('laptop')!, 1350, token);
   }
 
@@ -458,14 +458,14 @@ export class TutorialController {
   private async stepTapRotate(token: number): Promise<boolean> {
     const scene = this.deps.getScene();
 
-    scene.setDemoCameraView(0.58, 0.68, 6.2, new THREE.Vector3(-1.95, 0.14, 0.8));
+    scene.setDemoCameraView(-0.35, 0.86, 5.8, new THREE.Vector3(-2.25, 0.16, 0.85));
     if (!(await this.holdCursorAtWorld(() => scene.getDeviceCenterWorld('laptop')!, 380, token))) {
       return false;
     }
 
     // 1st tap: 90° -> blades misaligned, brick sticks halfway out so you clearly see the prongs!
     if (!(await this.animateTapEntity('device', 'laptop', token))) return false;
-    if (!(await this.holdCursorAtWorld(() => scene.getDeviceCenterWorld('laptop')!, 780, token))) {
+    if (!(await this.holdCursorAtWorld(() => scene.getDeviceCenterWorld('laptop')!, 1600, token))) {
       return false;
     }
 

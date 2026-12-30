@@ -184,9 +184,11 @@ export interface StageDefinition {
   title: string;
   /** Optional English stage title for EN localization. */
   titleEn?: string;
-  /** Optional short flavor-text quip flashed for ~1s before the 3-2-1 countdown. */
+  /** Optional short flavor-text quip flashed for ~2s before the 3-2-1 countdown. */
   introLineJa?: string;
   introLineEn?: string;
+  /** Optional follow-up intro quips shown sequentially after introLineJa/introLineEn. */
+  extraIntroLines?: Array<{ ja: string; en: string }>;
   /** Optional localized difficulty label shown on Daily/Random clear screens & SNS shares. */
   difficultyLabelJa?: string;
   difficultyLabelEn?: string;

@@ -20,8 +20,22 @@ export interface ShowcaseCameraPreset {
 export function getIntroCameraPreset(
   stageId: string,
   strip: PowerStripDefinition,
-  monitorHome?: Vec3
+  focusHome?: Vec3,
+  step = 0
 ): CameraPreset | null {
+  if (stageId === 'stage-1') {
+    return {
+      azimuth: 0.35,
+      polar: 0.92,
+      distance: 4.2,
+      target: {
+        x: focusHome?.x ?? -2.38,
+        y: -0.3,
+        z: focusHome?.z ?? -0.88,
+      },
+      normalizeAzimuth: true,
+    };
+  }
   if (stageId === 'stage-2') {
     return {
       azimuth: Math.PI - 0.46,
@@ -40,18 +54,44 @@ export function getIntroCameraPreset(
     };
   }
   if (stageId === 'stage-4') {
+    if (step === 1) {
+      return {
+        azimuth: Math.PI,
+        polar: 0.12,
+        distance: 8.8,
+        target: {
+          x: focusHome?.x ?? -2.05,
+          y: focusHome?.y ?? -0.34,
+          z: focusHome?.z ?? -3.01,
+        },
+        normalizeAzimuth: true,
+      };
+    }
     return {
       azimuth: 1.95,
       polar: 0.88,
       distance: 4.6,
       target: {
-        x: monitorHome?.x ?? 0.02,
+        x: focusHome?.x ?? 0.02,
         y: -0.36,
-        z: monitorHome?.z ?? -2.45,
+        z: focusHome?.z ?? -2.45,
       },
     };
   }
   if (stageId === 'stage-6') {
+    if (step === 1) {
+      return {
+        azimuth: Math.PI - 0.42,
+        polar: 0.72,
+        distance: 5.2,
+        target: {
+          x: focusHome?.x ?? -1.075,
+          y: -0.45,
+          z: focusHome?.z ?? 2.35,
+        },
+        normalizeAzimuth: true,
+      };
+    }
     return {
       azimuth: Math.PI - 0.42,
       polar: 0.94,
