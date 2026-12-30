@@ -226,7 +226,7 @@ const STRINGS: Record<Language, UIStrings> = {
     tutorialPlayNow: '▶ プレイする',
     tutorialDoneKicker: 'TUTORIAL COMPLETE!',
     tutorialDoneHeading: 'チュートリアル完了！',
-    tutorialDoneDesc: '基本操作はバッチリです！さっそく全部挿してみましょう。',
+    tutorialDoneDesc: '基本操作はバッチリです！\nさっそく全部挿してみましょう。',
     tutorialDoneReplay: '↺ もう一度',
     tutorialDoneTitle: '🏠 タイトルに戻る',
     tutorialSteps: [

@@ -28,6 +28,7 @@ body {
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  line-break: strict;
   background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
   color: var(--text-main);
 }
@@ -414,6 +415,8 @@ textarea {
   width: max-content;
   max-width: min(90%, 430px);
   padding: 8px 14px;
+  text-wrap: balance;
+  word-break: auto-phrase;
   border-radius: 14px;
   background: #166534;
   color: #fff;
@@ -454,6 +457,8 @@ textarea {
   font-size: 16px;
   font-weight: 700;
   text-align: center;
+  text-wrap: balance;
+  word-break: auto-phrase;
   background: rgba(15, 23, 42, 0.92);
   color: #f8fafc;
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.22);
@@ -1349,6 +1354,9 @@ textarea {
   line-height: 1.5;
   color: #475569;
   font-weight: 500;
+  white-space: pre-line;
+  text-wrap: balance;
+  word-break: auto-phrase;
 }
 
 .danger-btn {
@@ -1857,6 +1865,8 @@ textarea {
   font-weight: 500;
   color: #475569;
   line-height: 1.5;
+  white-space: pre-line;
+  word-break: auto-phrase;
 }
 
 .tutorial-controls {
@@ -1928,6 +1938,8 @@ textarea {
   font-size: 26px;
   font-weight: 800;
   color: #0f172a;
+  text-wrap: balance;
+  word-break: auto-phrase;
 }
 
 .tut-done-desc {
@@ -1936,6 +1948,9 @@ textarea {
   font-weight: 500;
   color: #475569;
   line-height: 1.5;
+  white-space: pre-line;
+  text-wrap: balance;
+  word-break: auto-phrase;
 }
 
 .tut-done-actions {
