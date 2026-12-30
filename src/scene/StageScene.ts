@@ -23,6 +23,7 @@ import {
   getActiveVariant,
   getAdapterPortExpectedOrientation,
   getAdapterPortWorldNormal,
+  getAllStripObstacles,
   getRestingGroundOffset,
   getSeatedAnchorOffset,
   getSocketSeatedAnchor,
@@ -53,6 +54,9 @@ import {
   disposeCollisionOverlayGroup,
 } from './collisionOverlay';
 import { getAtmosphereForTheme } from './surfaceAtmosphere';
+import { arrangeDeskAssembly, deskDeviceBoxes, deskPartBoxes, getDeskBounds, type DeskBounds, type DeskLayoutPart } from './deskLayout';
+import { getBoundedPointerPosition } from './deskPointer';
+import type { LocalBox } from '../core/types';
 
 interface DragState {
   id: string;
@@ -65,6 +69,8 @@ interface DragState {
   hoverAdapterId: string | null;
   hoverPortId: string | null;
   worldPos: THREE.Vector3;
+  clientX: number;
+  clientY: number;
 }
 
 interface OrbitState {
@@ -92,6 +98,34 @@ const SNAP_RADIUS = 1.05;
 const ADAPTER_PORT_SNAP_RADIUS = 1.1;
 const DRAG_THRESHOLD_PX = 8;
 
+export function fitDeskShadowCamera(light: THREE.DirectionalLight, bounds: DeskBounds, deskY: number): void {
+  const maxHeight = 3;
+  const shadowX = -maxHeight * light.position.x / light.position.y;
+  const shadowZ = -maxHeight * light.position.z / light.position.y;
+  const points: THREE.Vector3[] = [];
+  for (const x of [bounds.minX + Math.min(0, shadowX), bounds.maxX + Math.max(0, shadowX)]) {
+    for (const z of [bounds.minZ + Math.min(0, shadowZ), bounds.maxZ + Math.max(0, shadowZ)]) {
+      for (const y of [deskY, deskY + maxHeight]) points.push(new THREE.Vector3(x, y, z));
+    }
+  }
+  const radius = Math.max(...points.map((point) => point.length()));
+  if (light.position.length() < radius + 2) light.position.setLength(radius + 2);
+  light.updateMatrixWorld();
+  light.target.updateMatrixWorld();
+  light.shadow.updateMatrices(light);
+
+  const camera = light.shadow.camera;
+  const local = points.map((point) => point.applyMatrix4(camera.matrixWorldInverse));
+  const padding = 0.5;
+  camera.left = Math.min(camera.left, ...local.map((point) => point.x - padding));
+  camera.right = Math.max(camera.right, ...local.map((point) => point.x + padding));
+  camera.bottom = Math.min(camera.bottom, ...local.map((point) => point.y - padding));
+  camera.top = Math.max(camera.top, ...local.map((point) => point.y + padding));
+  camera.near = Math.max(0.1, Math.min(camera.near, ...local.map((point) => -point.z - padding)));
+  camera.far = Math.max(camera.far, ...local.map((point) => -point.z + padding));
+  camera.updateProjectionMatrix();
+}
+
 export class StageScene {
   private container: HTMLElement;
   private game: GameStateManager;
@@ -107,6 +141,9 @@ export class StageScene {
   private plugTargetQuat = new Map<string, THREE.Quaternion>();
   private adapterTargetPos = new Map<string, THREE.Vector3>();
   private adapterTargetQuat = new Map<string, THREE.Quaternion>();
+  private deskPositions = new Map<string, THREE.Vector3>();
+  private deskRotations = new Map<string, THREE.Quaternion>();
+  private pendingDeskDrop: { key: string; clientX: number; clientY: number } | null = null;
 
   private stripCollisionOverlay: THREE.Group | null = null;
   private plugCollisionOverlays = new Map<string, THREE.Group>();
@@ -162,7 +199,6 @@ export class StageScene {
   private shadowDirty = true;
   private lastShadowUpdateMs = -Infinity;
   private renderDirty = true;
-  private buriedHostEntities = new Set<string>();
   private lastHighlightKey = new Map<string, string>();
   private lastCamX = Number.NaN;
   private lastCamY = Number.NaN;
@@ -226,6 +262,8 @@ export class StageScene {
     dirLight.shadow.camera.right = 6.5;
     dirLight.shadow.camera.top = 6;
     dirLight.shadow.camera.bottom = -6;
+    const stage = this.game.getStage();
+    fitDeskShadowCamera(dirLight, getDeskBounds(stage), stage.strip.deskY ?? -stage.strip.height);
     dirLight.shadow.bias = -0.001;
     this.scene.add(dirLight);
 
@@ -233,7 +271,6 @@ export class StageScene {
     rimLight.position.set(-6, 4.5, -5);
     this.scene.add(rimLight);
 
-    const stage = this.game.getStage();
     this.stripVisual = buildPowerStripVisual(stage.strip, stage.devices);
     this.scene.add(this.stripVisual.root);
 
@@ -251,6 +288,7 @@ export class StageScene {
         this.dragState = null;
         this.hideGhost();
       }
+      if (event?.type === 'reset') this.deskPositions.clear();
       if (event) {
         if (
           event.type === 'placed' ||
@@ -708,8 +746,8 @@ export class StageScene {
   }
 
   private getRootRestingQuat(adapterId: string): THREE.Quaternion {
-    return resolveRootRestingQuat(adapterId, this.latestSnapshot.adapters, (id) =>
-      this.game.getAdapter(id)
+    return resolveRootRestingQuat(
+      adapterId, this.latestSnapshot.adapters, (id) => this.game.getAdapter(id), this.deskRotations
     );
   }
 
@@ -792,7 +830,7 @@ export class StageScene {
   }
 
   private syncFromSnapshot(snap: GameSnapshot, immediate = false): void {
-    this.buriedHostEntities.clear();
+    this.deskRotations.clear();
     this.renderDirty = true;
     // 1. Update all reusable AC adapters in topological parent-before-child order!
     const syncedAdapters = new Set<string>();
@@ -842,9 +880,6 @@ export class StageScene {
       } else if (adState.hostAdapterId && adState.hostPortId) {
         const portPose = this.getAdapterPortWorldPose(adState.hostAdapterId, adState.hostPortId);
         if (portPose) {
-          if (portPose.isSidewaysOnDesk && portPose.outwardNormal.y < -0.5) {
-            this.buriedHostEntities.add(`adapter:${adapterId}`);
-          }
           const hostState = snap.adapters[adState.hostAdapterId];
           const hostPort = this.game.getAdapterPort(adState.hostAdapterId, adState.hostPortId);
           const isMisaligned =
@@ -866,9 +901,9 @@ export class StageScene {
               ),
               ad.pinType
             );
-            pos.x += slotOff.x;
-            pos.y += slotOff.y;
-            pos.z += slotOff.z;
+            const offset = new THREE.Vector3(slotOff.x, slotOff.y, slotOff.z);
+            if (portPose.isSidewaysOnDesk) offset.applyQuaternion(this.getRootRestingQuat(adState.hostAdapterId));
+            pos.add(offset);
           }
           if (portPose.isSidewaysOnDesk) {
             quat.copy(composeWorldQuat(adState.orientation, this.getRootRestingQuat(adState.hostAdapterId)));
@@ -950,9 +985,6 @@ export class StageScene {
       } else if (placement.hostAdapterId && placement.hostPortId) {
         const portPose = this.getAdapterPortWorldPose(placement.hostAdapterId, placement.hostPortId);
         if (portPose) {
-          if (portPose.isSidewaysOnDesk && portPose.outwardNormal.y < -0.5) {
-            this.buriedHostEntities.add(`device:${dev.id}`);
-          }
           const hostState = snap.adapters[placement.hostAdapterId];
           const hostPort = this.game.getAdapterPort(placement.hostAdapterId, placement.hostPortId);
           const devVariant = dev.variants[placement.mode];
@@ -975,9 +1007,9 @@ export class StageScene {
               ),
               devVariant.pinType
             );
-            pos.x += slotOff.x;
-            pos.y += slotOff.y;
-            pos.z += slotOff.z;
+            const offset = new THREE.Vector3(slotOff.x, slotOff.y, slotOff.z);
+            if (portPose.isSidewaysOnDesk) offset.applyQuaternion(this.getRootRestingQuat(placement.hostAdapterId));
+            pos.add(offset);
           }
           if (portPose.isSidewaysOnDesk) {
             quat.copy(composeWorldQuat(placement.orientation, this.getRootRestingQuat(placement.hostAdapterId)));
@@ -992,23 +1024,12 @@ export class StageScene {
           visual.prongsGroup.visible = isMisaligned;
         }
       } else {
-        const sharesPadWithAdapter = snap.stage.adapters.some(
-          (a) =>
-            Math.hypot(
-              a.homePosition.x - dev.homePosition.x,
-              a.homePosition.z - dev.homePosition.z
-            ) < 0.3 &&
-            snap.adapters[a.id]?.socketId === null &&
-            snap.adapters[a.id]?.hostAdapterId === null
-        );
-        const offX = sharesPadWithAdapter ? 0.44 : 0;
-        const offZ = sharesPadWithAdapter ? 0.18 : 0;
         const devVariant = getActiveVariant(dev, placement.mode);
         const groundOff = getRestingGroundOffset(devVariant.boxes, placement.orientation);
         pos.set(
-          dev.homePosition.x + offX,
+          dev.homePosition.x,
           dev.homePosition.y + 0.004 + groundOff,
-          dev.homePosition.z + offZ
+          dev.homePosition.z
         );
         quat.copy(composeWorldQuat(placement.orientation, RESTING_SIDEWAYS_QUAT));
         visual.prongsGroup.visible = true;
@@ -1023,7 +1044,117 @@ export class StageScene {
       }
     }
 
+    this.arrangeDesk(snap, immediate);
     this.updateSocketAndPortHighlights();
+  }
+
+  private arrangeDesk(snap: GameSnapshot, immediate: boolean): void {
+    const pins: LocalBox = { cx: 0, cy: -0.17, cz: 0, w: 0.35, h: 0.34, d: 0.35, part: 'accent' };
+    const adapterPart = (id: string, root: boolean): DeskLayoutPart | null => {
+      const ad = this.game.getAdapter(id);
+      const position = this.adapterTargetPos.get(id);
+      const quaternion = this.adapterTargetQuat.get(id);
+      if (!ad || !position || !quaternion) return null;
+      const exposed = root || this.adapterVisuals.get(id)?.prongsGroup.visible;
+      return { position, quaternion, boxes: [...ad.boxes.filter((box) => box.collidable !== false), ...(exposed ? [pins] : [])] };
+    };
+    const devicePart = (id: string, root: boolean, compact: boolean): DeskLayoutPart | null => {
+      const dev = this.game.getDevice(id);
+      const state = snap.placements[id];
+      const position = this.plugTargetPos.get(id);
+      const quaternion = this.plugTargetQuat.get(id);
+      if (!dev || !state || !position || !quaternion) return null;
+      const exposed = root || this.plugVisuals.get(id)?.prongsGroup.visible;
+      return { position, quaternion, boxes: [...deskDeviceBoxes(getActiveVariant(dev, state.mode), compact), ...(exposed ? [pins] : [])] };
+    };
+    const occupied = getAllStripObstacles(snap.stage.strip)
+      .filter((obstacle) => obstacle.id !== DESK_SURFACE_OBSTACLE_ID)
+      .map((obstacle) => obstacle.box);
+    for (const ad of snap.stage.adapters) {
+      if (this.game.resolveAdapterWorldPose(ad.id).attached && !this.isEntityInActiveDragSubtree('adapter', ad.id)) {
+        const part = adapterPart(ad.id, false);
+        if (part) occupied.push(...deskPartBoxes(part));
+      }
+    }
+    for (const dev of snap.stage.devices) {
+      if (this.game.resolveDeviceWorldPose(dev.id).attached && !this.isEntityInActiveDragSubtree('device', dev.id)) {
+        const part = devicePart(dev.id, false, false);
+        if (part) occupied.push(...deskPartBoxes(part));
+      }
+    }
+
+    const deskY = snap.stage.strip.deskY ?? -snap.stage.strip.height;
+    const deskBounds = getDeskBounds(snap.stage);
+    const place = (key: string, parts: DeskLayoutPart[], home: THREE.Vector3): void => {
+      if (!parts.length) return;
+      const oldRoot = parts[0].position.clone();
+      const drop = this.pendingDeskDrop?.key === key ? this.pendingDeskDrop : null;
+      if (drop) this.pendingDeskDrop = null;
+      const resolvePreferred = drop
+        ? (anchorBounds: typeof deskBounds, rotation: THREE.Quaternion, y: number): THREE.Vector3 | null => {
+            const body = parts[0].boxes.find((box) => box.part === 'body');
+            if (!body) return null;
+            const offset = new THREE.Vector3(body.cx, body.cy, body.cz)
+              .applyQuaternion(rotation.clone().multiply(parts[0].quaternion));
+            const centerBounds = {
+              minX: anchorBounds.minX + offset.x, maxX: anchorBounds.maxX + offset.x,
+              minZ: anchorBounds.minZ + offset.z, maxZ: anchorBounds.maxZ + offset.z,
+            };
+            const center = getBoundedPointerPosition(
+              this.camera, this.renderer.domElement.getBoundingClientRect(),
+              drop.clientX, drop.clientY, y + offset.y, centerBounds,
+            );
+            return center?.sub(offset) ?? null;
+          }
+        : undefined;
+      const layout = arrangeDeskAssembly(
+        parts, this.deskPositions.get(key) ?? home, deskY, occupied, deskBounds, resolvePreferred,
+      );
+      this.deskPositions.set(key, layout.position.clone());
+      occupied.push(...layout.boxes);
+      for (const part of parts) {
+        part.position.sub(oldRoot).applyQuaternion(layout.rotation).add(layout.position);
+        part.quaternion.premultiply(layout.rotation);
+      }
+      if (key.startsWith('adapter:')) this.deskRotations.set(key.slice(8), layout.rotation);
+    };
+    for (const ad of snap.stage.adapters) {
+      const state = snap.adapters[ad.id];
+      if (!state || state.socketId || state.hostAdapterId || this.isEntityInActiveDragSubtree('adapter', ad.id)) continue;
+      const subtree = this.game.getAdapterSubtree(ad.id);
+      const root = adapterPart(ad.id, true);
+      if (!root) continue;
+      const parts = [root];
+      for (const id of subtree.adapters) {
+        if (id === ad.id || this.isEntityInActiveDragSubtree('adapter', id)) continue;
+        const part = adapterPart(id, false);
+        if (part) parts.push(part);
+      }
+      for (const id of subtree.devices) {
+        if (this.isEntityInActiveDragSubtree('device', id)) continue;
+        const part = devicePart(id, false, true);
+        if (part) parts.push(part);
+      }
+      place(`adapter:${ad.id}`, parts, new THREE.Vector3(ad.homePosition.x, deskY, ad.homePosition.z));
+    }
+    for (const dev of snap.stage.devices) {
+      const state = snap.placements[dev.id];
+      if (!state || state.socketId || state.hostAdapterId || this.isEntityInActiveDragSubtree('device', dev.id)) continue;
+      const part = devicePart(dev.id, true, true);
+      if (part) place(`device:${dev.id}`, [part], new THREE.Vector3(dev.homePosition.x, deskY, dev.homePosition.z));
+    }
+    if (immediate) {
+      for (const [id, visual] of this.adapterVisuals) {
+        const pos = this.adapterTargetPos.get(id);
+        const quat = this.adapterTargetQuat.get(id);
+        if (pos && quat) { visual.root.position.copy(pos); visual.root.quaternion.copy(quat); }
+      }
+      for (const [id, visual] of this.plugVisuals) {
+        const pos = this.plugTargetPos.get(id);
+        const quat = this.plugTargetQuat.get(id);
+        if (pos && quat) { visual.root.position.copy(pos); visual.root.quaternion.copy(quat); }
+      }
+    }
   }
 
   private updateSocketAndPortHighlights(): void {
@@ -1296,15 +1427,56 @@ export class StageScene {
 
   private updateDraggingVisual(clientX: number, clientY: number): void {
     if (!this.dragState) return;
+    this.dragState.clientX = clientX;
+    this.dragState.clientY = clientY;
     if (this.hintGhostVisual?.root.visible) {
       this.hintGhostVisual.root.visible = false;
       this.renderDirty = true;
     }
-    const hitPos = this.screenToDragPlane(clientX, clientY);
-    if (!hitPos) return;
-
-    this.dragState.worldPos.copy(hitPos);
+    const bounds = getDeskBounds(this.latestSnapshot.stage);
+    const clampToDesk = (position: THREE.Vector3): void => {
+      position.x = THREE.MathUtils.clamp(position.x, bounds.minX, bounds.maxX);
+      position.z = THREE.MathUtils.clamp(position.z, bounds.minZ, bounds.maxZ);
+    };
+    const rect = this.renderer.domElement.getBoundingClientRect();
     const { id, kind } = this.dragState;
+    const adapter = kind === 'adapter' ? this.game.getAdapter(id) : undefined;
+    const device = kind === 'device' ? this.game.getDevice(id) : undefined;
+    const state = kind === 'adapter' ? this.latestSnapshot.adapters[id] : this.latestSnapshot.placements[id];
+    if (!state || (!adapter && !device)) return;
+    const variant = device && 'mode' in state ? getActiveVariant(device, state.mode) : undefined;
+    const body = adapter?.boxes[0] ?? variant?.boxes.find((box) => box.part === 'body');
+    const center = body
+      ? new THREE.Vector3(body.cx, body.cy, body.cz)
+      : new THREE.Vector3(0, kind === 'adapter' ? 0.4 : 0.35, 0);
+    const heldOrientation = adapter
+      ? alignOrientationToNormal(state.orientation, { x: 0, y: 1, z: 0 })
+      : state.orientation;
+    const heldOffset = center.clone().applyQuaternion(orientationToQuaternion(heldOrientation));
+    const deskY = this.latestSnapshot.stage.strip.deskY ?? -this.latestSnapshot.stage.strip.height;
+    const dragY = Math.max(deskY + 0.1, Math.min(0.48, this.camera.position.y - heldOffset.y - 0.1));
+    const offsetBounds = (offset: THREE.Vector3) => ({
+      minX: bounds.minX + offset.x, maxX: bounds.maxX + offset.x,
+      minZ: bounds.minZ + offset.z, maxZ: bounds.maxZ + offset.z,
+    });
+    const heldCenter = getBoundedPointerPosition(
+      this.camera, rect, clientX, clientY, dragY + heldOffset.y, offsetBounds(heldOffset),
+    );
+    const hitPos = heldCenter?.sub(heldOffset);
+    if (!hitPos) return;
+    const restingOrientation = state.socketId || state.hostAdapterId
+      ? alignOrientationToNormal(state.orientation, { x: 0, y: 1, z: 0 })
+      : state.orientation;
+    const restingPrefix = adapter ? getAdapterRestingQuat(adapter.ports) : RESTING_SIDEWAYS_QUAT;
+    const restingOffset = center.clone().applyQuaternion(composeWorldQuat(restingOrientation, restingPrefix));
+    const restingBoxes = adapter?.boxes ?? variant!.boxes;
+    const restingY = deskY + 0.004 + getRestingGroundOffset(
+      restingBoxes, restingOrientation, restingPrefix === RESTING_BLANK_SIDE_QUAT ? 'x' : 'z',
+    );
+    const deskCenter = getBoundedPointerPosition(
+      this.camera, rect, clientX, clientY, restingY + restingOffset.y, offsetBounds(restingOffset),
+    );
+    this.dragState.worldPos.copy(deskCenter ? deskCenter.sub(restingOffset) : hitPos);
     const { socketId, adapterId, portId } = this.findNearestDropTarget(
       id,
       kind,
@@ -1375,13 +1547,14 @@ export class StageScene {
           isBad
         );
       } else {
-        targetPos.set(hitPos.x, 0.48, hitPos.z);
+        targetPos.set(hitPos.x, dragY, hitPos.z);
         this.hideGhost();
       }
 
       visual.root.visible = true;
       visual.prongsGroup.visible = true;
       visual.setCableCompact(false);
+      clampToDesk(targetPos);
       this.plugTargetPos.set(id, targetPos);
       this.plugTargetQuat.set(id, targetQuat);
     } else {
@@ -1446,11 +1619,12 @@ export class StageScene {
           preview.wouldCollide || preview.wrongOrientation
         );
       } else {
-        targetPos.set(hitPos.x, 0.48, hitPos.z);
+        targetPos.set(hitPos.x, dragY, hitPos.z);
         this.hideGhost();
       }
 
       visual.prongsGroup.visible = true;
+      clampToDesk(targetPos);
       this.adapterTargetPos.set(id, targetPos);
       this.adapterTargetQuat.set(id, targetQuat);
 
@@ -1463,7 +1637,11 @@ export class StageScene {
 
   private finishDrag(): void {
     if (!this.dragState) return;
-    const { id, kind, hoverSocketId, hoverAdapterId, hoverPortId } = this.dragState;
+    const { id, kind, hoverSocketId, hoverAdapterId, hoverPortId, worldPos, clientX, clientY } = this.dragState;
+    if (!hoverSocketId && !hoverAdapterId) {
+      this.deskPositions.set(`${kind}:${id}`, worldPos.clone());
+      this.pendingDeskDrop = { key: `${kind}:${id}`, clientX, clientY };
+    }
     this.dragState = null;
     this.hideGhost();
     if (this.hintGhostVisual) {
@@ -1476,6 +1654,7 @@ export class StageScene {
       if (hoverAdapterId && hoverPortId) {
         if (p?.hostAdapterId === hoverAdapterId && p?.hostPortId === hoverPortId) {
           this.syncFromSnapshot(this.latestSnapshot, false);
+          this.pendingDeskDrop = null;
           return;
         }
         this.game.placeDeviceOnAdapter(id, hoverAdapterId, hoverPortId);
@@ -1637,6 +1816,8 @@ export class StageScene {
           hoverAdapterId: null,
           hoverPortId: null,
           worldPos: hitPos,
+          clientX: e.clientX,
+          clientY: e.clientY,
         };
         return;
       }
@@ -1892,8 +2073,7 @@ export class StageScene {
           this.hoveredTarget?.kind === 'adapter' &&
           this.hoveredTarget.id === adapterId;
         const isBuried =
-          visual.root.position.y < deskY - 0.02 ||
-          this.buriedHostEntities.has(`adapter:${adapterId}`) ||
+          (!this.isAdapterTreeRestingOnDesk(adapterId) && visual.root.position.y < deskY - 0.02) ||
           Boolean(ev?.collidingWith.includes(DESK_SURFACE_OBSTACLE_ID));
         const popKey = `adapter:${adapterId}`;
         const nextHiKey =
@@ -1972,9 +2152,11 @@ export class StageScene {
           !isDragged &&
           this.hoveredTarget?.kind === 'device' &&
           this.hoveredTarget.id === deviceId;
+        const placement = snap.placements[deviceId];
+        const isAttached = Boolean(placement?.socketId) ||
+          Boolean(placement?.hostAdapterId && !this.isAdapterTreeRestingOnDesk(placement.hostAdapterId));
         const isBuried =
-          visual.root.position.y < deskY - 0.02 ||
-          this.buriedHostEntities.has(`device:${deviceId}`) ||
+          (isAttached && visual.root.position.y < deskY - 0.02) ||
           Boolean(evalItem?.collidingWith.includes(DESK_SURFACE_OBSTACLE_ID));
         const popKey = `device:${deviceId}`;
         const nextHiKey =

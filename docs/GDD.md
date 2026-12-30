@@ -32,6 +32,7 @@ Responsiveness (especially 60fps on phones and iPad Safari) and readability come
 
 ### Controls
 * **Drag and drop:** move plugs and adapters; they snap to nearby sockets or adapter ports. USB connectors can be dragged out of a charger and into another port.
+* **Desk arrangement:** loose parts and their connected assemblies can be dragged within a stage-sized desk area, including while held. They move to a clear position when they overlap other objects or the strip, and an assembly can be turned to keep it above the desk. If no clear position fits inside the area, it expands as needed for both manual and automatic placement. These adjustments do not change the puzzle's connected orientations or move count.
 * **Tap:** rotate a plugged item by 90° around the socket axis. Only physically valid directions seat.
 * **Reset:** return to the initial state in one tap.
 * **Hint:** highlights a next piece and its destination port in green, with a ghost showing its solution orientation until the piece is positioned and rotated correctly, or highlights a plugged piece to move if the current layout cannot be completed. The worker preserves plugged connections and rotations, and stops after 10 seconds. Completed searches are counted in lifetime stats and prevent the No Hints achievement for that run, including after a reset; rank, best time and other achievements are unchanged.
