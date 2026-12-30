@@ -1637,6 +1637,29 @@ textarea {
   pointer-events: none;
 }
 
+.countdown-ranks {
+  position: absolute;
+  top: max(64px, calc(env(safe-area-inset-top) + 54px));
+  display: flex;
+  justify-content: center;
+  gap: clamp(8px, 2.5vw, 18px);
+  max-width: calc(100% - 20px);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #fff;
+  font-size: clamp(12px, 3.8vw, 16px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .countdown-ranks {
+    top: max(100px, calc(env(safe-area-inset-top) + 90px));
+  }
+}
+
 .countdown-text {
   font-family: var(--font-main);
   font-size: 92px;

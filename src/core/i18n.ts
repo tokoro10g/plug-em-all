@@ -134,6 +134,7 @@ export interface UIStrings {
   creditLicenses: string;
   stageLockedStatus: (prevStageNum: number) => string;
   loadingLabel: string;
+  rankTimeLimits: string;
   zoomInTooltip: string;
   zoomOutTooltip: string;
   // Opening / landing gate
@@ -320,6 +321,7 @@ const STRINGS: Record<Language, UIStrings> = {
     creditLicenses: 'オープンソースのライセンス',
     stageLockedStatus: (n) => `STAGE ${n} クリアで開放`,
     loadingLabel: 'ロード中…',
+    rankTimeLimits: 'ランクの制限時間',
     zoomInTooltip: 'ズームイン',
     zoomOutTooltip: 'ズームアウト',
     gateTapToStart: 'タップしてスタート',
@@ -494,6 +496,7 @@ const STRINGS: Record<Language, UIStrings> = {
     creditLicenses: 'Open-source licenses',
     stageLockedStatus: (n) => `Clear Stage ${n} to unlock`,
     loadingLabel: 'Loading...',
+    rankTimeLimits: 'Rank time limits',
     zoomInTooltip: 'Zoom in',
     zoomOutTooltip: 'Zoom out',
     gateTapToStart: 'Tap to Start',

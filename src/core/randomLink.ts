@@ -77,3 +77,14 @@ export function parseRandomHash(hash: string): ParsedRandomLink | null {
     seed: match[3].toLowerCase(),
   };
 }
+
+/** Recover versioned random stage metadata from a saved stage ID. */
+export function parseRandomStageId(stageId: string): ParsedRandomLink | null {
+  const match = /^random-(v\d+)-(.+)-([a-z0-9]{4,12})$/i.exec(stageId);
+  if (!match) return null;
+  const version = match[1].toLowerCase();
+  if (!isGeneratorVersion(version) || version === 'v1') return null;
+  const entry = Object.entries(CODE_TO_ARCH).find(([, archetype]) => archetype === match[2]);
+  if (!entry) return null;
+  return { version, code: entry[0], archetype: entry[1], seed: match[3].toLowerCase() };
+}

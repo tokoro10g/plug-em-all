@@ -1,4 +1,5 @@
-import type { ClearRank } from './types';
+import type { ClearRank, StageDefinition } from './types';
+import { RANK_POLICY_VERSION, rankForTime } from './rankThresholds';
 
 export const PROGRESS_STORAGE_KEY = 'plug-em-all.progress.v1';
 
@@ -11,6 +12,7 @@ export interface StageRecord {
   minMoves: number | null;
   clearCount: number;
   lastClearedAt: number | null;
+  rankPolicyVersion?: number;
 }
 
 export interface PlayerStats {
@@ -163,11 +165,29 @@ export function recordStageClear(
       existing.minMoves === null ? moveCount : Math.min(existing.minMoves, moveCount),
     clearCount: existing.clearCount + 1,
     lastClearedAt: nowMs,
+    rankPolicyVersion: RANK_POLICY_VERSION,
   };
 
   data.stages[stageId] = updated;
   saveProgress(data, storage);
   return { record: updated, isNewBest, prevBestTimeMs };
+}
+
+export function rerankStageRecords(
+  stages: readonly Pick<StageDefinition, 'id' | 'rankThresholds'>[],
+  storage: StorageLike | null = getDefaultStorage()
+): boolean {
+  const data = loadProgress(storage);
+  let changed = false;
+  for (const stage of stages) {
+    const record = data.stages[stage.id];
+    if (!record || record.bestTimeMs === null || record.rankPolicyVersion === RANK_POLICY_VERSION) continue;
+    record.bestRank = rankForTime(record.bestTimeMs, stage.rankThresholds);
+    record.rankPolicyVersion = RANK_POLICY_VERSION;
+    changed = true;
+  }
+  if (!changed) return true;
+  return saveProgress(data, storage);
 }
 
 export function loadStats(storage: StorageLike | null = getDefaultStorage()): PlayerStats {

@@ -9,9 +9,11 @@ import {
   markTutorialSeen,
   PROGRESS_STORAGE_KEY,
   recordStageClear,
+  rerankStageRecords,
   type StorageLike,
 } from './storage';
 import type { ClearRank } from './types';
+import { fittedRankThresholds, RANK_POLICY_VERSION } from './rankThresholds';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -81,6 +83,24 @@ describe('localStorage progress & best-time persistence', () => {
     expect(result.record.bestTimeMoves).toBe(7);
     expect(result.record.bestRank).toBe('S');
     expect(getStageRecord('stage-1', store).bestRank).toBe('S');
+  });
+
+  it('reranks old records without changing their best time or other progress', () => {
+    const store = createMemoryStorage();
+    recordStageClear('stage-1', 9_500, () => 'S', 7, store, 1000);
+    const progress = loadProgress(store);
+    delete progress.stages['stage-1'].rankPolicyVersion;
+    store.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(progress));
+
+    expect(rerankStageRecords([{ id: 'stage-1', rankThresholds: fittedRankThresholds(1) }], store)).toBe(true);
+    const record = getStageRecord('stage-1', store);
+    expect(record.bestRank).toBe('A');
+    expect(record.bestTimeMs).toBe(9_500);
+    expect(record.bestTimeMoves).toBe(7);
+    expect(record.clearCount).toBe(1);
+    expect(record.rankPolicyVersion).toBe(RANK_POLICY_VERSION);
+    expect(rerankStageRecords([{ id: 'stage-1', rankThresholds: fittedRankThresholds(5) }], store)).toBe(true);
+    expect(getStageRecord('stage-1', store).bestRank).toBe('A');
   });
 
   it('gracefully handles corrupted storage payloads', () => {
