@@ -129,7 +129,7 @@ const creditDialog = document.getElementById('credit-dialog') as HTMLDialogEleme
 const creditHeadingEl = document.getElementById('credit-heading')!;
 const creditOfficialLabelEl = document.getElementById('credit-official-label')!;
 const creditDeveloperLabelEl = document.getElementById('credit-developer-label')!;
-const creditKofiLink = document.getElementById('credit-kofi-link')!;
+const creditKofiLabel = document.getElementById('credit-kofi-label')!;
 const creditLicensesHeadingEl = document.getElementById('credit-licenses-heading')!;
 const btnCreditClose = document.getElementById('btn-credit-close') as HTMLButtonElement;
 const statsOverlayEl = document.getElementById('stats-overlay')!;
@@ -566,7 +566,7 @@ function applyLanguageUI(): void {
   creditHeadingEl.textContent = t.titleCreditBtn;
   creditOfficialLabelEl.textContent = t.creditOfficial;
   creditDeveloperLabelEl.textContent = t.creditDeveloper;
-  creditKofiLink.textContent = `☕ ${t.creditSupport}`;
+  creditKofiLabel.textContent = t.creditSupport;
   creditLicensesHeadingEl.textContent = t.creditLicenses;
   titleKofiLink.setAttribute('aria-label', t.creditSupport);
   titleKofiLink.title = t.creditSupport;

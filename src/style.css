@@ -1368,7 +1368,6 @@ textarea {
   height: 46px;
   border-radius: 12px;
   background: #15803d;
-  font-size: 22px;
   text-decoration: none;
   transition: background 0.15s ease, transform 0.12s ease;
 }
@@ -1379,6 +1378,18 @@ textarea {
 
 .title-kofi-btn:active {
   transform: scale(0.98);
+}
+
+.kofi-logo {
+  display: block;
+  object-fit: contain;
+}
+
+.credit-kofi-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 
 .result-card.credit-card {
