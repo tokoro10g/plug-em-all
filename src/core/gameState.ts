@@ -1167,10 +1167,18 @@ export class GameStateManager {
     return true;
   }
 
-  public resetStage(countAsReset = true): void {
-    if (countAsReset && (this.timerRunning || this.isCleared)) {
+  public resetStage(): void {
+    if (this.isCleared) {
+      throw new Error('Cannot reset a cleared board; start a fresh run instead.');
+    }
+    if (this.timerRunning) {
       this.resetCount += 1;
     }
+    this.initPlacements();
+    this.emit({ type: 'reset' });
+  }
+
+  public restartFresh(): void {
     this.timerRunning = false;
     this.elapsedMs = 0;
     this.moveCount = 0;
@@ -1178,15 +1186,10 @@ export class GameStateManager {
     this.dragCount = 0;
     this.isCleared = false;
     this.clearTimeMs = null;
-    this.interferenceEvents = 0;
-    this.initPlacements();
-    this.emit({ type: 'reset' });
-  }
-
-  public restartFresh(): void {
     this.resetCount = 0;
+    this.interferenceEvents = 0;
     this.hintsUsed = 0;
-    this.resetStage(false);
+    this.resetStage();
   }
 
   public recordHint(): void {

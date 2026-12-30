@@ -71,6 +71,63 @@ describe('24-state 3D discrete orientation & collision math', () => {
 });
 
 describe('Reusable AC-to-USB adapter bricks, scoring & Stage 1 solutions', () => {
+  it('resets the board without resetting the running timer or run statistics', () => {
+    const gm = new GameStateManager(STAGE_1);
+    const initial = gm.getSnapshot();
+    gm.startRun();
+    gm.tick(5000);
+    gm.placeDevice('phone', 'usb-a-1');
+    gm.rotateDevice('phone');
+    gm.recordHint();
+    const beforeReset = gm.getSnapshot();
+    expect(beforeReset.interferenceEvents).toBeGreaterThan(0);
+
+    gm.resetStage();
+    const reset = gm.getSnapshot();
+    expect(reset.placements).toEqual(initial.placements);
+    expect(reset.adapters).toEqual(initial.adapters);
+    expect(reset.selectedDeviceId).toBeNull();
+    expect(reset.timerRunning).toBe(true);
+    expect(reset.elapsedMs).toBe(5000);
+    expect(reset.moveCount).toBe(beforeReset.moveCount);
+    expect(reset.tapCount).toBe(beforeReset.tapCount);
+    expect(reset.dragCount).toBe(beforeReset.dragCount);
+    expect(reset.interferenceEvents).toBe(beforeReset.interferenceEvents);
+    expect(reset.hintsUsed).toBe(1);
+    expect(reset.resetCount).toBe(1);
+    gm.tick(13_000);
+    gm.placeDevice('lamp', 'ac-1');
+    gm.placeDevice('laptop', 'ac-2');
+    gm.placeDevice('monitor', 'ac-3');
+    gm.placeAdapter('charger-white', 'ac-4');
+    gm.placeDevice('earbuds', 'usb-a-2');
+    const cleared = gm.getSnapshot();
+    expect(cleared.isCleared).toBe(true);
+    expect(cleared.clearTimeMs).toBe(18_000);
+    expect(cleared.rank).toBe('B');
+    expect(cleared.moveCount).toBe(beforeReset.moveCount + 5);
+
+    gm.restartFresh();
+    const fresh = gm.getSnapshot();
+    expect(fresh.timerRunning).toBe(false);
+    expect(fresh.elapsedMs).toBe(0);
+    expect(fresh.moveCount).toBe(0);
+    expect(fresh.tapCount).toBe(0);
+    expect(fresh.dragCount).toBe(0);
+    expect(fresh.interferenceEvents).toBe(0);
+    expect(fresh.hintsUsed).toBe(0);
+    expect(fresh.resetCount).toBe(0);
+  });
+
+  it('keeps the timer stopped when resetting before a run starts', () => {
+    const gm = new GameStateManager(STAGE_1);
+    gm.resetStage();
+    gm.tick(1000);
+    expect(gm.getSnapshot().timerRunning).toBe(false);
+    expect(gm.getSnapshot().elapsedMs).toBe(0);
+    expect(gm.getSnapshot().resetCount).toBe(0);
+  });
+
   it('auto-aligns pin face to any socket normal on drop while enforcing in-plane 90° rotation', () => {
     const gm = new GameStateManager(STAGE_1);
     const tilted = rotateOrientationWorld(ORIENTATION_IDENTITY, 'x', 1);
