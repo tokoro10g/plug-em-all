@@ -13,7 +13,7 @@ import {
   type GeneratorVersion,
 } from '../core/generatorProfiles';
 import { encodeRandomHash } from '../core/randomLink';
-import { fittedRankThresholds } from '../core/rankThresholds';
+import { challengeRankThresholds } from '../core/rankThresholds';
 
 export interface RandomWorkerRequest {
   requestId: number;
@@ -48,7 +48,7 @@ self.onmessage = (event: MessageEvent<RandomWorkerRequest>) => {
   const difficultyLabelEn = getStrings('en').difficultyLabel(stars, diffSuffix);
   const stage = {
     ...result.stage,
-    rankThresholds: fittedRankThresholds(difficulty),
+    rankThresholds: challengeRankThresholds(difficulty),
     id: profile.useFastPath ? `random-${version}-${archetype}-${seed}` : `random-${seed}`,
     number: 0,
     title: getStrings('ja').randomStageTitle(seed),
