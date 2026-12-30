@@ -1483,6 +1483,8 @@ function showResultModal(snap: GameSnapshot, saved: ClearRecordResult): void {
     resultSnapshotEl.src = lastSnapshotDataUrl;
     populateResultTexts(snap, saved);
     resultOverlayEl.classList.remove('hidden');
+    resultOverlayEl.scrollTop = 0;
+    resultCardEl.scrollTop = 0;
     btnResultPeek.classList.remove('hidden');
     playResultDopamineSequence(snap, saved);
   };
