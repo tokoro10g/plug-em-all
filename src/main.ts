@@ -479,10 +479,10 @@ function launchRandomStage(
     if (requireTapToStart) {
       const stage = event.data.stage;
       opening.showStageLandingGate(stage, `🎲 #${seed}`, () => {
-        startStageWithCountdown(stage, true);
+        startStageWithCountdown(stage);
       });
     } else {
-      startStageWithCountdown(event.data.stage, true);
+      startStageWithCountdown(event.data.stage);
     }
   };
 
@@ -530,10 +530,10 @@ function launchDailyStage(dateKey: string, requireTapToStart = false): void {
     if (!rerankStageRecords([dailyStage])) console.warn('Could not update saved daily stage rank.');
     if (requireTapToStart) {
       opening.showStageLandingGate(dailyStage, `📅 ${dateKey}`, () => {
-        startStageWithCountdown(dailyStage, true);
+        startStageWithCountdown(dailyStage);
       });
     } else {
-      startStageWithCountdown(dailyStage, true);
+      startStageWithCountdown(dailyStage);
     }
   });
 }
@@ -893,10 +893,10 @@ function renderTitleScreen(): void {
     if (isUnlocked) {
       btn.addEventListener('click', () => {
         if (stage.number === 1 && !rec.cleared && !hasSeenTutorial()) {
-          showSharedLinkGate('stage1', '1', () => startStageWithCountdown(stage, true));
+          showSharedLinkGate('stage1', '1', () => startStageWithCountdown(stage));
           return;
         }
-        startStageWithCountdown(stage, true);
+        startStageWithCountdown(stage);
       });
     }
 
@@ -1121,7 +1121,7 @@ function triggerCountdownVisual(label: string, mode: 'digit' | 'go' | 'intro'): 
   countdownRanksEl.classList.toggle('hidden', mode === 'go');
 }
 
-function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean): void {
+function startStageWithCountdown(stage: StageDefinition): void {
   clearHint();
   playFx.stop();
   tutorial.stop();
@@ -1139,10 +1139,8 @@ function startStageWithCountdown(stage: StageDefinition, freshRestart: boolean):
 
   if (activeStage.id !== stage.id) {
     mountStage(stage);
-  } else if (freshRestart) {
-    game.restartFresh();
   } else {
-    game.resetStage(true);
+    game.restartFresh();
   }
 
   const introLine = lang === 'ja' ? stage.introLineJa : stage.introLineEn;
@@ -1598,8 +1596,7 @@ btnConfirmResetYes.addEventListener('click', () => {
   } else if (confirmModalMode === 'home') {
     showTitleScreen();
   } else {
-    game.resetStage(true);
-    stageScene.resetCamera();
+    game.resetStage();
   }
 });
 
@@ -1628,7 +1625,7 @@ btnReset.addEventListener('click', () => {
     return;
   }
   if (screen === 'cleared') {
-    startStageWithCountdown(activeStage, false);
+    startStageWithCountdown(activeStage);
     return;
   }
   openConfirmModal('board');
@@ -1697,12 +1694,12 @@ btnShareCopy.addEventListener('click', () => {
 btnNextStage.addEventListener('click', () => {
   const curIdx = STAGES.findIndex((s) => s.id === activeStage.id);
   if (curIdx >= 0 && curIdx < STAGES.length - 1) {
-    startStageWithCountdown(STAGES[curIdx + 1], true);
+    startStageWithCountdown(STAGES[curIdx + 1]);
   }
 });
 
 btnRetry.addEventListener('click', () => {
-  startStageWithCountdown(activeStage, true);
+  startStageWithCountdown(activeStage);
 });
 
 function setResultPeek(active: boolean): void {
@@ -1751,6 +1748,11 @@ btnDownloadShot.addEventListener('click', async () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (!stageScene || !game) return;
+  if (!confirmResetOverlayEl.classList.contains('hidden') && e.key === 'Escape') {
+    e.preventDefault();
+    confirmResetOverlayEl.classList.add('hidden');
+    return;
+  }
   if (creditDialog.open) {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -1828,7 +1830,11 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Escape') {
-    startStageWithCountdown(activeStage, false);
+    if (screen === 'playing') {
+      game.resetStage();
+    } else {
+      startStageWithCountdown(activeStage);
+    }
     return;
   }
   if ((e.key === 'r' || e.key === 'R') && screen === 'playing') {
