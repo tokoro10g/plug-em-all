@@ -406,6 +406,7 @@ export function buildPlugVisual(device: DeviceDefinition, mode: PortType): PlugV
   const setHighlight = (highlightMode: PlugHighlightMode, pulsePhase = 0, xray = false): void => {
     outlineMaterial.depthTest = !xray;
     outlineMaterial.depthWrite = !xray;
+    if (outlineMaterial.transparent !== xray) outlineMaterial.needsUpdate = true;
     outlineMaterial.transparent = xray;
     outlineMaterial.opacity = xray ? 0.78 : 1;
     outlineGroup.renderOrder = xray ? 25 : 0;
@@ -1023,6 +1024,7 @@ export function buildAdapterVisual(adapter: AdapterDefinition): AdapterVisual {
   const setHighlight = (highlightMode: PlugHighlightMode, pulsePhase = 0, xray = false): void => {
     outlineMaterial.depthTest = !xray;
     outlineMaterial.depthWrite = !xray;
+    if (outlineMaterial.transparent !== xray) outlineMaterial.needsUpdate = true;
     outlineMaterial.transparent = xray;
     outlineMaterial.opacity = xray ? 0.78 : 1;
     outlineGroup.renderOrder = xray ? 25 : 0;
