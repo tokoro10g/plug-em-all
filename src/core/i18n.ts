@@ -687,13 +687,11 @@ export function buildShareIntentUrl(platform: SharePlatform, payload: SharePaylo
 
   switch (platform) {
     case 'x': {
-      const params = new URLSearchParams({ text: `${msg} @plug_em_all`, url: payload.gameUrl });
+      const params = new URLSearchParams({ text: msg, url: payload.gameUrl });
       return `https://twitter.com/intent/tweet?${params.toString()}`;
     }
     case 'bluesky': {
-      const params = new URLSearchParams({
-        text: `${msg} @plug-em-all.bsky.social\n${payload.gameUrl}`,
-      });
+      const params = new URLSearchParams({ text: fullWithUrl });
       return `https://bsky.app/intent/compose?${params.toString()}`;
     }
     case 'threads': {
