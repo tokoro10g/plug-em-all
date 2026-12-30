@@ -56,7 +56,7 @@ import {
 import { getAtmosphereForTheme } from './surfaceAtmosphere';
 import { arrangeDeskAssembly, deskDeviceBoxes, deskPartBoxes, getDeskBounds, type DeskBounds, type DeskLayoutPart } from './deskLayout';
 import { getBoundedPointerPosition } from './deskPointer';
-import type { LocalBox } from '../core/types';
+import type { LocalBox, Vec3 } from '../core/types';
 
 interface DragState {
   id: string;
@@ -363,12 +363,42 @@ export class StageScene {
     }
   }
 
-  /** Smoothly zoom/orbit toward each stage's signature gimmick during the ~1s pre-countdown intro. */
-  public focusIntroCamera(stageId: string): void {
+  /** Smoothly zoom/orbit toward each stage's signature gimmick during the pre-countdown intro. */
+  public focusIntroCamera(stageId: string, step = 0): void {
     this.cameraTransition = null;
     const strip = this.game.getStage().strip;
-    const monHome = this.game.getDevice('monitor')?.homePosition;
-    const preset = getIntroCameraPreset(stageId, strip, monHome);
+    let focusHome: Vec3 | undefined;
+    if (stageId === 'stage-1') {
+      focusHome = this.plugTargetPos.get('laptop') ?? this.game.getDevice('laptop')?.homePosition;
+    } else if (stageId === 'stage-4' && step === 1) {
+      const box = new THREE.Box3();
+      for (const devId of ['laptop-1', 'laptop-2']) {
+        const dev = this.game.getDevice(devId);
+        const rawPos = this.plugTargetPos.get(devId) ?? dev?.homePosition;
+        const quat = this.plugTargetQuat.get(devId);
+        if (!dev || !rawPos || !quat) continue;
+        const pos = rawPos instanceof THREE.Vector3 ? rawPos : new THREE.Vector3(rawPos.x, rawPos.y, rawPos.z);
+        const variant = getActiveVariant(dev, this.latestSnapshot.placements[devId]?.mode ?? dev.defaultMode);
+        const bodyBoxes = variant.boxes.filter((b) => b.part === 'body');
+        for (const wb of deskPartBoxes({ position: pos, quaternion: quat, boxes: bodyBoxes })) {
+          box.expandByPoint(new THREE.Vector3(wb.minX, wb.minY, wb.minZ));
+          box.expandByPoint(new THREE.Vector3(wb.maxX, wb.maxY, wb.maxZ));
+        }
+      }
+      if (!box.isEmpty()) {
+        const center = box.getCenter(new THREE.Vector3());
+        focusHome = { x: center.x, y: center.y, z: center.z };
+      }
+    } else if (stageId === 'stage-6' && step === 1) {
+      const t1 = this.adapterTargetPos.get('triple-tap-w') ?? this.game.getAdapter('triple-tap-w')?.homePosition;
+      const t2 = this.adapterTargetPos.get('triple-tap-b') ?? this.game.getAdapter('triple-tap-b')?.homePosition;
+      if (t1 && t2) {
+        focusHome = { x: (t1.x + t2.x) / 2, y: (t1.y + t2.y) / 2, z: (t1.z + t2.z) / 2 };
+      }
+    } else {
+      focusHome = this.game.getDevice('monitor')?.homePosition;
+    }
+    const preset = getIntroCameraPreset(stageId, strip, focusHome, step);
     if (!preset) return;
 
     if (preset.normalizeAzimuth) {

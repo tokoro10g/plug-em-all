@@ -1188,6 +1188,12 @@ function startStageWithCountdown(stage: StageDefinition): void {
   }
 
   const introLine = lang === 'ja' ? stage.introLineJa : stage.introLineEn;
+  const introSteps = introLine
+    ? [
+        introLine,
+        ...(stage.extraIntroLines?.map((l) => (lang === 'ja' ? l.ja : l.en)) ?? []),
+      ]
+    : [];
   const thresholds = effectiveRankThresholds(game.getStage().rankThresholds);
   const formatRankTime = (timeMs: number): string => formatTimeMs(timeMs).replace(/\.00$/, '');
   countdownRankSEl.textContent = formatRankTime(thresholds.S);
@@ -1195,15 +1201,24 @@ function startStageWithCountdown(stage: StageDefinition): void {
   countdownRankBEl.textContent = formatRankTime(thresholds.B);
   countdownRanksEl.setAttribute('aria-label', getStrings(lang).rankTimeLimits);
   countdownRanksEl.classList.remove('hidden');
-  const introOffsetMs = introLine ? 2000 : 0;
+  const introStepMs = 2000;
+  const introOffsetMs = introSteps.length * introStepMs;
   stageScene.setInteractionLocked(true);
-  stageScene.setCameraLocked(Boolean(introLine));
+  stageScene.setCameraLocked(introSteps.length > 0);
   stageScene.setTitleOrbit(false);
   stageScene.resetCamera();
 
-  if (introLine) {
-    triggerCountdownVisual(introLine, 'intro');
-    stageScene.focusIntroCamera(stage.id);
+  if (introSteps.length > 0) {
+    triggerCountdownVisual(introSteps[0], 'intro');
+    stageScene.focusIntroCamera(stage.id, 0);
+    for (let i = 1; i < introSteps.length; i++) {
+      const nextStepId = window.setTimeout(() => {
+        if (screen !== 'countdown') return;
+        triggerCountdownVisual(introSteps[i], 'intro');
+        stageScene.focusIntroCamera(stage.id, i);
+      }, i * introStepMs);
+      countdownTimers.push(nextStepId);
+    }
     const resetCamId = window.setTimeout(() => {
       if (screen !== 'countdown') return;
       stageScene.setCameraLocked(false);

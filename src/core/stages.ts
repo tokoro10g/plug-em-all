@@ -23,6 +23,8 @@ export const STAGE_1: StageDefinition = {
   number: 1,
   title: 'STAGE 1: はじまりのタップ',
   titleEn: 'STAGE 1: Hello, Outlet!',
+  introLineJa: 'このプラグ、よく見たら偏ってる…',
+  introLineEn: 'Wait... this plug is off-center!',
   rankThresholds: fittedRankThresholds(1),
   parMoves: 7,
   strip: {
@@ -381,6 +383,12 @@ const STAGE_4: StageDefinition = {
   titleEn: 'STAGE 4: Stay Grounded',
   introLineJa: 'アースは…取らなくていいか',
   introLineEn: "Ground wire? I'll probably be fine...",
+  extraIntroLines: [
+    {
+      ja: '黒の方がちょっと大きいな…',
+      en: 'The black one is slightly bigger...',
+    },
+  ],
   parMoves: 8,
   rankThresholds: fittedRankThresholds(4),
   strip: {
@@ -501,8 +509,14 @@ export const STAGE_6: StageDefinition = {
   number: 5,
   title: 'STAGE 5: どうしてこうなった',
   titleEn: "STAGE 5: It's fine",
-  introLineJa: 'こんなタップ買ったやつ誰だよ…私か…',
+  introLineJa: 'こんなタップ買ったやつ\n誰だよ…私か…',
   introLineEn: 'Who even bought this strip... oh, right.',
+  extraIntroLines: [
+    {
+      ja: '…こいつらの出番か',
+      en: 'Guess it’s their time to shine...',
+    },
+  ],
   parMoves: 12,
   rankThresholds: fittedRankThresholds(5),
   strip: {
