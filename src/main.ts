@@ -1,5 +1,6 @@
 import { createBackGuard } from './ui/backGuard';
 import './style.css';
+import { Haptics } from './audio/haptics';
 import { SoundEffects } from './audio/sfx';
 import { evaluateClearAchievements } from './core/achievements';
 import { formatDifficultyStars, solutionRateToStars } from './core/difficulty';
@@ -51,11 +52,13 @@ import {
   getStageRecord,
   hasSeenTutorial,
   incrementStats,
+  loadFeedbackPreferences,
   loadProgress,
   loadStats,
   markTutorialSeen,
   recordStageClear,
   rerankStageRecords,
+  saveFeedbackPreferences,
   unlockAchievements,
   type ClearRecordResult,
 } from './core/storage';
@@ -95,7 +98,12 @@ const statusBannerEl = document.getElementById('status-banner')!;
 const btnReset = document.getElementById('btn-reset') as HTMLButtonElement;
 const btnCamera = document.getElementById('btn-camera') as HTMLButtonElement;
 const btnMute = document.getElementById('btn-mute') as HTMLButtonElement;
+const btnHaptics = document.getElementById('btn-haptics') as HTMLButtonElement;
 const btnHome = document.getElementById('btn-home') as HTMLButtonElement;
+const btnGateSound = document.getElementById('btn-gate-sound') as HTMLButtonElement;
+const btnGateHaptics = document.getElementById('btn-gate-haptics') as HTMLButtonElement;
+const btnTitleSound = document.getElementById('btn-title-sound') as HTMLButtonElement;
+const btnTitleHaptics = document.getElementById('btn-title-haptics') as HTMLButtonElement;
 const zoomControlsEl = document.getElementById('zoom-controls')!;
 const btnZoomIn = document.getElementById('btn-zoom-in') as HTMLButtonElement;
 const btnZoomOut = document.getElementById('btn-zoom-out') as HTMLButtonElement;
@@ -224,7 +232,10 @@ const btnDownloadShot = document.getElementById('btn-download-shot') as HTMLButt
 const btnResultPeek = document.getElementById('btn-result-peek') as HTMLButtonElement;
 const btnResultTitle = document.getElementById('btn-result-title') as HTMLButtonElement;
 
+const initialPrefs = loadFeedbackPreferences();
 const sfx = new SoundEffects();
+sfx.setMuted(!initialPrefs.soundEnabled);
+const haptics = new Haptics({ enabled: initialPrefs.hapticsEnabled });
 const playFx = new ResultEffects(playFxCanvasEl);
 const resultFx = new ResultEffects(resultFxCanvasEl);
 let lang: Language = loadLanguage();
@@ -635,7 +646,11 @@ function applyLanguageUI(): void {
   btnHint.setAttribute('aria-label', t.hintTooltip);
   btnCamera.title = t.cameraTooltip;
   btnMute.title = t.muteTooltip;
+  btnMute.setAttribute('aria-label', t.muteTooltip);
+  btnHaptics.title = t.hapticsTooltip;
+  btnHaptics.setAttribute('aria-label', t.hapticsTooltip);
   btnHome.title = t.homeTooltip;
+  syncFeedbackToggles();
   btnZoomIn.title = t.zoomInTooltip;
   btnZoomOut.title = t.zoomOutTooltip;
   const resultPeekLabel = isInspectingBoard() ? t.peekShowResult : t.peekBoard;
@@ -1334,7 +1349,10 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
       // Level 1 is the plain snap, so the first powered device starts at the first combo tier.
       const level = evaluation.poweredCount + 1;
       sfx.playSnap(level);
-      if (isPlaying) celebratePowerUp(level);
+      if (isPlaying) {
+        haptics.playSnap(level);
+        celebratePowerUp(level);
+      }
     }
     switch (event.type) {
       case 'placed':
@@ -1357,6 +1375,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
           sfx.playConflict();
         } else if (!powerRose && !clearing) {
           sfx.playSnap();
+          if (isPlaying) haptics.playSnap();
         }
         break;
       }
@@ -1393,6 +1412,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         zoomControlsEl.classList.add('hidden');
         stageScene.setInteractionLocked(true);
         sfx.playClear();
+        haptics.playClear();
         incrementStats({
           totalClears: 1,
           totalPlayTimeMs: event.clearTimeMs,
@@ -1707,10 +1727,67 @@ btnZoomOut.addEventListener('click', () => {
   stageScene.zoomBy(2.2);
 });
 
-btnMute.addEventListener('click', () => {
+function syncFeedbackToggles(): void {
+  const t = getStrings(lang);
+  const soundOn = !sfx.isMuted();
+  const hapticsOn = haptics.isEnabled();
+
+  btnMute.textContent = soundOn ? '🔊' : '🔇';
+  btnMute.classList.toggle('is-off', !soundOn);
+  btnMute.setAttribute('aria-pressed', String(soundOn));
+
+  btnHaptics.classList.toggle('is-off', !hapticsOn);
+  btnHaptics.setAttribute('aria-pressed', String(hapticsOn));
+
+  for (const group of document.querySelectorAll('.feedback-toggle-row')) {
+    group.setAttribute('aria-label', t.feedbackSettingsGroup);
+  }
+  for (const btn of [btnGateSound, btnTitleSound]) {
+    btn.setAttribute('aria-checked', String(soundOn));
+    btn.classList.toggle('is-off', !soundOn);
+    const icon = btn.querySelector('.feedback-toggle-icon');
+    const label = btn.querySelector('.feedback-toggle-label');
+    if (icon) icon.textContent = soundOn ? '🔊' : '🔇';
+    if (label) label.textContent = t.soundToggleLabel;
+  }
+
+  for (const btn of [btnGateHaptics, btnTitleHaptics]) {
+    btn.setAttribute('aria-checked', String(hapticsOn));
+    btn.classList.toggle('is-off', !hapticsOn);
+    const label = btn.querySelector('.feedback-toggle-label');
+    if (label) label.textContent = t.hapticsToggleLabel;
+  }
+}
+
+function toggleSound(): void {
   const muted = sfx.toggleMute();
-  btnMute.textContent = muted ? '🔇' : '🔊';
-});
+  saveFeedbackPreferences({ soundEnabled: !muted, hapticsEnabled: haptics.isEnabled() });
+  syncFeedbackToggles();
+  if (!muted) sfx.playUiClick();
+}
+
+function toggleHaptics(): void {
+  const next = !haptics.isEnabled();
+  haptics.setEnabled(next);
+  saveFeedbackPreferences({ soundEnabled: !sfx.isMuted(), hapticsEnabled: next });
+  syncFeedbackToggles();
+  sfx.playUiClick();
+  if (next) haptics.playSnap();
+}
+
+for (const btn of [btnMute, btnGateSound, btnTitleSound]) {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleSound();
+  });
+}
+
+for (const btn of [btnHaptics, btnGateHaptics, btnTitleHaptics]) {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleHaptics();
+  });
+}
 
 btnHome.addEventListener('click', () => {
   if (screen === 'playing') {
@@ -1910,7 +1987,7 @@ document.addEventListener(
   (e) => {
     const target = e.target as HTMLElement | null;
     const btn = target?.closest('button') as HTMLButtonElement | null;
-    if (!btn || btn.disabled || btn.id === 'btn-mute') return;
+    if (!btn || btn.disabled || btn.dataset.feedbackToggle) return;
     sfx.playUiClick();
   },
   true
@@ -1960,6 +2037,8 @@ titlePeek.bindEvents();
 
 window.addEventListener('keydown', (e) => {
   if (opening.isOpeningGateActive() && (e.key === 'Enter' || e.key === ' ')) {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('.feedback-toggle-row')) return;
     e.preventDefault();
     opening.startFromGate();
   }
