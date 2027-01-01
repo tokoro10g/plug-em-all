@@ -82,8 +82,9 @@ export interface UIStrings {
   hudMovesTooltip: string;
   resetTooltip: string;
   cameraTooltip: string;
-  muteTooltip: string;
-  hapticsTooltip: string;
+  settingsTooltip: string;
+  settingsHeading: string;
+  settingsCloseBtn: string;
   soundToggleLabel: string;
   hapticsToggleLabel: string;
   feedbackSettingsGroup: string;
@@ -144,6 +145,8 @@ export interface UIStrings {
   // Opening / landing gate
   gateTapToStart: string;
   // Title peek controls
+  peekBoardLabel: string;
+  peekReturnLabel: string;
   peekShowTitle: string;
   peekBoard: string;
   peekReroll: string;
@@ -281,8 +284,9 @@ const STRINGS: Record<Language, UIStrings> = {
     hintError: 'ヒントを取得できませんでした。',
     hintOffscreen: 'ズームアウトするか視点を動かしてください。',
     cameraTooltip: '視点を戻す',
-    muteTooltip: 'サウンド オン/オフ',
-    hapticsTooltip: '振動 オン/オフ',
+    settingsTooltip: '設定',
+    settingsHeading: '設定',
+    settingsCloseBtn: '閉じる',
     soundToggleLabel: 'サウンド',
     hapticsToggleLabel: '振動',
     feedbackSettingsGroup: 'サウンド・振動設定',
@@ -332,6 +336,8 @@ const STRINGS: Record<Language, UIStrings> = {
     zoomInTooltip: 'ズームイン',
     zoomOutTooltip: 'ズームアウト',
     gateTapToStart: 'タップしてスタート',
+    peekBoardLabel: '盤面を見る',
+    peekReturnLabel: '戻る',
     peekShowTitle: 'タイトルに戻る',
     peekBoard: '背景の盤面を見る',
     peekReroll: 'ランダムに組み直す',
@@ -459,8 +465,9 @@ const STRINGS: Record<Language, UIStrings> = {
     hintError: 'Could not find a hint.',
     hintOffscreen: 'Zoom out or move the camera to see the markers.',
     cameraTooltip: 'Reset Camera',
-    muteTooltip: 'Toggle Sound',
-    hapticsTooltip: 'Toggle Vibration',
+    settingsTooltip: 'Settings',
+    settingsHeading: 'Settings',
+    settingsCloseBtn: 'Close',
     soundToggleLabel: 'Sound',
     hapticsToggleLabel: 'Haptics',
     feedbackSettingsGroup: 'Sound and haptics settings',
@@ -510,6 +517,8 @@ const STRINGS: Record<Language, UIStrings> = {
     zoomInTooltip: 'Zoom in',
     zoomOutTooltip: 'Zoom out',
     gateTapToStart: 'Tap to Start',
+    peekBoardLabel: 'Peek board',
+    peekReturnLabel: 'Return',
     peekShowTitle: 'Show title',
     peekBoard: 'Peek board',
     peekReroll: 'Reroll & assemble',
