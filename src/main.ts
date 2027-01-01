@@ -73,6 +73,7 @@ import {
   renderDailyList as renderDailyListView,
 } from './ui/dailyBar';
 import { IssuePinOverlay } from './ui/issuePins';
+import { createModalController, createModalStack } from './ui/modal';
 import {
   computeResultBonuses,
   populateResultTexts as populateResultTextViews,
@@ -249,25 +250,20 @@ let screen: AppScreen = 'title';
 /** True while the result modal is hidden so the player can look at the cleared board (View board). */
 const isInspectingBoard = (): boolean =>
   screen === 'cleared' && btnResultPeek.classList.contains('active');
-const isShareOpen = (): boolean =>
-  screen === 'cleared' && !shareOverlayEl.classList.contains('hidden');
-const isSettingsOpen = (): boolean =>
-  !settingsOverlayEl.classList.contains('hidden');
 
 const isUnderlyingBackGuarded = (): boolean =>
   screen === 'stage_select' ||
   screen === 'countdown' ||
   screen === 'playing' ||
-  isShareOpen() ||
+  shareModal.isOpen() ||
   isInspectingBoard() ||
   titlePeek.isActive();
 
 // Browser Back (Android button / iOS edge swipe) must not leave the page mid-stage
 const backGuard = createBackGuard({
-  isGuardedScreen: () => isUnderlyingBackGuarded() || isSettingsOpen(),
+  isGuardedScreen: () => isUnderlyingBackGuarded() || settingsModal.isOpen(),
   onBackBlocked: () => {
-    if (isSettingsOpen()) closeSettingsModal();
-    else if (isShareOpen()) closeShareModal();
+    if (modalStack.closeTop()) return;
     else if (isInspectingBoard()) setResultPeek(false);
     else if (titlePeek.isActive()) setTitlePeek(false);
     else if (screen === 'stage_select' && pendingSharedGate) hideSharedLinkGate(false);
@@ -783,14 +779,66 @@ function renderStatsModal(): void {
   });
 }
 
-function showStatsModal(): void {
-  renderStatsModal();
-  statsOverlayEl.classList.remove('hidden');
-}
+const statsModal = createModalController({
+  overlayEl: statsOverlayEl,
+  closeBtnEl: btnStatsClose,
+  initialFocusEl: btnStatsClose,
+  returnFocusEl: btnTitleStats,
+  onOpen: renderStatsModal,
+});
 
-function hideStatsModal(): void {
-  statsOverlayEl.classList.add('hidden');
-}
+const settingsModal = createModalController({
+  overlayEl: settingsOverlayEl,
+  closeBtnEl: btnSettingsClose,
+  initialFocusEl: btnSettingsClose,
+  returnFocusEl: btnSettings,
+  trapTab: true,
+  onOpen: () => {
+    syncFeedbackToggles();
+    backGuard.arm();
+  },
+  onClose: () => {
+    if (!isUnderlyingBackGuarded()) backGuard.disarm();
+  },
+});
+
+const confirmModal = createModalController({
+  overlayEl: confirmResetOverlayEl,
+  closeBtnEl: btnConfirmResetNo,
+  initialFocusEl: btnConfirmResetNo,
+});
+
+const shareModal = createModalController({
+  overlayEl: shareOverlayEl,
+  closeBtnEl: btnShareClose,
+  initialFocusEl: btnShareClose,
+  returnFocusEl: btnResultShare,
+  trapTab: true,
+  onOpen: () => {
+    btnResultPeek.classList.add('hidden');
+    resultOverlayEl.setAttribute('aria-hidden', 'true');
+    backGuard.arm();
+  },
+  onClose: () => {
+    resultOverlayEl.removeAttribute('aria-hidden');
+    btnResultPeek.classList.remove('hidden');
+    backGuard.disarm();
+  },
+});
+
+const dailyUnlockModal = createModalController({
+  overlayEl: dailyUnlockOverlayEl,
+  closeBtnEl: btnDailyUnlockClose,
+  initialFocusEl: btnDailyUnlockPlay,
+});
+
+const modalStack = createModalStack([
+  confirmModal,
+  settingsModal,
+  statsModal,
+  shareModal,
+  dailyUnlockModal,
+]);
 
 const isDev = Boolean(import.meta.env?.DEV);
 
@@ -1183,7 +1231,7 @@ function showTitleScreen(): void {
     btnDailyUnlockPlay.textContent = t.dailyUnlockPlayBtn;
     btnDailyUnlockClose.textContent = t.dailyUnlockCloseBtn;
     btnDailyUnlockPlay.disabled = filterAvailableDailyEntries(dailyEntries).length === 0;
-    dailyUnlockOverlayEl.classList.remove('hidden');
+    dailyUnlockModal.open();
   }
 }
 
@@ -1559,7 +1607,7 @@ function hideResultModal(): void {
   resultSafetyTimer = 0;
   clearShareTimers();
   clearResultAnimations();
-  shareOverlayEl.classList.add('hidden');
+  shareModal.close();
   resultOverlayEl.classList.add('hidden');
   resultOverlayEl.removeAttribute('aria-hidden');
   btnResultPeek.classList.add('hidden');
@@ -1644,9 +1692,7 @@ btnTitleTutorial.addEventListener('click', () => {
   startTutorialMode();
 });
 
-btnTitleStats.addEventListener('click', () => {
-  showStatsModal();
-});
+btnTitleStats.addEventListener('click', () => statsModal.open());
 
 btnTitleCredit.addEventListener('click', () => {
   creditDialog.showModal();
@@ -1654,10 +1700,6 @@ btnTitleCredit.addEventListener('click', () => {
 });
 
 btnCreditClose.addEventListener('click', () => creditDialog.close());
-
-btnStatsClose.addEventListener('click', () => {
-  hideStatsModal();
-});
 
 function openConfirmModal(mode: 'data' | 'board' | 'home'): void {
   confirmModalMode = mode;
@@ -1678,19 +1720,15 @@ function openConfirmModal(mode: 'data' | 'board' | 'home'): void {
     btnConfirmResetYes.textContent = t.confirmResetBoardYes;
     btnConfirmResetNo.textContent = t.confirmKeepPlaying;
   }
-  confirmResetOverlayEl.classList.remove('hidden');
+  confirmModal.open();
 }
 
 btnStatsReset.addEventListener('click', () => {
   openConfirmModal('data');
 });
 
-btnConfirmResetNo.addEventListener('click', () => {
-  confirmResetOverlayEl.classList.add('hidden');
-});
-
 btnConfirmResetYes.addEventListener('click', () => {
-  confirmResetOverlayEl.classList.add('hidden');
+  confirmModal.close();
   if (confirmModalMode === 'data') {
     clearAllProgress();
     renderStatsModal();
@@ -1700,16 +1738,6 @@ btnConfirmResetYes.addEventListener('click', () => {
   } else {
     game.resetStage();
   }
-});
-
-confirmResetOverlayEl.addEventListener('click', (e) => {
-  if (e.target === confirmResetOverlayEl) {
-    confirmResetOverlayEl.classList.add('hidden');
-  }
-});
-
-statsOverlayEl.addEventListener('click', (e) => {
-  if (e.target === statsOverlayEl) hideStatsModal();
 });
 
 // Tutorial controls
@@ -1772,20 +1800,6 @@ function syncFeedbackToggles(): void {
   }
 }
 
-function openSettingsModal(): void {
-  syncFeedbackToggles();
-  settingsOverlayEl.classList.remove('hidden');
-  backGuard.arm();
-  btnSettingsClose.focus();
-}
-
-function closeSettingsModal(): void {
-  if (!isSettingsOpen()) return;
-  settingsOverlayEl.classList.add('hidden');
-  if (!isUnderlyingBackGuarded()) backGuard.disarm();
-  btnSettings.focus();
-}
-
 function toggleSound(): void {
   const muted = sfx.toggleMute();
   saveFeedbackPreferences({ soundEnabled: !muted, hapticsEnabled: haptics.isEnabled() });
@@ -1803,11 +1817,7 @@ function toggleHaptics(): void {
   if (next) haptics.playSnap();
 }
 
-btnSettings.addEventListener('click', openSettingsModal);
-btnSettingsClose.addEventListener('click', closeSettingsModal);
-settingsOverlayEl.addEventListener('click', (event) => {
-  if (event.target === settingsOverlayEl) closeSettingsModal();
-});
+btnSettings.addEventListener('click', () => settingsModal.open());
 
 for (const btn of [btnGateSound, btnTitleSound, btnSettingsSound]) {
   btn.addEventListener('click', (e) => {
@@ -1831,26 +1841,7 @@ btnHome.addEventListener('click', () => {
   showTitleScreen();
 });
 
-function closeShareModal(): void {
-  if (!isShareOpen()) return;
-  shareOverlayEl.classList.add('hidden');
-  resultOverlayEl.removeAttribute('aria-hidden');
-  btnResultPeek.classList.remove('hidden');
-  backGuard.disarm();
-  btnResultShare.focus();
-}
-
-btnResultShare.addEventListener('click', () => {
-  shareOverlayEl.classList.remove('hidden');
-  btnResultPeek.classList.add('hidden');
-  btnShareClose.focus();
-  resultOverlayEl.setAttribute('aria-hidden', 'true');
-  backGuard.arm();
-});
-btnShareClose.addEventListener('click', closeShareModal);
-shareOverlayEl.addEventListener('click', (event) => {
-  if (event.target === shareOverlayEl) closeShareModal();
-});
+btnResultShare.addEventListener('click', () => shareModal.open());
 
 btnShareImage.addEventListener('click', () => {
   void shareActions.shareWithScreenshot();
@@ -1895,15 +1886,11 @@ function setResultPeek(active: boolean): void {
 btnResultPeek.addEventListener('click', () => setResultPeek(!isInspectingBoard()));
 
 btnDailyUnlockPlay.addEventListener('click', () => {
-  dailyUnlockOverlayEl.classList.add('hidden');
+  dailyUnlockModal.close();
   const todayKey = getLocalDateKey();
   const availableEntries = filterAvailableDailyEntries(dailyEntries, todayKey);
   const entry = availableEntries.find((e) => e.dateKey === todayKey) ?? availableEntries[availableEntries.length - 1];
   if (entry) launchDailyStage(entry.dateKey);
-});
-
-btnDailyUnlockClose.addEventListener('click', () => {
-  dailyUnlockOverlayEl.classList.add('hidden');
 });
 
 btnResultTitle.addEventListener('click', () => {
@@ -1923,52 +1910,11 @@ btnDownloadShot.addEventListener('click', async () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (!stageScene || !game) return;
-  if (isSettingsOpen()) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      closeSettingsModal();
-    } else if (e.key === 'Tab') {
-      const buttons = Array.from(settingsOverlayEl.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
-      const first = buttons[0];
-      const last = buttons[buttons.length - 1];
-      if (!first || !last) return;
-      if (e.shiftKey && (document.activeElement === first || !settingsOverlayEl.contains(document.activeElement))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (document.activeElement === last || !settingsOverlayEl.contains(document.activeElement))) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-    return;
-  }
-  if (!confirmResetOverlayEl.classList.contains('hidden') && e.key === 'Escape') {
-    e.preventDefault();
-    confirmResetOverlayEl.classList.add('hidden');
-    return;
-  }
+  if (modalStack.handleKeyDown(e)) return;
   if (creditDialog.open) {
     if (e.key === 'Escape') {
       e.preventDefault();
       creditDialog.close();
-    }
-    return;
-  }
-  if (isShareOpen()) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      closeShareModal();
-    } else if (e.key === 'Tab') {
-      const buttons = Array.from(shareOverlayEl.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
-      const first = buttons[0];
-      const last = buttons[buttons.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
     }
     return;
   }
