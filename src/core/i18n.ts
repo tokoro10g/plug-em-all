@@ -83,6 +83,10 @@ export interface UIStrings {
   resetTooltip: string;
   cameraTooltip: string;
   muteTooltip: string;
+  hapticsTooltip: string;
+  soundToggleLabel: string;
+  hapticsToggleLabel: string;
+  feedbackSettingsGroup: string;
   homeTooltip: string;
   hintTooltip: string;
   hintSearching: string;
@@ -139,7 +143,6 @@ export interface UIStrings {
   zoomOutTooltip: string;
   // Opening / landing gate
   gateTapToStart: string;
-  gateSoundOn: string;
   // Title peek controls
   peekShowTitle: string;
   peekBoard: string;
@@ -278,7 +281,11 @@ const STRINGS: Record<Language, UIStrings> = {
     hintError: 'ヒントを取得できませんでした。',
     hintOffscreen: 'ズームアウトするか視点を動かしてください。',
     cameraTooltip: '視点を戻す',
-    muteTooltip: '音声オン/オフ',
+    muteTooltip: 'サウンド オン/オフ',
+    hapticsTooltip: '振動 オン/オフ',
+    soundToggleLabel: 'サウンド',
+    hapticsToggleLabel: '振動',
+    feedbackSettingsGroup: 'サウンド・振動設定',
     homeTooltip: 'タイトル画面へ',
     returnResult: '🏆 リザルトへ',
     peekShowResult: 'リザルトに戻る',
@@ -325,7 +332,6 @@ const STRINGS: Record<Language, UIStrings> = {
     zoomInTooltip: 'ズームイン',
     zoomOutTooltip: 'ズームアウト',
     gateTapToStart: 'タップしてスタート',
-    gateSoundOn: '🔊 音が鳴ります',
     peekShowTitle: 'タイトルに戻る',
     peekBoard: '背景の盤面を見る',
     peekReroll: 'ランダムに組み直す',
@@ -454,6 +460,10 @@ const STRINGS: Record<Language, UIStrings> = {
     hintOffscreen: 'Zoom out or move the camera to see the markers.',
     cameraTooltip: 'Reset Camera',
     muteTooltip: 'Toggle Sound',
+    hapticsTooltip: 'Toggle Vibration',
+    soundToggleLabel: 'Sound',
+    hapticsToggleLabel: 'Haptics',
+    feedbackSettingsGroup: 'Sound and haptics settings',
     homeTooltip: 'Title Screen',
     returnResult: '🏆 Results',
     peekShowResult: 'Show results',
@@ -500,7 +510,6 @@ const STRINGS: Record<Language, UIStrings> = {
     zoomInTooltip: 'Zoom in',
     zoomOutTooltip: 'Zoom out',
     gateTapToStart: 'Tap to Start',
-    gateSoundOn: '🔊 Sound On',
     peekShowTitle: 'Show title',
     peekBoard: 'Peek board',
     peekReroll: 'Reroll & assemble',

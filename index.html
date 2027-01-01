@@ -103,7 +103,8 @@
 
             <div class="tool-buttons">
               <button type="button" class="icon-btn" id="btn-camera" title="視点を戻す">🎥</button>
-              <button type="button" class="icon-btn" id="btn-mute" title="音声オン/オフ">🔊</button>
+              <button type="button" class="icon-btn" id="btn-mute" title="サウンド オン/オフ" aria-pressed="true" data-feedback-toggle="sound">🔊</button>
+              <button type="button" class="icon-btn" id="btn-haptics" title="振動 オン/オフ" aria-pressed="true" data-feedback-toggle="haptics">📳</button>
               <button type="button" class="icon-btn" id="btn-home" title="タイトル画面へ">🏠</button>
             </div>
           </div>
@@ -133,15 +134,42 @@
         <div class="hint-message hidden" id="hint-message" role="status" aria-live="polite"></div>
 
         <!-- Opening Tap-to-Start Overlay (unlocks Web Audio so opening & countdown SFX always play!) -->
-        <button type="button" class="opening-gate-overlay hidden" id="opening-gate-overlay">
-          <span class="opening-gate-card">
-            <img class="opening-gate-icon" src="./favicon.svg" alt="" width="72" height="72" />
-            <span class="opening-gate-meta hidden" id="opening-gate-meta"></span>
-            <span class="opening-gate-difficulty hidden" id="opening-gate-difficulty"></span>
-            <span class="opening-gate-cta" id="opening-gate-cta">タップしてスタート</span>
-            <span class="opening-gate-sound" id="opening-gate-sound">🔊 音が鳴ります</span>
-          </span>
-        </button>
+        <div class="opening-gate-overlay hidden" id="opening-gate-overlay">
+          <div class="opening-gate-card">
+            <button type="button" class="opening-gate-start" id="opening-gate-start">
+              <img class="opening-gate-icon" src="./favicon.svg" alt="" width="72" height="72" />
+              <span class="opening-gate-meta hidden" id="opening-gate-meta"></span>
+              <span class="opening-gate-difficulty hidden" id="opening-gate-difficulty"></span>
+              <span class="opening-gate-cta" id="opening-gate-cta">タップしてスタート</span>
+            </button>
+            <div class="feedback-toggle-row" role="group" aria-label="サウンド・振動設定">
+              <button
+                type="button"
+                class="feedback-toggle"
+                id="btn-gate-sound"
+                role="switch"
+                aria-checked="true"
+                data-feedback-toggle="sound"
+              >
+                <span class="feedback-toggle-icon" aria-hidden="true">🔊</span>
+                <span class="feedback-toggle-label">サウンド</span>
+                <span class="feedback-toggle-track" aria-hidden="true"><span class="feedback-toggle-thumb"></span></span>
+              </button>
+              <button
+                type="button"
+                class="feedback-toggle"
+                id="btn-gate-haptics"
+                role="switch"
+                aria-checked="true"
+                data-feedback-toggle="haptics"
+              >
+                <span class="feedback-toggle-icon" aria-hidden="true">📳</span>
+                <span class="feedback-toggle-label">振動</span>
+                <span class="feedback-toggle-track" aria-hidden="true"><span class="feedback-toggle-thumb"></span></span>
+              </button>
+            </div>
+          </div>
+        </div>
 
         <!-- Title Screen Background Peek Controls (visible only on Title Screen) -->
         <div class="title-peek-controls" id="title-peek-controls">
@@ -198,6 +226,34 @@
             <button type="button" class="secondary-btn title-stats-btn" id="btn-title-stats">
               📊 プレイ統計
             </button>
+
+            <div class="feedback-toggle-row title-feedback-toggles" role="group" aria-label="サウンド・振動設定">
+              <button
+                type="button"
+                class="feedback-toggle"
+                id="btn-title-sound"
+                role="switch"
+                aria-checked="true"
+                data-feedback-toggle="sound"
+              >
+                <span class="feedback-toggle-icon" aria-hidden="true">🔊</span>
+                <span class="feedback-toggle-label">サウンド</span>
+                <span class="feedback-toggle-track" aria-hidden="true"><span class="feedback-toggle-thumb"></span></span>
+              </button>
+              <button
+                type="button"
+                class="feedback-toggle"
+                id="btn-title-haptics"
+                role="switch"
+                aria-checked="true"
+                data-feedback-toggle="haptics"
+              >
+                <span class="feedback-toggle-icon" aria-hidden="true">📳</span>
+                <span class="feedback-toggle-label">振動</span>
+                <span class="feedback-toggle-track" aria-hidden="true"><span class="feedback-toggle-thumb"></span></span>
+              </button>
+            </div>
+
             <div class="title-credit-actions">
               <button type="button" class="secondary-btn title-credit-btn" id="btn-title-credit">クレジット</button>
               <a

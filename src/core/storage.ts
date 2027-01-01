@@ -2,6 +2,12 @@ import type { ClearRank, StageDefinition } from './types';
 import { RANK_POLICY_VERSION, rankForTime } from './rankThresholds';
 
 export const PROGRESS_STORAGE_KEY = 'plug-em-all.progress.v1';
+export const PREFERENCES_STORAGE_KEY = 'plug-em-all.prefs.v1';
+
+export interface FeedbackPreferences {
+  soundEnabled: boolean;
+  hapticsEnabled: boolean;
+}
 
 export interface StageRecord {
   stageId: string;
@@ -258,5 +264,36 @@ export function clearAllProgress(storage: StorageLike | null = getDefaultStorage
     storage.removeItem(PROGRESS_STORAGE_KEY);
   } catch {
     // Ignore storage errors
+  }
+}
+
+export function loadFeedbackPreferences(
+  storage: StorageLike | null = getDefaultStorage()
+): FeedbackPreferences {
+  const defaults: FeedbackPreferences = { soundEnabled: true, hapticsEnabled: true };
+  if (!storage) return defaults;
+  try {
+    const raw = storage.getItem(PREFERENCES_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<FeedbackPreferences>;
+    return {
+      soundEnabled: typeof parsed?.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      hapticsEnabled: typeof parsed?.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export function saveFeedbackPreferences(
+  prefs: FeedbackPreferences,
+  storage: StorageLike | null = getDefaultStorage()
+): boolean {
+  if (!storage) return false;
+  try {
+    storage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(prefs));
+    return true;
+  } catch {
+    return false;
   }
 }

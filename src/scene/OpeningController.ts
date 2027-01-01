@@ -87,11 +87,11 @@ function cloneStageWithoutInitialHosts(stage: StageDefinition): StageDefinition 
 
 export class OpeningController {
   private readonly deps: OpeningControllerDeps;
-  private readonly gateOverlayEl: HTMLButtonElement | null;
+  private readonly gateOverlayEl: HTMLElement | null;
+  private readonly gateStartBtn: HTMLButtonElement | null;
   private readonly gateMetaEl: HTMLElement | null;
   private readonly gateDifficultyEl: HTMLElement | null;
   private readonly gateCtaEl: HTMLElement | null;
-  private readonly gateSoundEl: HTMLElement | null;
   private readonly viewportEl: HTMLElement | null;
 
   private timers: number[] = [];
@@ -109,14 +109,21 @@ export class OpeningController {
 
   constructor(deps: OpeningControllerDeps) {
     this.deps = deps;
-    this.gateOverlayEl = document.getElementById('opening-gate-overlay') as HTMLButtonElement | null;
+    this.gateOverlayEl = document.getElementById('opening-gate-overlay');
+    this.gateStartBtn = document.getElementById('opening-gate-start') as HTMLButtonElement | null;
     this.gateMetaEl = document.getElementById('opening-gate-meta');
     this.gateDifficultyEl = document.getElementById('opening-gate-difficulty');
     this.gateCtaEl = document.getElementById('opening-gate-cta');
-    this.gateSoundEl = document.getElementById('opening-gate-sound');
     this.viewportEl = document.getElementById('viewport');
 
+    this.gateStartBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.startFromGate();
+    });
+
     this.gateOverlayEl?.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('.feedback-toggle-row')) return;
       e.stopPropagation();
       this.startFromGate();
     });
@@ -238,9 +245,6 @@ export class OpeningController {
     if (this.gateCtaEl) {
       this.gateCtaEl.textContent = t.gateTapToStart;
     }
-    if (this.gateSoundEl) {
-      this.gateSoundEl.textContent = t.gateSoundOn;
-    }
     this.gateOverlayEl?.classList.remove('hidden');
   }
 
@@ -283,9 +287,6 @@ export class OpeningController {
     }
     if (this.gateCtaEl) {
       this.gateCtaEl.textContent = t.gateTapToStart;
-    }
-    if (this.gateSoundEl) {
-      this.gateSoundEl.textContent = t.gateSoundOn;
     }
     this.gateOverlayEl?.classList.remove('hidden');
     this.deps.appRootEl?.classList.add('ready');

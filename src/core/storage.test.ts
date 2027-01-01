@@ -4,12 +4,15 @@ import {
   getStageRecord,
   hasSeenTutorial,
   incrementStats,
+  loadFeedbackPreferences,
   loadProgress,
   loadStats,
   markTutorialSeen,
+  PREFERENCES_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
   recordStageClear,
   rerankStageRecords,
+  saveFeedbackPreferences,
   type StorageLike,
 } from './storage';
 import type { ClearRank } from './types';
@@ -166,5 +169,19 @@ describe('localStorage progress & best-time persistence', () => {
     expect(loadStats(store).totalClears).toBe(3);
     clearAllProgress(store);
     expect(loadStats(store).totalHints).toBe(0);
+  });
+
+  it('persists sound and haptics preferences independently from progress reset', () => {
+    const store = createMemoryStorage();
+    expect(loadFeedbackPreferences(store)).toEqual({ soundEnabled: true, hapticsEnabled: true });
+
+    saveFeedbackPreferences({ soundEnabled: false, hapticsEnabled: true }, store);
+    expect(loadFeedbackPreferences(store)).toEqual({ soundEnabled: false, hapticsEnabled: true });
+
+    clearAllProgress(store);
+    expect(loadFeedbackPreferences(store)).toEqual({ soundEnabled: false, hapticsEnabled: true });
+
+    store.setItem(PREFERENCES_STORAGE_KEY, '{bad json');
+    expect(loadFeedbackPreferences(store)).toEqual({ soundEnabled: true, hapticsEnabled: true });
   });
 });
