@@ -2038,7 +2038,7 @@ titlePeek.bindEvents();
 window.addEventListener('keydown', (e) => {
   if (opening.isOpeningGateActive() && (e.key === 'Enter' || e.key === ' ')) {
     const target = e.target as HTMLElement | null;
-    if (target?.closest('.feedback-toggle-row')) return;
+    if (target?.closest('button, .feedback-toggle-row')) return;
     e.preventDefault();
     opening.startFromGate();
   }

@@ -136,10 +136,12 @@
         <!-- Opening Tap-to-Start Overlay (unlocks Web Audio so opening & countdown SFX always play!) -->
         <div class="opening-gate-overlay hidden" id="opening-gate-overlay">
           <div class="opening-gate-card">
-            <img class="opening-gate-icon" src="./favicon.svg" alt="" width="72" height="72" />
-            <span class="opening-gate-meta hidden" id="opening-gate-meta"></span>
-            <span class="opening-gate-difficulty hidden" id="opening-gate-difficulty"></span>
-            <span class="opening-gate-cta" id="opening-gate-cta">タップしてスタート</span>
+            <button type="button" class="opening-gate-start" id="opening-gate-start">
+              <img class="opening-gate-icon" src="./favicon.svg" alt="" width="72" height="72" />
+              <span class="opening-gate-meta hidden" id="opening-gate-meta"></span>
+              <span class="opening-gate-difficulty hidden" id="opening-gate-difficulty"></span>
+              <span class="opening-gate-cta" id="opening-gate-cta">タップしてスタート</span>
+            </button>
             <div class="feedback-toggle-row" role="group" aria-label="サウンド・振動設定">
               <button
                 type="button"

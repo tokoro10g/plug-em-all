@@ -88,6 +88,7 @@ function cloneStageWithoutInitialHosts(stage: StageDefinition): StageDefinition 
 export class OpeningController {
   private readonly deps: OpeningControllerDeps;
   private readonly gateOverlayEl: HTMLElement | null;
+  private readonly gateStartBtn: HTMLButtonElement | null;
   private readonly gateMetaEl: HTMLElement | null;
   private readonly gateDifficultyEl: HTMLElement | null;
   private readonly gateCtaEl: HTMLElement | null;
@@ -109,10 +110,16 @@ export class OpeningController {
   constructor(deps: OpeningControllerDeps) {
     this.deps = deps;
     this.gateOverlayEl = document.getElementById('opening-gate-overlay');
+    this.gateStartBtn = document.getElementById('opening-gate-start') as HTMLButtonElement | null;
     this.gateMetaEl = document.getElementById('opening-gate-meta');
     this.gateDifficultyEl = document.getElementById('opening-gate-difficulty');
     this.gateCtaEl = document.getElementById('opening-gate-cta');
     this.viewportEl = document.getElementById('viewport');
+
+    this.gateStartBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.startFromGate();
+    });
 
     this.gateOverlayEl?.addEventListener('click', (e) => {
       const target = e.target as HTMLElement | null;
