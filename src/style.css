@@ -2629,21 +2629,31 @@ textarea {
 @media (max-width: 600px) {
   .hud-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
   }
 
-  .hud-left {
-    flex-shrink: 0;
-  }
-
+  .hud-left,
   .hud-center {
-    flex-shrink: 0;
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
   }
 }
 
 @media (max-width: 460px) {
+  .hud-top {
+    padding: max(8px, env(safe-area-inset-top)) 8px 0;
+  }
+
+  .hud-bar,
+  .hud-left,
+  .hud-center {
+    gap: 4px;
+  }
+
   .tool-buttons {
     top: max(50px, calc(env(safe-area-inset-top) + 44px));
   }
@@ -2653,12 +2663,12 @@ textarea {
   .timer-pill,
   .moves-pill,
   .moves-value {
-    font-size: 13px;
-    padding: 5px 8px;
+    font-size: 12px;
+    padding: 4px 7px;
   }
 
   .timer-value {
-    font-size: 15px;
+    font-size: 14px;
   }
 }
 
