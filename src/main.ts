@@ -1412,7 +1412,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         zoomControlsEl.classList.add('hidden');
         stageScene.setInteractionLocked(true);
         sfx.playClear();
-        haptics.playClear();
+        if (isPlaying) haptics.playClear();
         incrementStats({
           totalClears: 1,
           totalPlayTimeMs: event.clearTimeMs,
@@ -1772,6 +1772,7 @@ function toggleHaptics(): void {
   saveFeedbackPreferences({ soundEnabled: !sfx.isMuted(), hapticsEnabled: next });
   syncFeedbackToggles();
   sfx.playUiClick();
+  // Intentional confirmation pulse when the user explicitly toggles haptics ON (mirrors toggleSound).
   if (next) haptics.playSnap();
 }
 
