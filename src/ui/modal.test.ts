@@ -1,10 +1,28 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createModalController, createModalStack } from './modal';
 
-function createFakeElement(initialClasses: string[] = []) {
+interface FakeElement {
+  classList: {
+    add: (cls: string) => Set<string>;
+    remove: (cls: string) => boolean;
+    contains: (cls: string) => boolean;
+  };
+  addEventListener: (type: string, fn: (event: unknown) => void) => void;
+  dispatch: (type: string, event: unknown) => void;
+  focus: ReturnType<typeof vi.fn>;
+  disabled: boolean;
+  contains: (target: unknown) => boolean;
+  querySelectorAll: (selector: string) => FakeElement[];
+}
+
+function createFakeElement(
+  initialClasses: string[] = [],
+  options: { disabled?: boolean; children?: FakeElement[] } = {}
+): FakeElement {
   const classes = new Set(initialClasses);
   const listeners = new Map<string, Array<(event: unknown) => void>>();
-  const el = {
+  const children = options.children ?? [];
+  const el: FakeElement = {
     classList: {
       add: (cls: string) => classes.add(cls),
       remove: (cls: string) => classes.delete(cls),
@@ -19,10 +37,17 @@ function createFakeElement(initialClasses: string[] = []) {
       for (const fn of listeners.get(type) ?? []) fn(event);
     },
     focus: vi.fn(),
-    querySelectorAll: () => [],
+    disabled: options.disabled ?? false,
+    contains: (target: unknown) => target === el || children.includes(target as FakeElement),
+    querySelectorAll: (selector: string) =>
+      selector.includes(':not(:disabled)') ? children.filter((c) => !c.disabled) : children,
   };
   return el;
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('createModalController', () => {
   it('opens, closes, manages focus, and runs lifecycle callbacks', () => {
@@ -77,6 +102,56 @@ describe('createModalController', () => {
     expect(modal.handleKeyDown({ key: 'Escape', shiftKey: false, preventDefault })).toBe(true);
     expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(modal.isOpen()).toBe(false);
+  });
+
+  it('traps Tab focus across enabled buttons and wraps forward, backward, and from outside', () => {
+    const first = createFakeElement();
+    const middle = createFakeElement();
+    const disabledLast = createFakeElement([], { disabled: true });
+    const last = createFakeElement();
+    const outside = createFakeElement();
+    const overlay = createFakeElement(['hidden'], {
+      children: [first, middle, last, disabledLast],
+    });
+    const fakeDoc = { activeElement: last as unknown };
+    vi.stubGlobal('document', fakeDoc);
+
+    const modal = createModalController({
+      overlayEl: overlay as unknown as HTMLElement,
+      trapTab: true,
+    });
+    modal.open();
+
+    // Forward Tab on last enabled button wraps to first (ignoring disabledLast)
+    const fwdPrevent = vi.fn();
+    expect(modal.handleKeyDown({ key: 'Tab', shiftKey: false, preventDefault: fwdPrevent })).toBe(true);
+    expect(fwdPrevent).toHaveBeenCalledTimes(1);
+    expect(first.focus).toHaveBeenCalledTimes(1);
+
+    // Shift+Tab on first enabled button wraps to last enabled button
+    fakeDoc.activeElement = first;
+    const revPrevent = vi.fn();
+    expect(modal.handleKeyDown({ key: 'Tab', shiftKey: true, preventDefault: revPrevent })).toBe(true);
+    expect(revPrevent).toHaveBeenCalledTimes(1);
+    expect(last.focus).toHaveBeenCalledTimes(1);
+
+    // Tab on middle button does not prevent default
+    fakeDoc.activeElement = middle;
+    const midPrevent = vi.fn();
+    expect(modal.handleKeyDown({ key: 'Tab', shiftKey: false, preventDefault: midPrevent })).toBe(true);
+    expect(midPrevent).not.toHaveBeenCalled();
+
+    // Tab / Shift+Tab from outside the overlay wraps into the modal
+    fakeDoc.activeElement = outside;
+    const outsideFwdPrevent = vi.fn();
+    modal.handleKeyDown({ key: 'Tab', shiftKey: false, preventDefault: outsideFwdPrevent });
+    expect(outsideFwdPrevent).toHaveBeenCalledTimes(1);
+    expect(first.focus).toHaveBeenCalledTimes(2);
+
+    const outsideRevPrevent = vi.fn();
+    modal.handleKeyDown({ key: 'Tab', shiftKey: true, preventDefault: outsideRevPrevent });
+    expect(outsideRevPrevent).toHaveBeenCalledTimes(1);
+    expect(last.focus).toHaveBeenCalledTimes(2);
   });
 });
 
