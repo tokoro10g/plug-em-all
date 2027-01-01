@@ -254,10 +254,17 @@ const isShareOpen = (): boolean =>
 const isSettingsOpen = (): boolean =>
   !settingsOverlayEl.classList.contains('hidden');
 
+const isUnderlyingBackGuarded = (): boolean =>
+  screen === 'stage_select' ||
+  screen === 'countdown' ||
+  screen === 'playing' ||
+  isShareOpen() ||
+  isInspectingBoard() ||
+  titlePeek.isActive();
+
 // Browser Back (Android button / iOS edge swipe) must not leave the page mid-stage
 const backGuard = createBackGuard({
-  isGuardedScreen: () =>
-    screen === 'stage_select' || screen === 'countdown' || screen === 'playing' || isShareOpen() || isInspectingBoard() || titlePeek.isActive(),
+  isGuardedScreen: () => isUnderlyingBackGuarded() || isSettingsOpen(),
   onBackBlocked: () => {
     if (isSettingsOpen()) closeSettingsModal();
     else if (isShareOpen()) closeShareModal();
@@ -1768,12 +1775,14 @@ function syncFeedbackToggles(): void {
 function openSettingsModal(): void {
   syncFeedbackToggles();
   settingsOverlayEl.classList.remove('hidden');
+  backGuard.arm();
   btnSettingsClose.focus();
 }
 
 function closeSettingsModal(): void {
   if (!isSettingsOpen()) return;
   settingsOverlayEl.classList.add('hidden');
+  if (!isUnderlyingBackGuarded()) backGuard.disarm();
   btnSettings.focus();
 }
 
@@ -1914,9 +1923,23 @@ btnDownloadShot.addEventListener('click', async () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (!stageScene || !game) return;
-  if (isSettingsOpen() && e.key === 'Escape') {
-    e.preventDefault();
-    closeSettingsModal();
+  if (isSettingsOpen()) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeSettingsModal();
+    } else if (e.key === 'Tab') {
+      const buttons = Array.from(settingsOverlayEl.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (!first || !last) return;
+      if (e.shiftKey && (document.activeElement === first || !settingsOverlayEl.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !settingsOverlayEl.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
     return;
   }
   if (!confirmResetOverlayEl.classList.contains('hidden') && e.key === 'Escape') {
