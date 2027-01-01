@@ -176,7 +176,7 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
 12. **PR Workflow & Review Loop Tips:**
     * Write PR titles and bodies in **English** to avoid Windows PowerShell 5.1 encoding/mojibake issues. For `gh pr create` / `gh pr edit`, write the markdown body to a temporary UTF-8 file and pass `--body-file <path>` instead of inline `--body "..."` (PowerShell treats backticks `` ` `` inside double-quoted strings as escape characters); when using `gh api`, pass a UTF-8 JSON file with `--input`.
     * Keep `gh pr ...` / `gh api ...` commands standalone (avoid chaining with `;`) so prefix-based command allow rules match cleanly.
-    * After opening a PR, spawn one dedicated `GPT Terra (Medium)` subagent per PR (use `GPT Luna` instead if the PR is simple enough, e.g. docs, strings, or a small localized fix) with an isolated worktree (`Workspace: "share"` or `git worktree`). Give it the steps below. It never merges.
+    * After opening a PR, spawn one dedicated `GPT Terra (Medium)` or `Gemini Hydrogen (Medium)` subagent per PR (use `GPT Luna` instead if the PR is simple enough, e.g. docs, strings, or a small localized fix) with an isolated worktree (`Workspace: "share"` or `git worktree`). Give it the steps below. It never merges.
       1. Read the state: `gh pr view <N> --json state,headRefOid,reviewDecision,reviews`, then the threads:
          ```powershell
          gh api graphql -F owner='{owner}' -F repo='{repo}' -F n=<N> -f query='query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved path comments(first:20){nodes{author{login} body}}}}}}}'
