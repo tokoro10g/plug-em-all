@@ -117,14 +117,20 @@ export interface ResultAnimatorDeps {
 export class ResultSequenceAnimator {
   private rollRafId = 0;
   private animTimers: number[] = [];
+  private finalClearMs: number | null = null;
 
   constructor(private readonly deps: ResultAnimatorDeps) {}
 
   clear(): void {
     cancelAnimationFrame(this.rollRafId);
+    this.rollRafId = 0;
     for (const id of this.animTimers) window.clearTimeout(id);
     this.animTimers = [];
     this.deps.resultFx.stop();
+    if (this.finalClearMs !== null) {
+      this.deps.timeEl.textContent = formatTimeMs(this.finalClearMs);
+    }
+    this.deps.rankEl.style.opacity = '';
     this.deps.cardEl.classList.remove('slam');
     this.deps.rankEl.classList.remove('rank-slam');
   }
@@ -132,6 +138,7 @@ export class ResultSequenceAnimator {
   play(snap: GameSnapshot, saved: ClearRecordResult): void {
     this.clear();
     const clearMs = snap.clearTimeMs ?? snap.elapsedMs;
+    this.finalClearMs = clearMs;
     const rank = snap.rank ?? 'C';
 
     // 1. Immediate confetti + electric sparks cannon burst!

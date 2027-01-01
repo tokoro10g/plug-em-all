@@ -161,11 +161,17 @@ export class ResultEffects {
     this.running = false;
     cancelAnimationFrame(this.rafId);
     this.particles = [];
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
   private loop = (now: number): void => {
     if (!this.running) return;
+    const parent = this.canvas.parentElement;
+    if (parent && (parent.clientWidth === 0 || parent.clientHeight === 0)) {
+      this.stop();
+      return;
+    }
     if (now - this.lastFrameTime < this.frameInterval) {
       this.rafId = requestAnimationFrame(this.loop);
       return;
@@ -174,8 +180,8 @@ export class ResultEffects {
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
 
-    const w = this.canvas.parentElement?.clientWidth || 420;
-    const h = this.canvas.parentElement?.clientHeight || 600;
+    const w = parent?.clientWidth || 420;
+    const h = parent?.clientHeight || 600;
     this.ctx.clearRect(0, 0, w, h);
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
