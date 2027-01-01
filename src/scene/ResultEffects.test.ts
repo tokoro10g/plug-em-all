@@ -97,4 +97,18 @@ describe('ResultEffects', () => {
     expect(hasFrame()).toBe(true);
     effects.stop();
   });
+
+  it('stops and clears the canvas if its container becomes hidden mid-burst', () => {
+    const { effects, canvas, ctx, hasFrame, frame } = setupEffects();
+    effects.burst('S', true);
+    expect(hasFrame()).toBe(true);
+
+    (canvas.parentElement as { clientWidth: number; clientHeight: number }).clientWidth = 0;
+    (canvas.parentElement as { clientWidth: number; clientHeight: number }).clientHeight = 0;
+    frame(1000 / 30);
+
+    expect(hasFrame()).toBe(false);
+    expect(ctx.setTransform).toHaveBeenLastCalledWith(1, 0, 0, 1, 0, 0);
+    expect(ctx.clearRect).toHaveBeenLastCalledWith(0, 0, canvas.width, canvas.height);
+  });
 });

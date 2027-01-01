@@ -1886,6 +1886,7 @@ btnRetry.addEventListener('click', () => {
 });
 
 function setResultPeek(active: boolean): void {
+  if (active) clearResultAnimations();
   btnResultPeek.classList.toggle('active', active);
   btnResultPeek.setAttribute('aria-pressed', String(active));
   btnResultPeek.querySelector('.result-eye-open')!.classList.toggle('hidden', active);
