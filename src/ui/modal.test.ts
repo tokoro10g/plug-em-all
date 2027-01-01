@@ -153,6 +153,37 @@ describe('createModalController', () => {
     expect(outsideRevPrevent).toHaveBeenCalledTimes(1);
     expect(last.focus).toHaveBeenCalledTimes(2);
   });
+
+  it('resolves dynamic initialFocusEl and returnFocusEl when provided as getters', () => {
+    const overlay = createFakeElement(['hidden']);
+    const primary = createFakeElement();
+    const fallback = createFakeElement();
+    const returnA = createFakeElement();
+    const returnB = createFakeElement();
+    let disabled = true;
+    let mode: 'a' | 'b' = 'a';
+
+    const modal = createModalController({
+      overlayEl: overlay as unknown as HTMLElement,
+      initialFocusEl: () => (disabled ? fallback : primary) as unknown as HTMLElement,
+      returnFocusEl: () => (mode === 'a' ? returnA : returnB) as unknown as HTMLElement,
+    });
+
+    modal.open();
+    expect(fallback.focus).toHaveBeenCalledTimes(1);
+    expect(primary.focus).not.toHaveBeenCalled();
+
+    modal.close();
+    expect(returnA.focus).toHaveBeenCalledTimes(1);
+    expect(returnB.focus).not.toHaveBeenCalled();
+
+    disabled = false;
+    mode = 'b';
+    modal.open();
+    expect(primary.focus).toHaveBeenCalledTimes(1);
+    modal.close();
+    expect(returnB.focus).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('createModalStack', () => {

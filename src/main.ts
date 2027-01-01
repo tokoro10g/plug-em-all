@@ -251,17 +251,17 @@ let screen: AppScreen = 'title';
 const isInspectingBoard = (): boolean =>
   screen === 'cleared' && btnResultPeek.classList.contains('active');
 
-const isUnderlyingBackGuarded = (): boolean =>
+const isGuardedScreen = (): boolean =>
   screen === 'stage_select' ||
   screen === 'countdown' ||
   screen === 'playing' ||
-  shareModal.isOpen() ||
+  modalStack.hasOpen() ||
   isInspectingBoard() ||
   titlePeek.isActive();
 
 // Browser Back (Android button / iOS edge swipe) must not leave the page mid-stage
 const backGuard = createBackGuard({
-  isGuardedScreen: () => isUnderlyingBackGuarded() || settingsModal.isOpen(),
+  isGuardedScreen,
   onBackBlocked: () => {
     if (modalStack.closeTop()) return;
     else if (isInspectingBoard()) setResultPeek(false);
@@ -779,12 +779,21 @@ function renderStatsModal(): void {
   });
 }
 
+function syncModalBackGuard(): void {
+  if (isGuardedScreen()) backGuard.arm();
+  else backGuard.disarm();
+}
+
 const statsModal = createModalController({
   overlayEl: statsOverlayEl,
   closeBtnEl: btnStatsClose,
   initialFocusEl: btnStatsClose,
   returnFocusEl: btnTitleStats,
-  onOpen: renderStatsModal,
+  onOpen: () => {
+    renderStatsModal();
+    syncModalBackGuard();
+  },
+  onClose: syncModalBackGuard,
 });
 
 const settingsModal = createModalController({
@@ -795,17 +804,23 @@ const settingsModal = createModalController({
   trapTab: true,
   onOpen: () => {
     syncFeedbackToggles();
-    backGuard.arm();
+    syncModalBackGuard();
   },
-  onClose: () => {
-    if (!isUnderlyingBackGuarded()) backGuard.disarm();
-  },
+  onClose: syncModalBackGuard,
 });
 
 const confirmModal = createModalController({
   overlayEl: confirmResetOverlayEl,
   closeBtnEl: btnConfirmResetNo,
   initialFocusEl: btnConfirmResetNo,
+  returnFocusEl: () =>
+    confirmModalMode === 'data'
+      ? btnStatsReset
+      : confirmModalMode === 'home'
+        ? btnHome
+        : btnReset,
+  onOpen: syncModalBackGuard,
+  onClose: syncModalBackGuard,
 });
 
 const shareModal = createModalController({
@@ -817,19 +832,22 @@ const shareModal = createModalController({
   onOpen: () => {
     btnResultPeek.classList.add('hidden');
     resultOverlayEl.setAttribute('aria-hidden', 'true');
-    backGuard.arm();
+    syncModalBackGuard();
   },
   onClose: () => {
     resultOverlayEl.removeAttribute('aria-hidden');
     btnResultPeek.classList.remove('hidden');
-    backGuard.disarm();
+    syncModalBackGuard();
   },
 });
 
 const dailyUnlockModal = createModalController({
   overlayEl: dailyUnlockOverlayEl,
   closeBtnEl: btnDailyUnlockClose,
-  initialFocusEl: btnDailyUnlockPlay,
+  initialFocusEl: () => (btnDailyUnlockPlay.disabled ? btnDailyUnlockClose : btnDailyUnlockPlay),
+  returnFocusEl: btnTitlePlay,
+  onOpen: syncModalBackGuard,
+  onClose: syncModalBackGuard,
 });
 
 const modalStack = createModalStack([
@@ -1735,6 +1753,7 @@ btnConfirmResetYes.addEventListener('click', () => {
     renderTitleScreen();
   } else if (confirmModalMode === 'home') {
     showTitleScreen();
+    if (!dailyUnlockModal.isOpen()) btnTitlePlay.focus();
   } else {
     game.resetStage();
   }

@@ -1,8 +1,10 @@
+export type FocusTarget = HTMLElement | null | (() => HTMLElement | null | undefined);
+
 export interface ModalControllerOptions {
   overlayEl: HTMLElement;
   closeBtnEl?: HTMLElement | null;
-  initialFocusEl?: HTMLElement | null;
-  returnFocusEl?: HTMLElement | null;
+  initialFocusEl?: FocusTarget;
+  returnFocusEl?: FocusTarget;
   closeOnBackdrop?: boolean;
   trapTab?: boolean;
   onOpen?: () => void;
@@ -38,19 +40,22 @@ export function createModalController(options: ModalControllerOptions): ModalCon
     onClose,
   } = options;
 
+  const resolveFocusTarget = (target?: FocusTarget): HTMLElement | null | undefined =>
+    typeof target === 'function' ? target() : target;
+
   const isOpen = (): boolean => !overlayEl.classList.contains('hidden');
 
   const open = (): void => {
     overlayEl.classList.remove('hidden');
     onOpen?.();
-    initialFocusEl?.focus();
+    resolveFocusTarget(initialFocusEl)?.focus();
   };
 
   const close = (): void => {
     if (!isOpen()) return;
     overlayEl.classList.add('hidden');
     onClose?.();
-    returnFocusEl?.focus();
+    resolveFocusTarget(returnFocusEl)?.focus();
   };
 
   closeBtnEl?.addEventListener('click', close);
