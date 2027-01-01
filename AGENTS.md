@@ -192,6 +192,7 @@ npm run sweep-stage -- --spec ./path/to/sweep.mjs --target-rate 15 --sort
          gh event listen --resource <PR_URL> --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1 --timeout 10m
          ```
     * Always use the `tokoro10g` GitHub CLI account.
+    * **Never rebase or `--force-with-lease` push a PR branch while a review-watcher subagent is active** without first running `git fetch origin <branch>` and integrating any remote review-fix commits (or waiting for/stopping the subagent first). Fetching only `origin main` leaves `origin/<branch>` stale and lets `--force-with-lease` silently overwrite the subagent's review-fix commits.
     * For 3D visual/geometry tweaks, confirm locally in `?gallery=1` (or dev server) before pushing so Copilot review isn't triggered prematurely on WIP visuals.
 13. **Proactive Review Checklist (Lessons Learned):**
     * **i18n & Dead Literals:** Put all user-facing UI strings in `src/core/i18n.ts` (`UIStrings`) — avoid inline `lang === 'ja' ? ... : ...` ternaries in UI/scene modules. Use typed `issueCode` and explicit ID checks (`isSwitchObstacleId()`) instead of substring matching (`includes('switch')`) or unreachable fallback `reason` strings. Keep `src/core/parts.ts` as the single source of truth for part catalog names.
