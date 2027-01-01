@@ -38,7 +38,7 @@ function firstMove(solution: StageSolution, fixed: FixedBoard): HintResult {
   return { type: 'unavailable' };
 }
 
-function solve(stage: StageDefinition, fixedBoard: FixedBoard): StageSolution | undefined {
+function solve(stage: StageDefinition, fixedBoard?: FixedBoard): StageSolution | undefined {
   return analyzeStageSolutions(stage, {
     fixedBoard,
     stopAfterSolutions: 1,
@@ -48,15 +48,75 @@ function solve(stage: StageDefinition, fixedBoard: FixedBoard): StageSolution | 
   }).solutions[0];
 }
 
+function orientationsEqual(a: Orientation3D, b: Orientation3D): boolean {
+  for (let i = 0; i < 9; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function matchesSolution(
+  kind: 'device' | 'adapter',
+  id: string,
+  state: FixedBoard['devices'][string] | FixedBoard['adapters'][string],
+  solution: StageSolution
+): boolean {
+  if (kind === 'device') {
+    const entry = solution.entries.find((e) => e.deviceId === id);
+    if (!entry || !orientationsEqual(state.orientation, entry.orientation)) return false;
+    const chain = entry.adapterChain ?? [];
+    if (chain.length > 0) {
+      const leaf = chain[chain.length - 1];
+      return state.hostAdapterId === leaf.adapterId && state.hostPortId === leaf.portId;
+    }
+    if (entry.adapterId && entry.portId) {
+      return state.hostAdapterId === entry.adapterId && state.hostPortId === entry.portId;
+    }
+    return state.socketId === entry.socketId;
+  }
+
+  for (const entry of solution.entries) {
+    const chain = entry.adapterChain ?? [];
+    const idx = chain.findIndex((link) => link.adapterId === id);
+    if (idx >= 0) {
+      const link = chain[idx];
+      if (!orientationsEqual(state.orientation, link.orientation)) return false;
+      if (idx === 0) return state.socketId === entry.socketId;
+      const parent = chain[idx - 1];
+      return state.hostAdapterId === parent.adapterId && state.hostPortId === parent.portId;
+    }
+    if (entry.adapterId === id && entry.adapterOrientation) {
+      if (!orientationsEqual(state.orientation, entry.adapterOrientation)) return false;
+      return state.socketId === entry.socketId;
+    }
+  }
+  return false;
+}
+
 export function findHint(snapshot: GameSnapshot): HintResult {
   const fixed: FixedBoard = { devices: snapshot.placements, adapters: snapshot.adapters };
   const solution = solve(snapshot.stage, fixed);
   if (solution) return firstMove(solution, fixed);
 
+  const attached: Array<{
+    kind: 'device' | 'adapter';
+    id: string;
+    state: FixedBoard['devices'][string] | FixedBoard['adapters'][string];
+    hasIssue: boolean;
+  }> = [];
+
   for (const kind of ['device', 'adapter'] as const) {
     const states = kind === 'device' ? fixed.devices : fixed.adapters;
+    const evalMap = kind === 'device' ? snapshot.evaluation.devices : snapshot.evaluation.adapters;
     for (const [id, state] of Object.entries(states)) {
       if (!state.socketId && !state.hostAdapterId) continue;
+      const status = evalMap[id]?.status;
+      attached.push({
+        kind,
+        id,
+        state,
+        hasIssue: status === 'conflict' || status === 'wrong_orientation',
+      });
       const released = { ...state, socketId: null, hostAdapterId: null, hostPortId: null };
       const relaxed: FixedBoard = kind === 'device'
         ? { ...fixed, devices: { ...fixed.devices, [id]: released } }
@@ -64,5 +124,18 @@ export function findHint(snapshot: GameSnapshot): HintResult {
       if (solve(snapshot.stage, relaxed)) return { type: 'move', kind, id };
     }
   }
+
+  // Multiple attached pieces are blocking or misaligned: suggest unplugging one
+  // attached piece that does not match a valid solution (prioritizing visible issues).
+  if (attached.length > 0) {
+    const baseSolution = solve(snapshot.stage);
+    if (baseSolution) {
+      const mismatch =
+        attached.find((p) => p.hasIssue && !matchesSolution(p.kind, p.id, p.state, baseSolution)) ??
+        attached.find((p) => !matchesSolution(p.kind, p.id, p.state, baseSolution));
+      if (mismatch) return { type: 'move', kind: mismatch.kind, id: mismatch.id };
+    }
+  }
+
   return { type: 'unavailable' };
 }
