@@ -40,11 +40,27 @@ describe('live hints', () => {
     expect(findHint(game.getSnapshot()).type).toBe('place');
   });
 
-  it('does not claim one change can solve multiple independent misalignments', () => {
+  it('suggests unplugging one misaligned piece when multiple pieces block a solution', () => {
     const game = new GameStateManager(STAGE_1);
     game.rotateDevice('phone');
     game.rotateDevice('earbuds');
-    expect(findHint(game.getSnapshot())).toEqual({ type: 'unavailable' });
+
+    const first = findHint(game.getSnapshot());
+    expect(first.type).toBe('move');
+    if (first.type !== 'move' || first.kind !== 'device') {
+      throw new Error('Expected a move hint for one of the misaligned devices');
+    }
+    game.unplugDevice(first.id);
+
+    const second = findHint(game.getSnapshot());
+    expect(second.type).toBe('move');
+    if (second.type !== 'move' || second.kind !== 'device') {
+      throw new Error('Expected a move hint for the remaining misaligned device');
+    }
+    expect(second.id).not.toBe(first.id);
+    game.unplugDevice(second.id);
+
+    expect(findHint(game.getSnapshot()).type).toBe('place');
   });
 
   it('respects fixed stacked adapters when finding a completion', () => {
