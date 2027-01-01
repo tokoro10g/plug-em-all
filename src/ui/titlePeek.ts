@@ -2,10 +2,10 @@ import { getStrings, type Language } from '../core/i18n';
 import { StageScene } from '../scene/StageScene';
 
 const EYE_OPEN_SVG =
-  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
+  '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
 
 const EYE_OFF_SVG =
-  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
+  '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>';
 
 export interface TitlePeekControllerDeps {
   btnPeek: HTMLButtonElement | null;
@@ -40,6 +40,10 @@ export class TitlePeekController {
       const label = this.active ? t.peekShowTitle : t.peekBoard;
       this.deps.btnPeek.title = label;
       this.deps.btnPeek.setAttribute('aria-label', label);
+      const textEl = this.deps.btnPeek.querySelector('.peek-btn-label');
+      if (textEl) {
+        textEl.textContent = this.active ? t.peekReturnLabel : t.peekBoardLabel;
+      }
     }
     if (this.deps.btnReroll) {
       const label = t.peekReroll;
@@ -62,7 +66,8 @@ export class TitlePeekController {
     if (this.deps.btnPeek) {
       this.deps.btnPeek.classList.toggle('active', this.active);
       this.deps.btnPeek.setAttribute('aria-pressed', String(this.active));
-      this.deps.btnPeek.innerHTML = this.active ? EYE_OFF_SVG : EYE_OPEN_SVG;
+      const svg = this.deps.btnPeek.querySelector('svg');
+      if (svg) svg.outerHTML = this.active ? EYE_OFF_SVG : EYE_OPEN_SVG;
     }
     if (this.deps.btnReroll) {
       this.deps.btnReroll.classList.toggle('hidden', !this.active);
@@ -93,7 +98,9 @@ export class TitlePeekController {
       this.active = false;
       this.deps.btnPeek?.classList.remove('active');
       this.deps.btnPeek?.setAttribute('aria-pressed', 'false');
-      if (this.deps.btnPeek) this.deps.btnPeek.innerHTML = EYE_OPEN_SVG;
+      const svg = this.deps.btnPeek?.querySelector('svg');
+      if (svg) svg.outerHTML = EYE_OPEN_SVG;
+      this.refreshLabels();
     }
     if (!onTitle || !this.active) {
       this.deps.btnReroll?.classList.add('hidden');

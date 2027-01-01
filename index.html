@@ -102,10 +102,18 @@
             </div>
 
             <div class="tool-buttons">
-              <button type="button" class="icon-btn" id="btn-camera" title="視点を戻す">🎥</button>
-              <button type="button" class="icon-btn" id="btn-mute" title="サウンド オン/オフ" aria-pressed="true" data-feedback-toggle="sound">🔊</button>
-              <button type="button" class="icon-btn" id="btn-haptics" title="振動 オン/オフ" aria-pressed="true" data-feedback-toggle="haptics">📳</button>
-              <button type="button" class="icon-btn" id="btn-home" title="タイトル画面へ">🏠</button>
+              <button type="button" class="icon-btn" id="btn-home" title="タイトル画面へ" aria-label="タイトル画面へ">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 10.5 12 3l9 7.5" />
+                  <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+                </svg>
+              </button>
+              <button type="button" class="icon-btn" id="btn-settings" title="設定" aria-label="設定">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
             </div>
           </div>
 
@@ -130,6 +138,12 @@
           </button>
           <button type="button" class="zoom-btn" id="btn-zoom-in" title="ズームイン">＋</button>
           <button type="button" class="zoom-btn" id="btn-zoom-out" title="ズームアウト">−</button>
+          <button type="button" class="zoom-btn" id="btn-camera" title="視点を戻す" aria-label="視点を戻す">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 10l4.553-2.276A1 1 0 0 1 21 8.618v6.764a1 1 0 0 1-1.447.894L15 14v-4z" />
+              <rect x="3" y="6" width="12" height="12" rx="2.5" />
+            </svg>
+          </button>
         </div>
         <div class="hint-message hidden" id="hint-message" role="status" aria-live="polite"></div>
 
@@ -189,11 +203,11 @@
           ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
           <button
             type="button"
-            class="title-peek-btn hidden"
+            class="title-peek-btn title-peek-btn-labeled hidden"
             id="btn-title-peek"
             aria-pressed="false"
             title="背景の盤面を見る"
-          ><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button>
+          ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg><span class="peek-btn-label" id="title-peek-label">盤面を見る</span></button>
         </div>
 
         <!-- Title Screen Overlay -->
@@ -341,6 +355,41 @@ THE SOFTWARE.</textarea>
           </section>
           <button type="button" class="primary-btn" id="btn-credit-close">閉じる</button>
         </dialog>
+
+        <!-- Settings Modal Overlay -->
+        <div class="result-overlay hidden" id="settings-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-heading">
+          <div class="result-card settings-card">
+            <div class="result-kicker">SETTINGS</div>
+            <h2 class="result-heading" id="settings-heading">設定</h2>
+            <div class="feedback-toggle-row settings-toggles" role="group" aria-label="サウンド・振動設定">
+              <button
+                type="button"
+                class="feedback-toggle"
+                id="btn-settings-sound"
+                role="switch"
+                aria-checked="true"
+                data-feedback-toggle="sound"
+              >
+                <span class="feedback-toggle-icon" aria-hidden="true">🔊</span>
+                <span class="feedback-toggle-label">サウンド</span>
+                <span class="feedback-toggle-track" aria-hidden="true"><span class="feedback-toggle-thumb"></span></span>
+              </button>
+              <button
+                type="button"
+                class="feedback-toggle"
+                id="btn-settings-haptics"
+                role="switch"
+                aria-checked="true"
+                data-feedback-toggle="haptics"
+              >
+                <span class="feedback-toggle-icon" aria-hidden="true">📳</span>
+                <span class="feedback-toggle-label">振動</span>
+                <span class="feedback-toggle-track" aria-hidden="true"><span class="feedback-toggle-thumb"></span></span>
+              </button>
+            </div>
+            <button type="button" class="primary-btn" id="btn-settings-close">閉じる</button>
+          </div>
+        </div>
 
         <!-- Stats Modal Overlay -->
         <div class="result-overlay hidden" id="stats-overlay">
@@ -490,9 +539,10 @@ THE SOFTWARE.</textarea>
         </div>
 
         <div class="title-peek-controls result-peek-controls">
-          <button type="button" class="title-peek-btn hidden" id="btn-result-peek" aria-pressed="false" aria-label="盤面を見る" title="盤面を見る">
-            <svg class="result-eye-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
-            <svg class="result-eye-off hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+          <button type="button" class="title-peek-btn title-peek-btn-labeled hidden" id="btn-result-peek" aria-pressed="false" aria-label="盤面を見る" title="盤面を見る">
+            <svg class="result-eye-open" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="result-eye-off hidden" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+            <span class="peek-btn-label" id="result-peek-label">盤面を見る</span>
           </button>
         </div>
 

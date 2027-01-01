@@ -97,13 +97,17 @@ const statusBannerEl = document.getElementById('status-banner')!;
 
 const btnReset = document.getElementById('btn-reset') as HTMLButtonElement;
 const btnCamera = document.getElementById('btn-camera') as HTMLButtonElement;
-const btnMute = document.getElementById('btn-mute') as HTMLButtonElement;
-const btnHaptics = document.getElementById('btn-haptics') as HTMLButtonElement;
+const btnSettings = document.getElementById('btn-settings') as HTMLButtonElement;
 const btnHome = document.getElementById('btn-home') as HTMLButtonElement;
 const btnGateSound = document.getElementById('btn-gate-sound') as HTMLButtonElement;
 const btnGateHaptics = document.getElementById('btn-gate-haptics') as HTMLButtonElement;
 const btnTitleSound = document.getElementById('btn-title-sound') as HTMLButtonElement;
 const btnTitleHaptics = document.getElementById('btn-title-haptics') as HTMLButtonElement;
+const settingsOverlayEl = document.getElementById('settings-overlay')!;
+const settingsHeadingEl = document.getElementById('settings-heading')!;
+const btnSettingsSound = document.getElementById('btn-settings-sound') as HTMLButtonElement;
+const btnSettingsHaptics = document.getElementById('btn-settings-haptics') as HTMLButtonElement;
+const btnSettingsClose = document.getElementById('btn-settings-close') as HTMLButtonElement;
 const zoomControlsEl = document.getElementById('zoom-controls')!;
 const btnZoomIn = document.getElementById('btn-zoom-in') as HTMLButtonElement;
 const btnZoomOut = document.getElementById('btn-zoom-out') as HTMLButtonElement;
@@ -230,6 +234,7 @@ const btnNextStage = document.getElementById('btn-next-stage') as HTMLButtonElem
 const btnRetry = document.getElementById('btn-retry') as HTMLButtonElement;
 const btnDownloadShot = document.getElementById('btn-download-shot') as HTMLButtonElement;
 const btnResultPeek = document.getElementById('btn-result-peek') as HTMLButtonElement;
+const resultPeekLabelEl = document.getElementById('result-peek-label')!;
 const btnResultTitle = document.getElementById('btn-result-title') as HTMLButtonElement;
 
 const initialPrefs = loadFeedbackPreferences();
@@ -246,13 +251,23 @@ const isInspectingBoard = (): boolean =>
   screen === 'cleared' && btnResultPeek.classList.contains('active');
 const isShareOpen = (): boolean =>
   screen === 'cleared' && !shareOverlayEl.classList.contains('hidden');
+const isSettingsOpen = (): boolean =>
+  !settingsOverlayEl.classList.contains('hidden');
+
+const isUnderlyingBackGuarded = (): boolean =>
+  screen === 'stage_select' ||
+  screen === 'countdown' ||
+  screen === 'playing' ||
+  isShareOpen() ||
+  isInspectingBoard() ||
+  titlePeek.isActive();
 
 // Browser Back (Android button / iOS edge swipe) must not leave the page mid-stage
 const backGuard = createBackGuard({
-  isGuardedScreen: () =>
-    screen === 'stage_select' || screen === 'countdown' || screen === 'playing' || isShareOpen() || isInspectingBoard() || titlePeek.isActive(),
+  isGuardedScreen: () => isUnderlyingBackGuarded() || isSettingsOpen(),
   onBackBlocked: () => {
-    if (isShareOpen()) closeShareModal();
+    if (isSettingsOpen()) closeSettingsModal();
+    else if (isShareOpen()) closeShareModal();
     else if (isInspectingBoard()) setResultPeek(false);
     else if (titlePeek.isActive()) setTitlePeek(false);
     else if (screen === 'stage_select' && pendingSharedGate) hideSharedLinkGate(false);
@@ -645,17 +660,20 @@ function applyLanguageUI(): void {
   btnHint.title = t.hintTooltip;
   btnHint.setAttribute('aria-label', t.hintTooltip);
   btnCamera.title = t.cameraTooltip;
-  btnMute.title = t.muteTooltip;
-  btnMute.setAttribute('aria-label', t.muteTooltip);
-  btnHaptics.title = t.hapticsTooltip;
-  btnHaptics.setAttribute('aria-label', t.hapticsTooltip);
+  btnCamera.setAttribute('aria-label', t.cameraTooltip);
+  btnSettings.title = t.settingsTooltip;
+  btnSettings.setAttribute('aria-label', t.settingsTooltip);
+  settingsHeadingEl.textContent = t.settingsHeading;
+  btnSettingsClose.textContent = t.settingsCloseBtn;
   btnHome.title = t.homeTooltip;
+  btnHome.setAttribute('aria-label', t.homeTooltip);
   syncFeedbackToggles();
   btnZoomIn.title = t.zoomInTooltip;
   btnZoomOut.title = t.zoomOutTooltip;
   const resultPeekLabel = isInspectingBoard() ? t.peekShowResult : t.peekBoard;
   btnResultPeek.title = resultPeekLabel;
   btnResultPeek.setAttribute('aria-label', resultPeekLabel);
+  resultPeekLabelEl.textContent = isInspectingBoard() ? t.peekReturnLabel : t.peekBoardLabel;
 
   resultKickerEl.textContent = t.resultKicker;
   resultTimeLabelEl.textContent = t.clearTimeLabel;
@@ -1547,8 +1565,10 @@ function hideResultModal(): void {
   btnResultPeek.classList.add('hidden');
   btnResultPeek.classList.remove('active');
   btnResultPeek.setAttribute('aria-pressed', 'false');
-  btnResultPeek.title = getStrings(lang).peekBoard;
-  btnResultPeek.setAttribute('aria-label', getStrings(lang).peekBoard);
+  const t = getStrings(lang);
+  btnResultPeek.title = t.peekBoard;
+  btnResultPeek.setAttribute('aria-label', t.peekBoard);
+  resultPeekLabelEl.textContent = t.peekBoardLabel;
   btnResultPeek.querySelector('.result-eye-open')!.classList.remove('hidden');
   btnResultPeek.querySelector('.result-eye-off')!.classList.add('hidden');
 }
@@ -1732,17 +1752,10 @@ function syncFeedbackToggles(): void {
   const soundOn = !sfx.isMuted();
   const hapticsOn = haptics.isEnabled();
 
-  btnMute.textContent = soundOn ? '🔊' : '🔇';
-  btnMute.classList.toggle('is-off', !soundOn);
-  btnMute.setAttribute('aria-pressed', String(soundOn));
-
-  btnHaptics.classList.toggle('is-off', !hapticsOn);
-  btnHaptics.setAttribute('aria-pressed', String(hapticsOn));
-
   for (const group of document.querySelectorAll('.feedback-toggle-row')) {
     group.setAttribute('aria-label', t.feedbackSettingsGroup);
   }
-  for (const btn of [btnGateSound, btnTitleSound]) {
+  for (const btn of [btnGateSound, btnTitleSound, btnSettingsSound]) {
     btn.setAttribute('aria-checked', String(soundOn));
     btn.classList.toggle('is-off', !soundOn);
     const icon = btn.querySelector('.feedback-toggle-icon');
@@ -1751,12 +1764,26 @@ function syncFeedbackToggles(): void {
     if (label) label.textContent = t.soundToggleLabel;
   }
 
-  for (const btn of [btnGateHaptics, btnTitleHaptics]) {
+  for (const btn of [btnGateHaptics, btnTitleHaptics, btnSettingsHaptics]) {
     btn.setAttribute('aria-checked', String(hapticsOn));
     btn.classList.toggle('is-off', !hapticsOn);
     const label = btn.querySelector('.feedback-toggle-label');
     if (label) label.textContent = t.hapticsToggleLabel;
   }
+}
+
+function openSettingsModal(): void {
+  syncFeedbackToggles();
+  settingsOverlayEl.classList.remove('hidden');
+  backGuard.arm();
+  btnSettingsClose.focus();
+}
+
+function closeSettingsModal(): void {
+  if (!isSettingsOpen()) return;
+  settingsOverlayEl.classList.add('hidden');
+  if (!isUnderlyingBackGuarded()) backGuard.disarm();
+  btnSettings.focus();
 }
 
 function toggleSound(): void {
@@ -1776,14 +1803,20 @@ function toggleHaptics(): void {
   if (next) haptics.playSnap();
 }
 
-for (const btn of [btnMute, btnGateSound, btnTitleSound]) {
+btnSettings.addEventListener('click', openSettingsModal);
+btnSettingsClose.addEventListener('click', closeSettingsModal);
+settingsOverlayEl.addEventListener('click', (event) => {
+  if (event.target === settingsOverlayEl) closeSettingsModal();
+});
+
+for (const btn of [btnGateSound, btnTitleSound, btnSettingsSound]) {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     toggleSound();
   });
 }
 
-for (const btn of [btnHaptics, btnGateHaptics, btnTitleHaptics]) {
+for (const btn of [btnGateHaptics, btnTitleHaptics, btnSettingsHaptics]) {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     toggleHaptics();
@@ -1847,9 +1880,11 @@ function setResultPeek(active: boolean): void {
   btnResultPeek.setAttribute('aria-pressed', String(active));
   btnResultPeek.querySelector('.result-eye-open')!.classList.toggle('hidden', active);
   btnResultPeek.querySelector('.result-eye-off')!.classList.toggle('hidden', !active);
-  const label = active ? getStrings(lang).peekShowResult : getStrings(lang).peekBoard;
+  const t = getStrings(lang);
+  const label = active ? t.peekShowResult : t.peekBoard;
   btnResultPeek.title = label;
   btnResultPeek.setAttribute('aria-label', label);
+  resultPeekLabelEl.textContent = active ? t.peekReturnLabel : t.peekBoardLabel;
   resultOverlayEl.classList.toggle('hidden', active);
   hudTopEl.classList.toggle('hidden', active);
   zoomControlsEl.classList.toggle('hidden', !active);
@@ -1888,6 +1923,25 @@ btnDownloadShot.addEventListener('click', async () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (!stageScene || !game) return;
+  if (isSettingsOpen()) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeSettingsModal();
+    } else if (e.key === 'Tab') {
+      const buttons = Array.from(settingsOverlayEl.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (!first || !last) return;
+      if (e.shiftKey && (document.activeElement === first || !settingsOverlayEl.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !settingsOverlayEl.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
   if (!confirmResetOverlayEl.classList.contains('hidden') && e.key === 'Escape') {
     e.preventDefault();
     confirmResetOverlayEl.classList.add('hidden');
