@@ -91,6 +91,14 @@ function recordConflict(
   obstacleId?: string
 ): void {
   target.collidingWith.push(collidingId);
+  // Keep orientation mismatch as the primary issue when also hitting the desk surface or a neighbor,
+  // since rotating the plug/adapter resolves the orientation and often clears the interference.
+  if (
+    target.status === 'wrong_orientation' &&
+    (obstacleId === DESK_SURFACE_OBSTACLE_ID || issueCode === 'entity_overlap')
+  ) {
+    return;
+  }
   target.status = 'conflict';
   target.issueCode = issueCode;
   if (obstacleId !== undefined) target.obstacleId = obstacleId;

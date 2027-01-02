@@ -737,4 +737,109 @@ describe('Multi-port adapters, daisy-chaining, cable/desk/strip collisions & pre
     expect(ev.devices['l-usbc-1'].status).toBe('unplugged');
     expect(ev.conflictCount).toBe(0);
   });
+
+  it('prefers wrong_orientation over desk-surface and entity_overlap collisions when both occur', () => {
+    const gm = new GameStateManager({
+      id: 'wrong-ori-and-collisions',
+      number: 0,
+      title: 'Test',
+      parMoves: 1,
+      rankThresholds: { S: 1000, A: 2000, B: 3000 },
+      strip: {
+        centerX: 0,
+        centerZ: 0,
+        width: 4,
+        height: 0.84,
+        depth: 1.5,
+        deskY: -0.84,
+        sockets: [
+          {
+            id: 'ac-side-3p',
+            label: 'Side 3P',
+            type: 'ac',
+            x: 2.0,
+            y: -0.36,
+            z: 0,
+            normal: { x: 1, y: 0, z: 0 },
+            supports3Pin: true,
+          },
+          {
+            id: 'ac-top-1',
+            label: 'Top 1',
+            type: 'ac',
+            x: 0.0,
+            y: 0,
+            z: 0,
+            normal: { x: 0, y: 1, z: 0 },
+            supports3Pin: true,
+          },
+          {
+            id: 'ac-top-2',
+            label: 'Top 2',
+            type: 'ac',
+            x: 1.0,
+            y: 0,
+            z: 0,
+            normal: { x: 0, y: 1, z: 0 },
+            supports3Pin: true,
+          },
+        ],
+        obstacles: [],
+      },
+      adapters: [],
+      devices: [
+        {
+          id: 'big-3p',
+          name: 'Big 3P',
+          shortName: '3P',
+          color: '#ffffff',
+          accentColor: '#cccccc',
+          defaultMode: 'ac',
+          homePosition: { x: 0, y: -0.84, z: -2 },
+          variants: {
+            ac: {
+              mode: 'ac',
+              label: 'Big 3P',
+              pinType: 'ac-3pin',
+              allowedRotations: [0, 1, 2, 3],
+              boxes: [{ cx: 0, cy: 0.35, cz: 0, w: 0.7, h: 0.7, d: 2.2, part: 'body' }],
+              cableExit: {
+                x: 0,
+                y: 0.35,
+                z: 0,
+                dirX: 1,
+                dirY: 0,
+                dirZ: 0,
+                solidLength: 1.2,
+                radius: 0.1,
+              },
+            },
+          },
+        },
+        createPlain2PinPlug({ id: 'neighbor-2p', homePosition: { x: 1, y: -0.84, z: -2 } }),
+      ],
+    });
+
+    // Case 1: wrong_orientation + desk-surface collision
+    expect(gm.placeDevice('big-3p', 'ac-side-3p')).toBe(true);
+    // Rotate 90° so it is wrong_orientation_3p AND its side cable points straight down into the desk.
+    gm.rotateDevice('big-3p');
+    let ev = gm.evaluateBoard().devices['big-3p'];
+    expect(ev.collidingWith).toContain('__desk-surface__');
+    expect(ev.status).toBe('wrong_orientation');
+    expect(ev.issueCode).toBe('wrong_orientation_3p');
+
+    // Case 2: wrong_orientation + entity_overlap collision
+    gm.resetStage();
+    expect(gm.placeDevice('big-3p', 'ac-top-1')).toBe(true);
+    expect(gm.placeDevice('neighbor-2p', 'ac-top-2')).toBe(true);
+    // Rotate big-3p 90° so it is wrong_orientation_3p AND its 2.2 depth extends along X into neighbor-2p.
+    gm.rotateDevice('big-3p');
+    const board = gm.evaluateBoard();
+    expect(board.devices['big-3p'].collidingWith).toContain('neighbor-2p');
+    expect(board.devices['big-3p'].status).toBe('wrong_orientation');
+    expect(board.devices['big-3p'].issueCode).toBe('wrong_orientation_3p');
+    expect(board.devices['neighbor-2p'].status).toBe('conflict');
+    expect(board.devices['neighbor-2p'].issueCode).toBe('entity_overlap');
+  });
 });
