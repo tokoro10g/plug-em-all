@@ -484,8 +484,6 @@ export class StageScene {
       visual.root.scale.setScalar(1);
       const tPos = this.plugTargetPos.get(deviceId);
       if (tPos) visual.root.position.copy(tPos);
-      const tQuat = this.plugTargetQuat.get(deviceId);
-      if (tQuat) visual.root.quaternion.copy(tQuat);
     }
     this.shadowDirty = true;
     this.renderDirty = true;
@@ -510,7 +508,7 @@ export class StageScene {
    * one by one before capturing the settled screenshot. Returns expected duration (ms).
    */
   public playClearShowcaseSequence(options: {
-    onDevicePop?: (index: number, total: number, deviceId: string) => void;
+    onDevicePop?: (index: number) => void;
     onArrived: (screenshotDataUrl: string) => void;
   }): number {
     this.cancelClearSequence(true);
@@ -547,7 +545,8 @@ export class StageScene {
       orderedDevices.length > 0
         ? Math.min(95, Math.max(55, Math.floor(650 / orderedDevices.length)))
         : 0;
-    const settleMs = orderedDevices.length > 0 ? 230 : 0;
+    const popTotalMs =
+      orderedDevices.length > 0 ? (orderedDevices.length - 1) * stepMs + 230 : 0;
 
     this.cameraTransition = {
       startTime: performance.now(),
@@ -578,7 +577,7 @@ export class StageScene {
               this.shadowDirty = true;
               this.renderDirty = true;
             }
-            options.onDevicePop?.(i, orderedDevices.length, dev.id);
+            options.onDevicePop?.(i);
           }, i * stepMs);
           this.clearSequenceTimers.push(timerId);
         });
@@ -587,15 +586,12 @@ export class StageScene {
           if (token !== this.clearSequenceToken) return;
           this.cancelClearSequence(true);
           options.onArrived(this.captureScreenshot());
-        }, (orderedDevices.length - 1) * stepMs + settleMs);
+        }, popTotalMs);
         this.clearSequenceTimers.push(doneTimerId);
       },
     };
 
-    return (
-      cameraDurationMs +
-      (orderedDevices.length > 0 ? (orderedDevices.length - 1) * stepMs + settleMs : 0)
-    );
+    return cameraDurationMs + popTotalMs;
   }
 
   /** Compute zoom factor (ratio of live baseDistance) that fits a bounding sphere inside both vertical and horizontal FOV. */

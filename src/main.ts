@@ -1517,7 +1517,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         lastClearSnap = snap;
         lastClearSaved = saved;
         renderTitleScreen();
-        showResultModal(snap, saved, isPlaying);
+        showResultModal(snap, saved);
         break;
       }
       case 'reset':
@@ -1591,7 +1591,7 @@ function playResultDopamineSequence(snap: GameSnapshot, saved: ClearRecordResult
   resultAnimator.play(snap, saved);
 }
 
-function showResultModal(snap: GameSnapshot, saved: ClearRecordResult, withHaptics = true): void {
+function showResultModal(snap: GameSnapshot, saved: ClearRecordResult): void {
   btnResultPeek.classList.add('hidden');
   let opened = false;
 
@@ -1605,7 +1605,7 @@ function showResultModal(snap: GameSnapshot, saved: ClearRecordResult, withHapti
     resultOverlayEl.scrollTop = 0;
     resultCardEl.scrollTop = 0;
     btnResultPeek.classList.remove('hidden');
-    if (withHaptics) haptics.playClear();
+    haptics.playClear();
     playResultDopamineSequence(snap, saved);
   };
 
@@ -1613,7 +1613,7 @@ function showResultModal(snap: GameSnapshot, saved: ClearRecordResult, withHapti
     onDevicePop: (index) => {
       if (screen !== 'cleared') return;
       sfx.playSnap(index + 2);
-      if (withHaptics) haptics.playSnap(index + 2);
+      haptics.playSnap(index + 2);
     },
     onArrived: openModalWithShot,
   });
