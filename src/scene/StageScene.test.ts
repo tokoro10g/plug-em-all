@@ -360,3 +360,197 @@ describe('plug and adapter visuals', () => {
     expect(pick([hidden])).toBeNull();
   });
 });
+
+describe('clear showcase sequence', () => {
+  function createSequenceScene(deviceDefs: Array<{ id: string; pos: [number, number, number]; normal?: [number, number, number] }>) {
+    const sockets = new Map(
+      deviceDefs.map((d) => [
+        `sock-${d.id}`,
+        { id: `sock-${d.id}`, normal: { x: d.normal?.[0] ?? 0, y: d.normal?.[1] ?? 1, z: d.normal?.[2] ?? 0 } },
+      ]),
+    );
+    const placements = Object.fromEntries(
+      deviceDefs.map((d) => [d.id, { socketId: `sock-${d.id}` }]),
+    );
+    const plugVisuals = new Map(
+      deviceDefs.map((d) => {
+        const root = new THREE.Group();
+        root.position.set(...d.pos);
+        return [d.id, { root }];
+      }),
+    );
+    const plugTargetPos = new Map(
+      deviceDefs.map((d) => [d.id, new THREE.Vector3(...d.pos)]),
+    );
+    const camera = new THREE.PerspectiveCamera(45, 1.5, 0.1, 100);
+    const captureScreenshot = vi.fn(() => 'data:image/png;base64,shot');
+
+    const scene = Object.assign(Object.create(StageScene.prototype), {
+      clearSequenceToken: 0,
+      clearSequenceTimers: [] as number[],
+      popAnim: new Map<string, number>(),
+      plugVisuals,
+      plugTargetPos,
+      camera,
+      currentAzimuth: 0.5,
+      currentPolar: 0.9,
+      currentDistance: 10,
+      cameraTarget: new THREE.Vector3(0, 0, 0),
+      targetAzimuth: 0.5,
+      targetPolar: 0.9,
+      targetDistance: 10,
+      targetCameraTarget: new THREE.Vector3(0, 0, 0),
+      orbitState: { active: true },
+      cameraTransition: null,
+      cameraOpeningSpeed: false,
+      shadowDirty: false,
+      renderDirty: false,
+      captureScreenshot,
+      game: {
+        getStage: () => ({ strip: STAGE_1.strip }),
+        getSocket: (id: string) => sockets.get(id),
+      },
+      latestSnapshot: {
+        stage: { devices: deviceDefs.map((d) => ({ id: d.id })) },
+        placements,
+      },
+    });
+
+    return { scene, plugVisuals, plugTargetPos, captureScreenshot };
+  }
+
+  it('orders device pops by descending z then ascending x and settles before capture', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      setTimeout: (...args: Parameters<typeof setTimeout>) => setTimeout(...args),
+      clearTimeout: (...args: Parameters<typeof clearTimeout>) => clearTimeout(...args),
+    });
+
+    try {
+      const { scene, plugVisuals, plugTargetPos, captureScreenshot } = createSequenceScene([
+        { id: 'right', pos: [0, 0, -1], normal: [0, 1, 0] },
+        { id: 'left-back', pos: [2, 0, 1], normal: [0, 0, 1] },
+        { id: 'left-front', pos: [-1, 0, 1], normal: [1, 0, 0] },
+      ]);
+
+      const popped: number[] = [];
+      const onArrived = vi.fn();
+      const expectedMs = scene.playClearShowcaseSequence({
+        onDevicePop: (idx: number) => popped.push(idx),
+        onArrived,
+      });
+
+      expect(expectedMs).toBeGreaterThan(460);
+      expect(scene.cameraTransition).not.toBeNull();
+
+      // Complete the 460ms camera transition
+      scene.updateCameraTransform(false, scene.cameraTransition.startTime + 460);
+      expect(scene.cameraTransition).toBeNull();
+
+      // First device (left-front: z=1, x=-1) pops at t=0
+      vi.advanceTimersByTime(0);
+      expect(popped).toEqual([0]);
+      expect(plugVisuals.get('left-front')!.root.position.x).toBeCloseTo(-1 + 0.58);
+      expect(scene.popAnim.has('device:left-front')).toBe(true);
+
+      // Advance through remaining pops (stepMs = 95 for 3 devices)
+      vi.advanceTimersByTime(95);
+      expect(popped).toEqual([0, 1]);
+      expect(plugVisuals.get('left-back')!.root.position.z).toBeCloseTo(1 + 0.58);
+
+      vi.advanceTimersByTime(95);
+      expect(popped).toEqual([0, 1, 2]);
+      expect(plugVisuals.get('right')!.root.position.y).toBeCloseTo(0.58);
+      expect(onArrived).not.toHaveBeenCalled();
+
+      // Wait remaining 230ms settle time
+      vi.advanceTimersByTime(230);
+      expect(captureScreenshot).toHaveBeenCalledTimes(1);
+      expect(onArrived).toHaveBeenCalledWith('data:image/png;base64,shot');
+
+      for (const [id, visual] of plugVisuals.entries()) {
+        expect(visual.root.position.distanceTo(plugTargetPos.get(id)!)).toBeLessThan(1e-6);
+        expect(visual.root.scale.x).toBe(1);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it('captures immediately after camera transition when there are no devices', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      setTimeout: (...args: Parameters<typeof setTimeout>) => setTimeout(...args),
+      clearTimeout: (...args: Parameters<typeof clearTimeout>) => clearTimeout(...args),
+    });
+
+    try {
+      const { scene, captureScreenshot } = createSequenceScene([]);
+      const onDevicePop = vi.fn();
+      const onArrived = vi.fn();
+
+      const expectedMs = scene.playClearShowcaseSequence({ onDevicePop, onArrived });
+      expect(expectedMs).toBe(460);
+
+      scene.updateCameraTransform(false, scene.cameraTransition.startTime + 460);
+      expect(onDevicePop).not.toHaveBeenCalled();
+      expect(captureScreenshot).toHaveBeenCalledTimes(1);
+      expect(onArrived).toHaveBeenCalledWith('data:image/png;base64,shot');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it('settles camera transition and cancels pending pops on safety cancelClearSequence(true)', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {
+      setTimeout: (...args: Parameters<typeof setTimeout>) => setTimeout(...args),
+      clearTimeout: (...args: Parameters<typeof clearTimeout>) => clearTimeout(...args),
+    });
+
+    try {
+      const { scene, plugVisuals, plugTargetPos } = createSequenceScene([
+        { id: 'd1', pos: [0, 0, 1] },
+        { id: 'd2', pos: [0, 0, -1] },
+      ]);
+      const onDevicePop = vi.fn();
+      const onArrived = vi.fn();
+
+      scene.playClearShowcaseSequence({ onDevicePop, onArrived });
+      const targetAz = scene.cameraTransition.toAzimuth;
+      const targetDist = scene.cameraTransition.toDistance;
+
+      // Safety fallback fires before camera transition completes
+      scene.cancelClearSequence(true);
+      expect(scene.cameraTransition).toBeNull();
+      expect(scene.currentAzimuth).toBeCloseTo(targetAz);
+      expect(scene.targetAzimuth).toBeCloseTo(targetAz);
+      expect(scene.currentDistance).toBeCloseTo(targetDist);
+      expect(scene.targetDistance).toBeCloseTo(targetDist);
+
+      vi.runAllTimers();
+      expect(onDevicePop).not.toHaveBeenCalled();
+      expect(onArrived).not.toHaveBeenCalled();
+
+      // Now test interrupting mid-pop-sequence
+      scene.playClearShowcaseSequence({ onDevicePop, onArrived });
+      scene.updateCameraTransform(false, scene.cameraTransition.startTime + 460);
+      vi.advanceTimersByTime(0);
+      expect(onDevicePop).toHaveBeenCalledTimes(1);
+      expect(plugVisuals.get('d1')!.root.position.y).toBeCloseTo(0.58);
+
+      scene.cancelClearSequence(true);
+      expect(plugVisuals.get('d1')!.root.position.distanceTo(plugTargetPos.get('d1')!)).toBeLessThan(1e-6);
+      expect(scene.popAnim.size).toBe(0);
+
+      vi.runAllTimers();
+      expect(onDevicePop).toHaveBeenCalledTimes(1);
+      expect(onArrived).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+});

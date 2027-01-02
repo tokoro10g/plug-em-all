@@ -1,3 +1,4 @@
+import type { Haptics } from '../audio/haptics';
 import type { SoundEffects } from '../audio/sfx';
 import { getActiveVariant, getAdapterPortWorldNormal, getInitialRotation } from '../core/collision';
 import type { GameStateManager } from '../core/gameState';
@@ -31,6 +32,7 @@ export interface OpeningControllerDeps {
   setScreen: (next: 'opening_gate' | 'opening' | 'title') => void;
   mountStage: (stage: StageDefinition) => void;
   sfx: SoundEffects;
+  haptics?: Haptics;
   hudTopEl: HTMLElement;
   zoomControlsEl: HTMLElement;
   statusBannerEl: HTMLElement;
@@ -196,8 +198,11 @@ export class OpeningController {
       scene.setOpeningZoom(endZoom, false, 0, endTarget);
       scene.setCameraLocked(false);
       this.deps.renderTitleScreen();
-      if (!stayInPeek && this.deps.sfx.isRunning()) {
-        this.deps.sfx.playClear();
+      if (!stayInPeek) {
+        if (this.deps.sfx.isRunning()) {
+          this.deps.sfx.playClear();
+        }
+        this.deps.haptics?.playClear();
       }
       if (!stayInPeek) {
         this.deps.titleOverlayEl.classList.add('opening-reveal');
@@ -384,12 +389,13 @@ export class OpeningController {
             else playedClick = true;
             nextStepIdx += 1;
           }
-          if (this.deps.sfx.isRunning()) {
-            if (playedPop) {
+          if (playedPop) {
+            if (this.deps.sfx.isRunning()) {
               this.deps.sfx.playOpeningPop(nextStepIdx);
-            } else if (playedClick) {
-              this.deps.sfx.playUiClick();
             }
+            this.deps.haptics?.playSnap(nextStepIdx);
+          } else if (playedClick && this.deps.sfx.isRunning()) {
+            this.deps.sfx.playUiClick();
           }
           if (nextStepIdx >= totalSteps) {
             holdStartTime = now;
