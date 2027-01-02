@@ -842,4 +842,161 @@ describe('Multi-port adapters, daisy-chaining, cable/desk/strip collisions & pre
     expect(board.devices['neighbor-2p'].status).toBe('conflict');
     expect(board.devices['neighbor-2p'].issueCode).toBe('entity_overlap');
   });
+
+  it('registers collision boxes for hosted adapters and devices even when wrong_orientation occurs', () => {
+    const gm = new GameStateManager({
+      id: 'hosted-wrong-ori-and-collisions',
+      number: 0,
+      title: 'Test',
+      parMoves: 1,
+      rankThresholds: { S: 1000, A: 2000, B: 3000 },
+      strip: {
+        centerX: 0,
+        centerZ: 0,
+        width: 4,
+        height: 0.84,
+        depth: 1.5,
+        deskY: -0.84,
+        sockets: [
+          {
+            id: 'ac-side',
+            label: 'Side',
+            type: 'ac',
+            x: 2.0,
+            y: -0.36,
+            z: 0,
+            normal: { x: 1, y: 0, z: 0 },
+            supports3Pin: true,
+          },
+          {
+            id: 'ac-top-1',
+            label: 'Top 1',
+            type: 'ac',
+            x: 0.0,
+            y: 0,
+            z: 0,
+            normal: { x: 0, y: 1, z: 0 },
+            supports3Pin: true,
+          },
+          {
+            id: 'ac-top-2',
+            label: 'Top 2',
+            type: 'ac',
+            x: 1.0,
+            y: 0,
+            z: 0,
+            normal: { x: 0, y: 1, z: 0 },
+            supports3Pin: true,
+          },
+        ],
+        obstacles: [],
+      },
+      adapters: [
+        {
+          id: 'host-tap',
+          name: 'Host Tap',
+          color: '#ffffff',
+          accentColor: '#cccccc',
+          pinType: 'ac-2pin',
+          homePosition: { x: -1, y: -0.84, z: -2 },
+          boxes: [{ cx: 0, cy: 0.25, cz: 0, w: 0.6, h: 0.5, d: 0.6, part: 'body' }],
+          ports: [
+            {
+              id: 'p1',
+              type: 'ac',
+              localOffset: { x: 0, y: 0.5, z: 0 },
+              normal: { x: 0, y: 1, z: 0 },
+              baseRotation: 0,
+              supports3Pin: true,
+            },
+          ],
+        },
+        {
+          id: 'child-3p-adapter',
+          name: 'Child 3P Adapter',
+          color: '#ffffff',
+          accentColor: '#cccccc',
+          pinType: 'ac-3pin',
+          homePosition: { x: -2, y: -0.84, z: -2 },
+          boxes: [{ cx: 0, cy: 0.35, cz: 0, w: 0.7, h: 0.7, d: 2.2, part: 'body' }],
+          ports: [
+            {
+              id: 'cp1',
+              type: 'ac',
+              localOffset: { x: 0, y: 0.7, z: 0 },
+              normal: { x: 0, y: 1, z: 0 },
+              baseRotation: 0,
+              supports3Pin: true,
+            },
+          ],
+        },
+      ],
+      devices: [
+        {
+          id: 'hosted-3p',
+          name: 'Hosted 3P',
+          shortName: 'H3P',
+          color: '#ffffff',
+          accentColor: '#cccccc',
+          defaultMode: 'ac',
+          homePosition: { x: 0, y: -0.84, z: -2 },
+          variants: {
+            ac: {
+              mode: 'ac',
+              label: 'Hosted 3P',
+              pinType: 'ac-3pin',
+              allowedRotations: [0, 1, 2, 3],
+              boxes: [{ cx: 0, cy: 0.35, cz: 0, w: 0.7, h: 0.7, d: 2.2, part: 'body' }],
+              cableExit: {
+                x: 0,
+                y: 0.35,
+                z: 0,
+                dirX: 1,
+                dirY: 0,
+                dirZ: 0,
+                solidLength: 1.2,
+                radius: 0.1,
+              },
+            },
+          },
+        },
+        createPlain2PinPlug({ id: 'neighbor-2p', homePosition: { x: 1, y: -0.84, z: -2 } }),
+      ],
+    });
+
+    // Hosted device: wrong_orientation + desk-surface collision
+    expect(gm.placeAdapter('host-tap', 'ac-side')).toBe(true);
+    expect(gm.placeDeviceOnAdapter('hosted-3p', 'host-tap', 'p1')).toBe(true);
+    gm.rotateDevice('hosted-3p');
+    let board = gm.evaluateBoard();
+    expect(board.devices['hosted-3p'].collidingWith).toContain('__desk-surface__');
+    expect(board.devices['hosted-3p'].status).toBe('wrong_orientation');
+    expect(board.devices['hosted-3p'].issueCode).toBe('wrong_orientation_3p');
+
+    // Hosted device: wrong_orientation + entity_overlap collision
+    gm.resetStage();
+    expect(gm.placeAdapter('host-tap', 'ac-top-1')).toBe(true);
+    expect(gm.placeDeviceOnAdapter('hosted-3p', 'host-tap', 'p1')).toBe(true);
+    expect(gm.placeDevice('neighbor-2p', 'ac-top-2')).toBe(true);
+    gm.rotateDevice('hosted-3p');
+    board = gm.evaluateBoard();
+    expect(board.devices['hosted-3p'].collidingWith).toContain('neighbor-2p');
+    expect(board.devices['hosted-3p'].status).toBe('wrong_orientation');
+    expect(board.devices['hosted-3p'].issueCode).toBe('wrong_orientation_3p');
+    expect(board.devices['neighbor-2p'].status).toBe('conflict');
+    expect(board.devices['neighbor-2p'].issueCode).toBe('entity_overlap');
+
+    // Hosted (daisy-chained) adapter: wrong_orientation + entity_overlap collision
+    gm.resetStage();
+    expect(gm.placeAdapter('host-tap', 'ac-top-1')).toBe(true);
+    expect(gm.placeAdapterOnAdapter('child-3p-adapter', 'host-tap', 'p1')).toBe(true);
+    expect(gm.placeDevice('neighbor-2p', 'ac-top-2')).toBe(true);
+    gm.rotateAdapter('child-3p-adapter');
+    board = gm.evaluateBoard();
+    expect(board.adapters['child-3p-adapter'].collidingWith).toContain('neighbor-2p');
+    expect(board.adapters['child-3p-adapter'].status).toBe('wrong_orientation');
+    expect(board.adapters['child-3p-adapter'].issueCode).toBe('wrong_orientation_3p');
+    expect(board.devices['neighbor-2p'].status).toBe('conflict');
+    expect(board.devices['neighbor-2p'].issueCode).toBe('entity_overlap');
+  });
 });

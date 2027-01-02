@@ -205,23 +205,6 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
         continue;
       }
 
-      const issueCode = getPortMismatchCode(
-        ctx,
-        hostPort,
-        hostState.orientation,
-        ad.pinType,
-        adState.orientation
-      );
-      if (issueCode) {
-        adaptersEval[ad.id] = {
-          adapterId: ad.id,
-          status: 'wrong_orientation',
-          collidingWith: [],
-          issueCode,
-        };
-        continue;
-      }
-
       const worldPose = ctx.resolveAdapterWorldPose(ad.id);
       if (!worldPose.attached || !worldPose.anchor) {
         adaptersEval[ad.id] = { adapterId: ad.id, status: 'unplugged', collidingWith: [] };
@@ -230,7 +213,17 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
 
       const boxes = getAdapterWorldBoxes(ad, worldPose.anchor, worldPose.orientation);
       boxesByEntity.set(`adapter:${ad.id}`, { kind: 'adapter', id: ad.id, boxes });
-      adaptersEval[ad.id] = { adapterId: ad.id, status: 'valid', collidingWith: [] };
+
+      const issueCode = getPortMismatchCode(
+        ctx,
+        hostPort,
+        hostState.orientation,
+        ad.pinType,
+        adState.orientation
+      );
+      adaptersEval[ad.id] = issueCode
+        ? { adapterId: ad.id, status: 'wrong_orientation', collidingWith: [], issueCode }
+        : { adapterId: ad.id, status: 'valid', collidingWith: [] };
     }
   }
 
@@ -265,23 +258,6 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
         continue;
       }
 
-      const issueCode = getPortMismatchCode(
-        ctx,
-        port,
-        hostState.orientation,
-        variant.pinType,
-        p.orientation
-      );
-      if (issueCode) {
-        devicesEval[dev.id] = {
-          deviceId: dev.id,
-          status: 'wrong_orientation',
-          collidingWith: [],
-          issueCode,
-        };
-        continue;
-      }
-
       const worldPose = ctx.resolveDeviceWorldPose(dev.id);
       if (!worldPose.attached || !worldPose.anchor) {
         devicesEval[dev.id] = { deviceId: dev.id, status: 'unplugged', collidingWith: [] };
@@ -290,7 +266,17 @@ export function evaluateBoardState(ctx: BoardEvaluatorContext): ExtendedBoardEva
 
       const boxes = getPlugWorldBoxes(variant, worldPose.anchor, worldPose.orientation);
       boxesByEntity.set(`device:${dev.id}`, { kind: 'device', id: dev.id, boxes });
-      devicesEval[dev.id] = { deviceId: dev.id, status: 'valid', collidingWith: [] };
+
+      const issueCode = getPortMismatchCode(
+        ctx,
+        port,
+        hostState.orientation,
+        variant.pinType,
+        p.orientation
+      );
+      devicesEval[dev.id] = issueCode
+        ? { deviceId: dev.id, status: 'wrong_orientation', collidingWith: [], issueCode }
+        : { deviceId: dev.id, status: 'valid', collidingWith: [] };
     } else {
       devicesEval[dev.id] = { deviceId: dev.id, status: 'unplugged', collidingWith: [] };
     }
