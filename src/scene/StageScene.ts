@@ -136,6 +136,8 @@ export class StageScene {
   private plugVisuals = new Map<string, PlugVisual>();
   private adapterVisuals = new Map<string, AdapterVisual>();
   private popAnim = new Map<string, number>();
+  private clearSequenceToken = 0;
+  private clearSequenceTimers: number[] = [];
 
   private plugTargetPos = new Map<string, THREE.Vector3>();
   private plugTargetQuat = new Map<string, THREE.Quaternion>();
@@ -468,7 +470,52 @@ export class StageScene {
     return dataUrl;
   }
 
-  public moveToClearShowcaseAndCapture(onArrived: (screenshotDataUrl: string) => void): void {
+  /** Cancel any in-flight clear showcase pop-and-plug sequence. */
+  public cancelClearSequence(settleImmediately = false): void {
+    this.clearSequenceToken += 1;
+    for (const id of this.clearSequenceTimers) {
+      window.clearTimeout(id);
+    }
+    this.clearSequenceTimers = [];
+    if (!settleImmediately) return;
+
+    for (const [deviceId, visual] of this.plugVisuals.entries()) {
+      this.popAnim.delete(`device:${deviceId}`);
+      visual.root.scale.setScalar(1);
+      const tPos = this.plugTargetPos.get(deviceId);
+      if (tPos) visual.root.position.copy(tPos);
+      const tQuat = this.plugTargetQuat.get(deviceId);
+      if (tQuat) visual.root.quaternion.copy(tQuat);
+    }
+    this.shadowDirty = true;
+    this.renderDirty = true;
+  }
+
+  private getDeviceOutwardNormal(snap: GameSnapshot, deviceId: string): THREE.Vector3 {
+    const placement = snap.placements[deviceId];
+    if (placement?.socketId) {
+      const sock = this.game.getSocket(placement.socketId);
+      const n = sock?.normal ?? { x: 0, y: 1, z: 0 };
+      return new THREE.Vector3(n.x, n.y, n.z).normalize();
+    }
+    if (placement?.hostAdapterId && placement?.hostPortId) {
+      const portPose = this.getAdapterPortWorldPose(placement.hostAdapterId, placement.hostPortId);
+      if (portPose) return portPose.outwardNormal.clone().normalize();
+    }
+    return new THREE.Vector3(0, 1, 0);
+  }
+
+  /**
+   * Reset the camera to the clear showcase framing, then pop and plug each device
+   * one by one before capturing the settled screenshot. Returns expected duration (ms).
+   */
+  public playClearShowcaseSequence(options: {
+    onDevicePop?: (index: number, total: number, deviceId: string) => void;
+    onArrived: (screenshotDataUrl: string) => void;
+  }): number {
+    this.cancelClearSequence(true);
+    const token = this.clearSequenceToken;
+
     const strip = this.game.getStage().strip;
     const preset = getClearShowcasePreset(strip);
     const showcaseAzimuth = preset.azimuth;
@@ -486,9 +533,25 @@ export class StageScene {
     this.currentAzimuth = fromAzimuth;
     this.orbitState = null;
 
+    const orderedDevices = [...this.latestSnapshot.stage.devices]
+      .filter((d) => this.plugVisuals.has(d.id) && this.plugTargetPos.has(d.id))
+      .sort((a, b) => {
+        const pa = this.plugTargetPos.get(a.id)!;
+        const pb = this.plugTargetPos.get(b.id)!;
+        if (Math.abs(pb.z - pa.z) > 0.05) return pb.z - pa.z;
+        return pa.x - pb.x;
+      });
+
+    const cameraDurationMs = 460;
+    const stepMs =
+      orderedDevices.length > 0
+        ? Math.min(95, Math.max(55, Math.floor(650 / orderedDevices.length)))
+        : 0;
+    const settleMs = orderedDevices.length > 0 ? 230 : 0;
+
     this.cameraTransition = {
       startTime: performance.now(),
-      durationMs: 520,
+      durationMs: cameraDurationMs,
       fromAzimuth,
       toAzimuth: showcaseAzimuth,
       fromPolar: this.currentPolar,
@@ -498,10 +561,41 @@ export class StageScene {
       fromTarget: this.cameraTarget.clone(),
       toTarget: showcaseTarget,
       onComplete: () => {
-        const shot = this.captureScreenshot();
-        onArrived(shot);
+        if (token !== this.clearSequenceToken) return;
+        if (orderedDevices.length === 0) {
+          options.onArrived(this.captureScreenshot());
+          return;
+        }
+        orderedDevices.forEach((dev, i) => {
+          const timerId = window.setTimeout(() => {
+            if (token !== this.clearSequenceToken) return;
+            const visual = this.plugVisuals.get(dev.id);
+            const targetPos = this.plugTargetPos.get(dev.id);
+            if (visual && targetPos) {
+              const normal = this.getDeviceOutwardNormal(this.latestSnapshot, dev.id);
+              visual.root.position.copy(targetPos).addScaledVector(normal, 0.58);
+              this.popAnim.set(`device:${dev.id}`, 1.0);
+              this.shadowDirty = true;
+              this.renderDirty = true;
+            }
+            options.onDevicePop?.(i, orderedDevices.length, dev.id);
+          }, i * stepMs);
+          this.clearSequenceTimers.push(timerId);
+        });
+
+        const doneTimerId = window.setTimeout(() => {
+          if (token !== this.clearSequenceToken) return;
+          this.cancelClearSequence(true);
+          options.onArrived(this.captureScreenshot());
+        }, (orderedDevices.length - 1) * stepMs + settleMs);
+        this.clearSequenceTimers.push(doneTimerId);
       },
     };
+
+    return (
+      cameraDurationMs +
+      (orderedDevices.length > 0 ? (orderedDevices.length - 1) * stepMs + settleMs : 0)
+    );
   }
 
   /** Compute zoom factor (ratio of live baseDistance) that fits a bounding sphere inside both vertical and horizontal FOV. */
@@ -2296,6 +2390,7 @@ export class StageScene {
   }
 
   public dispose(): void {
+    this.cancelClearSequence(false);
     cancelAnimationFrame(this.rafId);
     const dom = this.renderer.domElement;
     dom.removeEventListener('pointerdown', this.onPointerDown);

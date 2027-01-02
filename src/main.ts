@@ -351,6 +351,7 @@ const opening = new OpeningController({
   },
   mountStage: (stage) => mountStage(stage),
   sfx,
+  haptics,
   hudTopEl,
   zoomControlsEl,
   statusBannerEl,
@@ -1429,13 +1430,13 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
     const isPlaying = screen === 'playing';
     // The clearing move is left to the clear fanfare.
     const clearing = isPlaying && evaluation.isCleared;
-    if (powerRose && !clearing && event.type !== 'selected' && event.type !== 'reset' && event.type !== 'cleared') {
+    if (powerRose && event.type !== 'selected' && event.type !== 'reset' && event.type !== 'cleared') {
       // Level 1 is the plain snap, so the first powered device starts at the first combo tier.
       const level = evaluation.poweredCount + 1;
-      sfx.playSnap(level);
+      if (!clearing) sfx.playSnap(level);
       if (isPlaying) {
         haptics.playSnap(level);
-        celebratePowerUp(level);
+        if (!clearing) celebratePowerUp(level);
       }
     }
     switch (event.type) {
@@ -1457,8 +1458,8 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         }
         if (!event.valid) {
           sfx.playConflict();
-        } else if (!powerRose && !clearing) {
-          sfx.playSnap();
+        } else if (!powerRose) {
+          if (!clearing) sfx.playSnap();
           if (isPlaying) haptics.playSnap();
         }
         break;
@@ -1496,7 +1497,6 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         zoomControlsEl.classList.add('hidden');
         stageScene.setInteractionLocked(true);
         sfx.playClear();
-        if (isPlaying) haptics.playClear();
         incrementStats({
           totalClears: 1,
           totalPlayTimeMs: event.clearTimeMs,
@@ -1517,7 +1517,7 @@ function renderUI(snap: GameSnapshot, event?: GameEvent): void {
         lastClearSnap = snap;
         lastClearSaved = saved;
         renderTitleScreen();
-        showResultModal(snap, saved);
+        showResultModal(snap, saved, isPlaying);
         break;
       }
       case 'reset':
@@ -1591,7 +1591,7 @@ function playResultDopamineSequence(snap: GameSnapshot, saved: ClearRecordResult
   resultAnimator.play(snap, saved);
 }
 
-function showResultModal(snap: GameSnapshot, saved: ClearRecordResult): void {
+function showResultModal(snap: GameSnapshot, saved: ClearRecordResult, withHaptics = true): void {
   btnResultPeek.classList.add('hidden');
   let opened = false;
 
@@ -1605,24 +1605,34 @@ function showResultModal(snap: GameSnapshot, saved: ClearRecordResult): void {
     resultOverlayEl.scrollTop = 0;
     resultCardEl.scrollTop = 0;
     btnResultPeek.classList.remove('hidden');
+    if (withHaptics) haptics.playClear();
     playResultDopamineSequence(snap, saved);
   };
 
-  stageScene.moveToClearShowcaseAndCapture(openModalWithShot);
+  const expectedMs = stageScene.playClearShowcaseSequence({
+    onDevicePop: (index) => {
+      if (screen !== 'cleared') return;
+      sfx.playSnap(index + 2);
+      if (withHaptics) haptics.playSnap(index + 2);
+    },
+    onArrived: openModalWithShot,
+  });
 
-  // Safety net in case the clear camera animation is throttled (e.g. tab switch)
+  // Safety net in case the clear camera/pop animation is throttled (e.g. tab switch)
   window.clearTimeout(resultSafetyTimer);
   resultSafetyTimer = window.setTimeout(() => {
     resultSafetyTimer = 0;
     if (!opened && game.getSnapshot().isCleared && screen === 'cleared') {
+      stageScene.cancelClearSequence(true);
       openModalWithShot(stageScene.captureScreenshot());
     }
-  }, 950);
+  }, expectedMs + 600);
 }
 
 function hideResultModal(): void {
   window.clearTimeout(resultSafetyTimer);
   resultSafetyTimer = 0;
+  stageScene.cancelClearSequence(true);
   clearShareTimers();
   clearResultAnimations();
   shareModal.close();
