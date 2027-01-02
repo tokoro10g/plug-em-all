@@ -477,7 +477,21 @@ export class StageScene {
       window.clearTimeout(id);
     }
     this.clearSequenceTimers = [];
+    const activeTransition = this.cameraTransition;
+    this.cameraTransition = null;
     if (!settleImmediately) return;
+
+    if (activeTransition) {
+      this.currentAzimuth = activeTransition.toAzimuth;
+      this.targetAzimuth = activeTransition.toAzimuth;
+      this.currentPolar = activeTransition.toPolar;
+      this.targetPolar = activeTransition.toPolar;
+      this.currentDistance = activeTransition.toDistance;
+      this.targetDistance = activeTransition.toDistance;
+      this.cameraTarget.copy(activeTransition.toTarget);
+      this.targetCameraTarget.copy(activeTransition.toTarget);
+      this.applyCameraPosition();
+    }
 
     for (const [deviceId, visual] of this.plugVisuals.entries()) {
       this.popAnim.delete(`device:${deviceId}`);
